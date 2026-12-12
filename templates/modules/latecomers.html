@@ -5,6 +5,14 @@
 
 {% block content %}
 
+<div id="pageConfig" hidden
+  data-here="{{ url_for('latecomers.list_latecomers') }}"
+  data-can-record="{{ 'true' if can_record else 'false' }}"
+  data-selected-day="{{ selected_day }}"
+  data-pending="{{ 'true' if filters.get('id_card') == 'pending' else 'false' }}"
+  data-dept-filter="{{ filters.get('department_id', '') }}"
+  data-threshold="{{ threshold }}"></div>
+
 <div id="toast" class="noprint" style="display:none;position:fixed;top:18px;right:18px;z-index:3000;padding:14px 18px;border-radius:10px;font-size:12px;font-weight:700;box-shadow:0 8px 25px rgba(0,0,0,0.15);max-width:340px"></div>
 
 <div class="filter-bar noprint">
@@ -175,16 +183,18 @@
   if (welcome) welcome.style.display = "none";
   if (dashboard) dashboard.classList.add("active");
 
-  var here = {{ url_for('latecomers')|tojson }};
+  var cfg = document.getElementById("pageConfig").dataset;
+  var here = cfg.here;
+  var CAN_RECORD = cfg.canRecord === "true";
+  var SELECTED_DAY = cfg.selectedDay;
+  var PENDING = cfg.pending === "true";
+  var DEPT_FILTER = cfg.deptFilter;
+  var THRESHOLD = Number(cfg.threshold);
+
   document.querySelectorAll(".sidebar-nav .nav-link").forEach(function (link) {
     link.classList.toggle("active", link.getAttribute("href") === here);
   });
 
-  var CAN_RECORD = {{ can_record|tojson }};
-  var SELECTED_DAY = {{ selected_day|tojson }};
-  var PENDING = {{ (filters.get('id_card') == 'pending')|tojson }};
-  var DEPT_FILTER = {{ filters.get('department_id', '')|tojson }};
-  var THRESHOLD = {{ threshold|tojson }};
   var TEXT = { none: "Not collected", collected: "Collected, not returned", returned: "Returned" };
 
   var body = document.getElementById("recBody");

@@ -1,13 +1,15 @@
 import secrets
 from datetime import datetime, timezone
-from bcrypt import gensalt, hashpw
-from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
-from pymongo.errors import DuplicateKeyError
+from argon2 import PasswordHasher
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from pymongo.errors import DuplicateKeyError, WriteError
 from database import departments, users, to_oid
 from services.audit import log_action
 from services.permissions import SUPER_ADMIN, roles_required
+from services.temp_passwords import store_temp_password, take_temp_password
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
+_argon = PasswordHasher()
 
 ROLE_CHOICES = (
     "super_admin",
@@ -31,42 +33,60 @@ ROLE_LABELS = {
     "event_coordinator": "Event Coordinator",
 }
 
+DB_RULE_MESSAGE = "The database rejected this change. Ask the team to allow an empty department on the users collection."
+
+
 def _utcnow():
     return datetime.now(timezone.utc)
 
+
 def _hash(password):
-    return hashpw(password.encode(), gensalt()).decode()
+    return _argon.hash(password)
+
 
 def _temp_password():
     return secrets.token_urlsafe(9)
+
 
 def _parse_role(value):
     if value not in ROLE_CHOICES:
         raise ValueError("Invalid role.")
     return value
 
+
 def _parse_department(value, role):
     if not value:
         if role == "hod":
             raise ValueError("An HOD must be assigned a department.")
         return None
-    return to_oid(value)
+    try:
+        oid = to_oid(value)
+    except ValueError:
+        raise ValueError("Unknown department.")
+    if not departments.find_one({"_id": oid}, {"_id": 1}):
+        raise ValueError("Unknown department.")
+    return oid
+
 
 def _department_list():
     return list(departments.find({}).sort("name", 1))
 
+
 @users_bp.route("/", methods=["GET"])
 @roles_required(SUPER_ADMIN)
 def list_users():
+    department_list = _department_list()
     rows = list(users.find({}, {"password_hash": 0}).sort("name", 1))
     return render_template(
         "modules/users.html",
         users=rows,
         roles=ROLE_CHOICES,
         role_labels=ROLE_LABELS,
-        departments=_department_list(),
+        departments=department_list,
+        dept_names={d["_id"]: d["name"] for d in department_list},
         current_user_id=g.current_user["_id"],
     )
+
 
 @users_bp.route("/", methods=["POST"])
 @roles_required(SUPER_ADMIN)
@@ -78,7 +98,8 @@ def create_user():
         department_id = _parse_department(request.form.get("department_id", ""), role)
         if len(name) < 2 or not email:
             raise ValueError("Name and email are required.")
-        password = request.form.get("password", "").strip() or _temp_password()
+        typed = request.form.get("password", "").strip()
+        password = typed or _temp_password()
         if len(password) < 6:
             raise ValueError("Password must be at least 6 characters.")
     except ValueError as error:
@@ -100,21 +121,41 @@ def create_user():
     except DuplicateKeyError:
         flash("A user with this email already exists.")
         return redirect(url_for("users.list_users"))
+    except WriteError:
+        flash(DB_RULE_MESSAGE)
+        return redirect(url_for("users.list_users"))
 
-    log_action(
-        g.current_user["_id"], "create_user", "users", "users",
-        result.inserted_id, {"role": role},
-    )
-    flash(f"User created. Temporary password for {email}: {password} (copy it now, it will not be shown again).")
+    log_action(g.current_user["_id"], "create_user", "users", "users", result.inserted_id, {"role": role})
+
+    if not typed:
+        store_temp_password(result.inserted_id, email, password)
+        return redirect(url_for("users.show_temp_password"))
+
+    flash("User created.")
     return redirect(url_for("users.list_users"))
+
+
+@users_bp.route("/temp-password", methods=["GET"])
+@roles_required(SUPER_ADMIN)
+def show_temp_password():
+    issued = take_temp_password()
+    if issued is None:
+        flash("No temporary password is waiting to be shown. Create or reset the user again.")
+        return redirect(url_for("users.list_users"))
+    return render_template("modules/temp_password.html", issued=issued)
+
 
 @users_bp.route("/<user_id>/update", methods=["POST"])
 @roles_required(SUPER_ADMIN)
 def update_user(user_id):
-    oid = to_oid(user_id)
+    try:
+        oid = to_oid(user_id)
+    except ValueError:
+        abort(404)
     target = users.find_one({"_id": oid})
     if not target:
         abort(404)
+
     is_self = oid == g.current_user["_id"]
     try:
         name = request.form.get("name", "").strip()
@@ -129,14 +170,18 @@ def update_user(user_id):
         flash(str(error))
         return redirect(url_for("users.list_users"))
 
-    changes = {
-        "name": name,
-        "role": role,
-        "department_id": department_id,
-        "is_active": is_active,
-        "updated_at": _utcnow(),
-    }
-    users.update_one({"_id": oid}, {"$set": changes})
+    try:
+        users.update_one({"_id": oid}, {"$set": {
+            "name": name,
+            "role": role,
+            "department_id": department_id,
+            "is_active": is_active,
+            "updated_at": _utcnow(),
+        }})
+    except WriteError:
+        flash(DB_RULE_MESSAGE)
+        return redirect(url_for("users.list_users"))
+
     log_action(
         g.current_user["_id"], "update_user", "users", "users", oid,
         {"role": role, "is_active": is_active},
@@ -144,18 +189,23 @@ def update_user(user_id):
     flash("User updated.")
     return redirect(url_for("users.list_users"))
 
+
 @users_bp.route("/<user_id>/reset-password", methods=["POST"])
 @roles_required(SUPER_ADMIN)
 def reset_password(user_id):
-    oid = to_oid(user_id)
+    try:
+        oid = to_oid(user_id)
+    except ValueError:
+        abort(404)
     target = users.find_one({"_id": oid}, {"email": 1})
     if not target:
         abort(404)
+
     password = _temp_password()
     users.update_one(
         {"_id": oid},
         {"$set": {"password_hash": _hash(password), "updated_at": _utcnow()}},
     )
     log_action(g.current_user["_id"], "reset_password", "users", "users", oid)
-    flash(f"New temporary password for {target['email']}: {password} (copy it now, it will not be shown again).")
-    return redirect(url_for("users.list_users"))
+    store_temp_password(oid, target["email"], password)
+    return redirect(url_for("users.show_temp_password"))

@@ -9,3 +9,6 @@ dist/
 .DS_Store
 .env
 __pycache__/
+static/uploads/
+check_login.py
+reset_password.py

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>COREX | Check-in</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: "DM Sans", system-ui, sans-serif;
+            background: #F4F7F5;
+            color: #1f2937;
+            padding: 24px;
+            box-sizing: border-box;
+        }
+        .card {
+            width: 100%;
+            max-width: 420px;
+            background: #fff;
+            border-radius: 20px;
+            padding: 32px 24px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        }
+        .icon {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 44px;
+            font-weight: 800;
+            color: #fff;
+        }
+        .ok { background: #28734C; }
+        .already { background: #C98A1B; }
+        .error { background: #B33E3E; }
+        h1 { font-size: 24px; margin: 0 0 10px; }
+        p { font-size: 16px; line-height: 1.5; margin: 8px 0; }
+        .event { font-weight: 800; font-size: 18px; margin-top: 18px; }
+        .muted { color: #6b7280; font-size: 14px; }
+        a.button {
+            display: block;
+            margin-top: 24px;
+            padding: 16px;
+            border-radius: 12px;
+            background: #1F6F63;
+            color: #fff;
+            text-decoration: none;
+            font-weight: 800;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div class="icon {{ state }}">
+            {% if state == 'ok' %}✓{% elif state == 'already' %}✓{% else %}!{% endif %}
+        </div>
+
+        {% if state == 'ok' %}
+            <h1>Attendance marked</h1>
+        {% elif state == 'already' %}
+            <h1>Already marked</h1>
+        {% else %}
+            <h1>Check-in unavailable</h1>
+        {% endif %}
+
+        <p>{{ message }}</p>
+        <p class="event">{{ title }}</p>
+        <p class="muted">{{ when }}</p>
+
+        <a class="button" href="{{ back_url }}">View event</a>
+    </main>
+</body>
+</html>

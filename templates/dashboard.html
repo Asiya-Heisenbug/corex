@@ -1,342 +1,71 @@
 {% extends "base.html" %}
 
-{% block title %}COREX. | Dashboard{% endblock %}
+{% block title %}COREX | Dashboard{% endblock %}
+
+{% block page_heading %}Welcome, {{ user.get('name') or user.get('email') }}{% endblock %}
 
 {% block content %}
 
-<div class="corex-dashboard">
+<div class="stats-grid">
+    {% for s in stats %}
+    <div class="stat-card">
+        <p class="stat-label">{{ s.label }}</p>
+        <h2>{{ s.value }}</h2>
+    </div>
+    {% endfor %}
+</div>
 
-    <header class="corex-topbar">
+<div class="two-col">
 
-        <div class="portal-chip">
-            <span class="amber-dot"></span>
-            CAMPUS MANAGEMENT PORTAL
+    <section class="management-card">
+        <div class="section-heading">
+            <h2>Upcoming events</h2>
+            <a class="link-button" href="{{ url_for('events.list_events') }}">View all →</a>
         </div>
-
-        <div class="top-actions">
-
-            <div class="date-pill">
-                <i data-lucide="calendar-days"></i>
-                <span id="todayLabel"></span>
-            </div>
-
-            <button class="notification-button">
-                <i data-lucide="bell"></i>
-                <span></span>
-            </button>
-
-            <form method="post" action="{{ url_for('auth.logout') }}">
-                <button type="submit" class="profile-pill">
-                    <span class="avatar">{{ (g.current_user.get('name') or g.current_user.email or 'U')[0]|upper }}</span>
-                    Log out
-                </button>
-            </form>
-
-        </div>
-
-    </header>
-
-
-    <section class="corex-hero">
-
-        <span class="hero-eyebrow">CAMPUS AT A GLANCE</span>
-
-        <h1><span id="greetingWord" style="color:inherit;">Good afternoon</span>, {{ g.current_user.get('name') or g.current_user.email }}! <span>✦</span></h1>
-
-        <p>Your campus operations, connected.</p>
-
-        <div class="hero-line"></div>
-
+        {% for e in upcoming %}
+        <a class="event-item" href="{{ e.url }}">
+            <div class="event-date"><strong>{{ e.day }}</strong><span>{{ e.month }}</span></div>
+            <div class="event-details"><strong>{{ e.title }}</strong><span>{{ e.where }}</span></div>
+        </a>
+        {% else %}
+        <div class="empty-state">No upcoming approved events.</div>
+        {% endfor %}
     </section>
 
-
-    <section class="stats-grid">
-
-        <div class="glass-card stat-card">
-            <div class="stat-icon"><i data-lucide="users-round"></i></div>
+    <section class="management-card">
+        <div class="section-heading">
+            <h2>Your recent activity</h2>
+        </div>
+        {% for a in activity %}
+        <div class="activity-item">
+            <span class="timeline-dot"></span>
             <div>
-                <h2>24</h2>
-                <p>Latecomers Today</p>
+                <strong>{{ a.text }}</strong>
+                <small>{{ a.time }}</small>
             </div>
-            <span class="stat-trend">↑ 5%</span>
         </div>
-
-        <div class="glass-card stat-card">
-            <div class="stat-icon"><i data-lucide="calendar-check"></i></div>
-            <div>
-                <h2>08</h2>
-                <p>Hall Bookings</p>
-            </div>
-            <span class="stat-trend">↑ 2%</span>
-        </div>
-
-        <div class="glass-card stat-card">
-            <div class="stat-icon"><i data-lucide="message-circle"></i></div>
-            <div>
-                <h2>05</h2>
-                <p>Complaints</p>
-            </div>
-            <span class="stat-trend">↑ 1%</span>
-        </div>
-
-        <div class="glass-card stat-card">
-            <div class="stat-icon"><i data-lucide="door-open"></i></div>
-            <div>
-                <h2>12</h2>
-                <p>Gate Passes</p>
-            </div>
-            <span class="stat-trend">↑ 3%</span>
-        </div>
-
-    </section>
-
-
-    <section class="dashboard-middle">
-
-        <div class="glass-card overview-card">
-
-            <div class="section-heading">
-                <h2>
-                    <i data-lucide="chart-no-axes-combined"></i>
-                    Campus Overview
-                </h2>
-                <button class="filter-pill">This Week⌄</button>
-            </div>
-
-            <div class="chart-container">
-                <canvas id="campusChart"></canvas>
-            </div>
-
-        </div>
-
-
-        <div class="glass-card events-card">
-
-            <div class="section-heading">
-                <h2>
-                    <i data-lucide="calendar-days"></i>
-                    Upcoming Events
-                </h2>
-                <a href="{{ url_for('events') }}">View All →</a>
-            </div>
-
-            <div class="event-list">
-
-                <div class="event-item">
-                    <div class="event-date">
-                        <strong>14</strong>
-                        <span>MAY</span>
-                    </div>
-                    <div class="event-details">
-                        <strong>College Cultural Fest</strong>
-                        <span>Main Auditorium · 10:00 AM</span>
-                    </div>
-                    <div class="event-image fest"></div>
-                </div>
-
-                <div class="event-item">
-                    <div class="event-date">
-                        <strong>16</strong>
-                        <span>MAY</span>
-                    </div>
-                    <div class="event-details">
-                        <strong>Guest Lecture — AI in Education</strong>
-                        <span>Seminar Hall · 11:00 AM</span>
-                    </div>
-                    <div class="event-image lecture"></div>
-                </div>
-
-                <div class="event-item">
-                    <div class="event-date">
-                        <strong>18</strong>
-                        <span>MAY</span>
-                    </div>
-                    <div class="event-details">
-                        <strong>Sports Day</strong>
-                        <span>College Grounds · 9:00 AM</span>
-                    </div>
-                    <div class="event-image sports"></div>
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <section class="dashboard-bottom">
-
-        <div class="glass-card directory-card">
-
-            <div class="section-heading">
-                <h2>
-                    <i data-lucide="grid-2x2"></i>
-                    Operations Directory
-                </h2>
-                <a href="#operations">Explore All →</a>
-            </div>
-
-            <div class="operations-grid">
-
-                <a href="{{ url_for('latecomers') }}" class="operation-item">
-                    <small>01</small>
-                    <span class="operation-icon"><i data-lucide="clock"></i></span>
-                    <strong>Latecomer Management</strong>
-                    <i data-lucide="arrow-up-right"></i>
-                </a>
-
-                <a href="{{ url_for('classrooms') }}" class="operation-item">
-                    <small>02</small>
-                    <span class="operation-icon"><i data-lucide="book-open"></i></span>
-                    <strong>Classroom Information</strong>
-                    <i data-lucide="arrow-up-right"></i>
-                </a>
-
-                <a href="{{ url_for('hall_booking') }}" class="operation-item">
-                    <small>03</small>
-                    <span class="operation-icon"><i data-lucide="calendar-days"></i></span>
-                    <strong>Hall Booking</strong>
-                    <i data-lucide="arrow-up-right"></i>
-                </a>
-
-                <a href="{{ url_for('gate_pass') }}" class="operation-item">
-                    <small>04</small>
-                    <span class="operation-icon"><i data-lucide="door-open"></i></span>
-                    <strong>Gate Pass Management</strong>
-                    <i data-lucide="arrow-up-right"></i>
-                </a>
-
-                <a href="{{ url_for('events') }}" class="operation-item">
-                    <small>05</small>
-                    <span class="operation-icon"><i data-lucide="badge-star"></i></span>
-                    <strong>College Events</strong>
-                    <i data-lucide="arrow-up-right"></i>
-                </a>
-
-                <a href="{{ url_for('complaints') }}" class="operation-item">
-                    <small>06</small>
-                    <span class="operation-icon"><i data-lucide="messages-square"></i></span>
-                    <strong>Complaint Management</strong>
-                    <i data-lucide="arrow-up-right"></i>
-                </a>
-
-            </div>
-
-        </div>
-
-
-        <div class="activity-card">
-
-            <div class="section-heading">
-                <h2>
-                    <i data-lucide="activity"></i>
-                    Recent Activities
-                </h2>
-                <a href="#activity">View All →</a>
-            </div>
-
-            <div class="activity-timeline">
-
-                <div class="activity-item">
-                    <span class="timeline-dot"></span>
-                    <div>
-                        <strong>Hall booking for Seminar Hall confirmed</strong>
-                        <small>Today, 11:24 AM</small>
-                    </div>
-                </div>
-
-                <div class="activity-item">
-                    <span class="timeline-dot"></span>
-                    <div>
-                        <strong>New complaint filed</strong>
-                        <small>Today, 10:48 AM</small>
-                    </div>
-                </div>
-
-                <div class="activity-item">
-                    <span class="timeline-dot"></span>
-                    <div>
-                        <strong>Gate pass request approved</strong>
-                        <small>Today, 09:32 AM</small>
-                    </div>
-                </div>
-
-            </div>
-
-        </div>
-
+        {% else %}
+        <div class="empty-state">No activity yet.</div>
+        {% endfor %}
     </section>
 
 </div>
 
-{% endblock %}
-
-
-{% block scripts %}
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
-<script src="https://unpkg.com/lucide@latest" defer></script>
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    // Hide the welcome screen so the dashboard is visible.
-    var welcome = document.getElementById("welcomeScreen");
-    var dash = document.getElementById("campusDashboard");
-    if (welcome) welcome.style.display = "none";
-    if (dash) dash.classList.add("active");
-
-    // Today's date and time-of-day greeting.
-    var now = new Date();
-    var label = document.getElementById("todayLabel");
-    if (label) {
-        label.textContent = now.toLocaleDateString("en-GB", {
-            weekday: "short", day: "2-digit", month: "short", year: "numeric"
-        });
-    }
-    var word = document.getElementById("greetingWord");
-    if (word) {
-        var h = now.getHours();
-        word.textContent = h < 12 ? "Good morning" : (h < 17 ? "Good afternoon" : "Good evening");
-    }
-
-    // Lucide icons
-    if (window.lucide) {
-        lucide.createIcons();
-    }
-
-    // Campus chart
-    var canvas = document.getElementById("campusChart");
-    if (canvas && window.Chart) {
-        new Chart(canvas, {
-            type: "line",
-            data: {
-                labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-                datasets: [{
-                    label: "Campus Activities",
-                    data: [12, 19, 15, 25, 21, 30],
-                    borderColor: "#1F6F63",
-                    backgroundColor: "rgba(31,111,99,0.12)",
-                    fill: true,
-                    tension: 0.4,
-                    borderWidth: 3,
-                    pointRadius: 4,
-                    pointBackgroundColor: "#1F6F63"
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { beginAtZero: true },
-                    x: { grid: { display: false } }
-                }
-            }
-        });
-    }
-});
-</script>
+<section class="management-card">
+    <div class="section-heading">
+        <h2>Modules</h2>
+        <span class="muted">Only the modules your role can use</span>
+    </div>
+    <div class="operations-grid">
+        {% for m in modules %}
+        <a class="operation-item" href="{{ url_for(m.endpoint) }}">
+            <span class="operation-icon">{{ m.icon }}</span>
+            <span>{{ m.label }}</span>
+        </a>
+        {% else %}
+        <div class="empty-state">No modules are assigned to your role yet.</div>
+        {% endfor %}
+    </div>
+</section>
 
 {% endblock %}

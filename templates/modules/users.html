@@ -37,7 +37,7 @@
         </div>
         <div class="form-group full-width">
           <label>Password</label>
-          <input name="password" placeholder="Leave blank to auto-generate">
+          <input name="password" placeholder="Leave blank to generate a one-time password">
         </div>
       </div>
       <div class="form-actions">
@@ -61,7 +61,7 @@
           <td>{{ u.name }}</td>
           <td>{{ u.email }}</td>
           <td>{{ role_labels.get(u.role, u.role) }}</td>
-          <td>{% for d in departments %}{% if d._id == u.department_id %}{{ d.name }}{% endif %}{% endfor %}</td>
+          <td>{{ dept_names.get(u.department_id, '-') }}</td>
           <td>{{ 'Yes' if u.is_active else 'No' }}</td>
           <td>
             <details>
@@ -95,7 +95,7 @@
             </details>
           </td>
           <td>
-            <form method="post" action="{{ url_for('users.reset_password', user_id=u._id) }}">
+            <form method="post" action="{{ url_for('users.reset_password', user_id=u._id) }}" onsubmit="return confirm('Generate a new temporary password for this user?')">
               <button type="submit" class="secondary-button">Reset</button>
             </form>
           </td>
@@ -108,15 +108,4 @@
   </div>
 </div>
 
-{% endblock %}
-
-{% block scripts %}
-<script>
-(function () {
-  var welcome = document.getElementById("welcomeScreen");
-  var dashboard = document.getElementById("campusDashboard");
-  if (welcome) welcome.style.display = "none";
-  if (dashboard) dashboard.classList.add("active");
-})();
-</script>
 {% endblock %}

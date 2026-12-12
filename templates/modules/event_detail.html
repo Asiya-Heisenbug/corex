@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | {{ ev.title }}{% endblock %}
+
+{% block page_heading %}{{ ev.title }}{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Event details <span class="status-badge {{ ev.badge }}">{{ ev.status|capitalize }}</span></h2>
+  </div>
+  <p>{{ ev.description or 'No description.' }}</p>
+  <div class="form-grid" style="margin-top:14px">
+    <div><span class="muted">Department</span><br><strong>{{ ev.department }}</strong></div>
+    <div><span class="muted">Organiser</span><br><strong>{{ ev.organizer }}</strong></div>
+    <div><span class="muted">Venue</span><br><strong>{{ ev.venue }}</strong></div>
+    <div><span class="muted">Starts</span><br><strong>{{ ev.start }}</strong></div>
+    <div><span class="muted">Ends</span><br><strong>{{ ev.end }}</strong></div>
+    <div><span class="muted">Seats</span><br><strong>{{ seats_used }} of {{ ev.capacity }} taken ({{ seats_left }} left)</strong></div>
+    <div><span class="muted">Team size</span><br><strong>{% if team_mode %}{{ ev.team_min }} to {{ ev.team_max }} people{% else %}Individual{% endif %}</strong></div>
+    {% if feedback_avg %}
+    <div><span class="muted">Average feedback</span><br><strong>{{ feedback_avg }} / 5 ({{ feedback_count }} responses)</strong></div>
+    {% endif %}
+  </div>
+  {% if ev.status == 'rejected' and ev.rejection_reason %}
+  <p style="margin-top:14px"><strong>Rejected because:</strong> {{ ev.rejection_reason }}</p>
+  {% endif %}
+</section>
+
+{% if can_approve %}
+<section class="management-card">
+  <div class="section-heading"><h2>Approval</h2></div>
+  <div class="form-actions" style="justify-content:flex-start">
+    <form method="post" action="{{ url_for('events.approve_event', event_id=ev.id) }}">
+      <button class="primary-button" type="submit">Approve</button>
+    </form>
+    <form method="post" action="{{ url_for('events.reject_event', event_id=ev.id) }}" style="display:flex;gap:8px;align-items:center">
+      <input name="reason" placeholder="Reason (optional)" style="min-height:42px;padding:8px 12px;border:1px solid var(--border);border-radius:10px">
+      <button class="danger-button" type="submit">Reject</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+{% if can_register %}
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Register</h2>
+    <span class="muted">{% if team_mode %}Team of {{ team_min }} to {{ team_max }} people, including you{% else %}Individual registration{% endif %}</span>
+  </div>
+  <form method="post" action="{{ url_for('events.register', event_id=ev.id) }}">
+    {% if team_mode %}
+    <div class="form-grid">
+      <div class="form-group full-width">
+        <label>Team name (required if you add members)</label>
+        <input name="team_name" maxlength="80">
+      </div>
+    </div>
+    <p class="hint" style="margin:18px 0 10px">Add each team member with their name, roll number and department. Leave a row empty if you don't need it.</p>
+    {% for i in member_slots %}
+    <div class="form-grid" style="margin-bottom:12px">
+      <div class="form-group">
+        <label>Member {{ i + 1 }} name</label>
+        <input name="member_name_{{ i }}" maxlength="80">
+      </div>
+      <div class="form-group">
+        <label>Roll number</label>
+        <input name="member_roll_{{ i }}" maxlength="30">
+      </div>
+      <div class="form-group">
+        <label>Department</label>
+        <select name="member_dept_{{ i }}">
+          <option value="">Select department</option>
+          {% for d in departments %}<option value="{{ d._id }}">{{ d.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    {% endfor %}
+    {% endif %}
+    <div class="form-actions">
+      <button class="primary-button" type="submit">Register</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{% if mine %}
+<section class="management-card">
+  <div class="section-heading"><h2>Your registration</h2></div>
+  <p>
+    {% if mine.seats > 1 %}Team <strong>{{ mine.team }}</strong> ({{ mine.seats }} people): {{ mine.members }}{% else %}Registered individually{% endif %}
+  </p>
+  {% if checkin_open and not attended_me %}
+    <p style="margin-top:10px">Check-in is open. Scan the QR code shown at the venue.</p>
+  {% endif %}
+  {% if attended_me %}
+    <p style="margin-top:10px"><span class="status-badge status-approved">Attendance marked</span></p>
+  {% endif %}
+  <div class="form-actions" style="justify-content:flex-start">
+    {% if can_withdraw %}
+    <form method="post" action="{{ url_for('events.unregister', event_id=ev.id) }}">
+      <button class="danger-button" type="submit">Withdraw</button>
+    </form>
+    {% endif %}
+    {% if certificate_ready %}
+    <a class="primary-button" href="{{ url_for('events.certificate', event_id=ev.id) }}">Download certificate</a>
+    {% endif %}
+  </div>
+  {% if can_feedback %}
+  <form method="post" action="{{ url_for('events.submit_feedback', event_id=ev.id) }}" style="margin-top:18px">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Rating</label>
+        <select name="rating">
+          {% for n in range(5, 0, -1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group full-width">
+        <label>Comment</label>
+        <textarea name="comment" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="primary-button" type="submit">Send feedback</button>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if can_view_regs %}
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Registered teams and participants ({{ regs|length }})</h2>
+  </div>
+
+  {% if can_qr %}
+  <div style="margin-bottom:18px">
+    <p class="hint" style="margin-bottom:10px">Students scan this QR with their phone while logged in.</p>
+    <img src="{{ url_for('events.qr_image', event_id=ev.id) }}" alt="Attendance QR" width="200" height="200" style="border-radius:12px;border:1px solid var(--border)">
+  </div>
+  {% endif %}
+
+  <div class="form-actions" style="justify-content:flex-start;margin-top:0;margin-bottom:14px">
+    {% if can_export %}
+    <a class="secondary-button" href="{{ url_for('events.export_participants', event_id=ev.id) }}">Export CSV</a>
+    {% endif %}
+    {% if can_cancel %}
+    <form method="post" action="{{ url_for('events.cancel_event', event_id=ev.id) }}" onsubmit="return confirm('Cancel this event?')">
+      <button class="danger-button" type="submit">Cancel event</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Team</th><th>Members (name, roll no, department)</th><th>Seats</th><th>Attended</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in regs %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td>{{ r.email }}</td>
+          <td>{{ r.team }}</td>
+          <td style="white-space:normal">{{ r.members }}</td>
+          <td>{{ r.seats }}</td>
+          <td>{% if r.attended %}Yes ({{ r.method }}){% else %}No{% endif %}</td>
+          <td>
+            {% if can_manual and not r.attended %}
+            <form method="post" action="{{ url_for('events.mark_attendance', event_id=ev.id) }}">
+              <input type="hidden" name="user_id" value="{{ r.user_id }}">
+              <button class="secondary-button" type="submit">Mark present</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="empty-state">No registrations yet.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<p style="margin-top:12px"><a class="link-button" href="{{ url_for('events.list_events') }}">← Back to all events</a></p>
+
+{% endblock %}

@@ -3,4 +3,9 @@ pymongo
 dnspython
 python-dotenv
 bcrypt
+argon2-cffi
 tzdata
+qrcode[pil]
+Pillow
+reportlab
+gunicorn

@@ -1,249 +1,90 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>{% block title %}COREX | SDNB{% endblock %}</title>
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-
 </head>
 
 <body>
 
-    <!-- WELCOME SCREEN -->
+<div class="app-shell">
 
-    <section class="welcome-screen" id="welcomeScreen">
-
-        <div class="welcome-background"></div>
-
-        <div class="welcome-overlay"></div>
-
-        <header class="intro-top">
-
-            <span>SDNB VAISHNAV COLLEGE FOR WOMEN</span>
-
-            <span>CHENNAI · INDIA</span>
-
-        </header>
-
-        <main class="welcome-content">
-
-            <p class="intro-eyebrow">
-                AN INSTITUTION OF EXCELLENCE
-            </p>
-
-            <h1 class="welcome-title">
-
-                WELCOME TO
-
-                <span class="college-name">
-                    SDNB
-                </span>
-
-            </h1>
-
-            <div class="welcome-description">
-
-                <p class="welcome-subtitle">
-                    Where knowledge meets opportunity.
-                    <br>
-                    Where every journey begins.
-                </p>
-
-                <button class="enter-button" id="enterCampus">
-
-                    <span>EXPLORE THE CAMPUS</span>
-
-                    <span class="button-arrow">↗</span>
-
-                </button>
-
-            </div>
-
-        </main>
-
-        <div class="intro-index">
-            01 / 02
+    <aside class="sidebar">
+        <div class="brand">
+            <h2>COREX<span>.</span></h2>
+            <p>CAMPUS OPERATIONS</p>
         </div>
 
-        <footer class="intro-bottom">
+        <p class="sidebar-heading">WORKSPACE</p>
 
-            <span>ESTABLISHED 1968</span>
+        <nav class="sidebar-nav">
+            {% for item in nav_items %}
+            <a href="{{ url_for(item.endpoint) }}"
+               class="nav-link{% if request.endpoint == item.endpoint %} active{% endif %}"
+               title="{{ item.label }}">
+                <span class="nav-icon">{{ item.icon }}</span>
+                <span class="nav-label">{{ item.label }}</span>
+            </a>
+            {% endfor %}
+        </nav>
 
-            <span>A NEW WAY TO EXPERIENCE CAMPUS</span>
+        <div class="sidebar-bottom">
+            <p>SDNB Vaishnav College</p>
+            <span>Campus Management Portal</span>
+        </div>
+    </aside>
 
-            <span>COREX © 2026</span>
+    <div class="main-content">
 
-        </footer>
+        <header class="topbar">
+            <span class="topbar-label">CAMPUS MANAGEMENT SYSTEM</span>
 
-    </section>
+            <div class="topbar-right">
+                <a href="{{ url_for('notifications.list_notifications') }}" class="icon-link" title="Notifications">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
+                    </svg>
+                    <span class="nav-label">Notifications</span>
+                    {% if unread_count %}<span class="count-badge">{{ unread_count }}</span>{% endif %}
+                </a>
 
+                <span class="user-chip">
+                    <span class="avatar">{{ (g.current_user.get('name') or g.current_user.get('email') or 'U')[0]|upper }}</span>
+                    {{ g.current_user.get('name') or g.current_user.get('email') }}
+                    <small>{{ g.current_user.get('role')|replace('_', ' ')|title }}</small>
+                </span>
 
-    <!-- CAMPUS DASHBOARD -->
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <button class="secondary-button" type="submit">Log out</button>
+                </form>
+            </div>
+        </header>
 
-    <section class="dashboard-section" id="campusDashboard">
-
-        <!-- SIDEBAR -->
-
-        <aside class="sidebar">
-
-            <div class="brand">
-
-                <h2>COREX<span>.</span></h2>
-
-                <p>CAMPUS OPERATIONS</p>
-
+        <main class="page-content">
+            <div class="page-heading">
+                <p class="section-label">COREX</p>
+                <h1>{% block page_heading %}{% endblock %}</h1>
             </div>
 
-            <p class="sidebar-heading">
-                WORKSPACE
-            </p>
-
-            <nav class="sidebar-nav">
-
-                <a href="{{ url_for('dashboard') }}" class="nav-link active">
-                    <span class="nav-icon">⌂</span>
-                    Dashboard
-                </a>
-
-                <a href="{{ url_for('latecomers') }}" class="nav-link">
-                    <span class="nav-icon">◷</span>
-                    Latecomer Management
-                </a>
-
-                <a href="{{ url_for('classrooms') }}" class="nav-link">
-                    <span class="nav-icon">▤</span>
-                    Classroom Information
-                </a>
-
-                <a href="{{ url_for('hall_booking') }}" class="nav-link">
-                    <span class="nav-icon">▦</span>
-                    Hall Booking
-                </a>
-
-                <a href="{{ url_for('gate_pass') }}" class="nav-link">
-                    <span class="nav-icon">⇥</span>
-                    Gate Pass
-                </a>
-
-                <a href="{{ url_for('events') }}" class="nav-link">
-                    <span class="nav-icon">✧</span>
-                    College Events
-                </a>
-
-                <a href="{{ url_for('complaints') }}" class="nav-link">
-                    <span class="nav-icon">☷</span>
-                    Complaints
-                </a>
-
-            </nav>
-
-            <div class="sidebar-bottom">
-
-                <p>SDNB VAISHNAV COLLEGE</p>
-
-                <span>Campus Management Portal</span>
-
-            </div>
-
-        </aside>
-
-
-        <!-- MAIN CONTENT -->
-
-        <main class="main-content">
-
-            <header class="topbar">
-
-                <div>
-
-                    <p class="topbar-label">
-                        CAMPUS MANAGEMENT SYSTEM
-                    </p>
-
-                    <h2>COREX</h2>
-
-                </div>
-
-                <div class="topbar-right">
-
-                    <span class="status-dot"></span>
-
-                    <span>Portal Active</span>
-
-                </div>
-
-            </header>
-
-
-            <div class="page-content" id="dashboard">
-
-                <div class="page-heading">
-
-                    <div>
-
-                        <p class="section-label">
-                            YOUR CAMPUS, CONNECTED
-                        </p>
-
-                        <h1>
-                            {% block page_heading %}
-                            Welcome to COREX
-                            {% endblock %}
-                        </h1>
-
-                        <p class="page-description">
-                            Manage your campus operations from one place.
-                        </p>
-
-                    </div>
-
-                </div>
-
-
-                <div class="content-area">
-
-                    {% block content %}
-
-                    <p class="welcome-dashboard-text">
-                        Select a module from the sidebar to get started.
-                    </p>
-
-                    {% endblock %}
-
-                </div>
-
-            </div>
-
-
-            <footer class="dashboard-footer">
-
-                © 2026 COREX · SDNB Vaishnav College for Women
-
-            </footer>
-
+            {% block content %}{% endblock %}
         </main>
 
-    </section>
+        <footer class="dashboard-footer">
+            © 2026 COREX · SDNB Vaishnav College for Women
+        </footer>
 
+    </div>
+</div>
 
-    <!-- PAGE SCRIPTS -->
+{% block scripts %}{% endblock %}
 
-    {% block scripts %}{% endblock %}
-
-    <!-- EXISTING APP JAVASCRIPT -->
-
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

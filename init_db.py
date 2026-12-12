@@ -5,7 +5,7 @@ from pymongo.errors import DuplicateKeyError, OperationFailure
 from database import (
     audit_logs, classrooms, complaints, departments, event_attendance,
     event_registrations, events, gate_passes, gate_scans, hall_bookings,
-    latecomers, notifications, users,
+    latecomers, login_attempts, notifications, temp_passwords, users,
 )
 
 DEPARTMENTS = [
@@ -54,15 +54,19 @@ def create_indexes():
     _safe_index(latecomers, [("department_id", 1), ("arrival_at", -1)])
     _safe_index(latecomers, [("id_card.collected", 1), ("id_card.returned", 1)])
     _safe_index(hall_bookings, "venue_id")
+    _safe_index(hall_bookings, [("booked_by", 1), ("start_at", -1)])
     _safe_index(events, "venue_id")
-    _safe_index(event_registrations, "event_id")
-    _safe_index(event_attendance, "event_id")
+    _safe_index(event_registrations, [("event_id", 1), ("user_id", 1)], unique=True)
+    _safe_index(event_attendance, [("event_id", 1), ("user_id", 1)], unique=True)
     _safe_index(complaints, [("department_id", 1), ("status", 1)])
     _safe_index(gate_passes, [("student_id", 1), ("status", 1)])
     _safe_index(gate_scans, [("gate_pass_id", 1), ("scanned_at", -1)])
     _safe_index(notifications, [("recipient_id", 1), ("is_read", 1), ("created_at", -1)])
     _safe_index(audit_logs, [("target_collection", 1), ("created_at", -1)])
     _safe_index(audit_logs, [("actor_id", 1), ("created_at", -1)])
+    _safe_index(temp_passwords, "expires_at", expireAfterSeconds=0)
+    _safe_index(temp_passwords, "token_hash", unique=True)
+    _safe_index(login_attempts, "expires_at", expireAfterSeconds=0)
 
 
 def seed_departments():

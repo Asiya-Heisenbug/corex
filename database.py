@@ -23,6 +23,8 @@ event_registrations = db["event_registrations"]
 event_attendance = db["event_attendance"]
 notifications = db["notifications"]
 audit_logs = db["audit_logs"]
+login_attempts = db["login_attempts"]
+temp_passwords = db["temp_passwords"]
 
 
 def to_oid(value):

@@ -13,7 +13,8 @@ SECURITY = "security"
 MAINTENANCE = "maintenance"
 EVENT_COORDINATOR = "event_coordinator"
 
-def get_current_user():
+
+def _load_user():
     user_id = session.get("user_id")
     if not user_id:
         return None
@@ -23,15 +24,24 @@ def get_current_user():
         return None
     return users.find_one({"_id": oid, "is_active": True})
 
+
+def get_current_user():
+    if getattr(g, "_user_loaded", False):
+        return getattr(g, "current_user", None)
+    g._user_loaded = True
+    g.current_user = _load_user()
+    return g.current_user
+
+
 def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
         user = get_current_user()
         if user is None:
             return redirect(url_for("auth.login", next=request.path))
-        g.current_user = user
         return view(*args, **kwargs)
     return wrapper
+
 
 def roles_required(*roles):
     def decorator(view):

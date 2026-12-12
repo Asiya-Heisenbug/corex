@@ -3,52 +3,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login | COREX</title>
+    <title>COREX | Log in</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
-<section class="welcome-screen">
+<body class="auth-page">
+
     <div class="welcome-background"></div>
     <div class="welcome-overlay"></div>
 
     <header class="intro-top">
         <span>SDNB VAISHNAV COLLEGE FOR WOMEN</span>
-        <span>CHENNAI · INDIA</span>
+        <span>CHENNAI · CHROMPET</span>
     </header>
 
-    <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:20px;">
-        <div class="form-container" style="width:100%;max-width:400px;color:var(--corex-text);">
-            <h2 style="font-family:'Manrope',sans-serif;font-weight:800;">COREX<span style="color:var(--corex-teal);">.</span></h2>
-            <p style="color:var(--corex-muted);font-size:12px;margin:6px 0 20px;">Sign in to the Campus Management Portal</p>
+    <main class="auth-main">
+        <form method="post" action="" class="login-card" autocomplete="off">
+            <p class="section-label">SIGN IN</p>
+            <h2>Welcome back</h2>
+            <p class="login-sub">Use the email and password your administrator gave you.</p>
 
             {% with messages = get_flashed_messages() %}
-              {% for message in messages %}<div class="alert alert-danger">{{ message }}</div>{% endfor %}
+              {% for message in messages %}
+                <div class="login-alert">{{ message }}</div>
+              {% endfor %}
             {% endwith %}
 
-            <form method="post">
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input id="email" type="email" name="email" required autofocus>
-                </div>
-                <br>
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <input id="password" type="password" name="password" required>
-                </div>
-                <div class="form-actions">
-                    <button type="submit" class="primary-button" style="width:100%;">Log in</button>
-                </div>
-            </form>
-        </div>
-    </div>
+            <div class="field">
+                <label for="email">Email</label>
+                <input autocomplete="off" id="email" type="email" name="email" required autofocus>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <input autocomplete="off" id="password" type="password" name="password" required>
+            </div>
+
+            <button class="login-submit" type="submit">Log in</button>
+
+            <p class="login-back"><a href="{{ url_for('index') }}">← Back to welcome page</a></p>
+        </form>
+    </main>
 
     <footer class="intro-bottom">
         <span>ESTABLISHED 1968</span>
+        <span>A NEW WAY TO EXPERIENCE CAMPUS</span>
         <span>COREX © 2026</span>
     </footer>
-</section>
+
 </body>
 </html>

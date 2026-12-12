@@ -1,12 +1,15 @@
-import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+from bson import ObjectId
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 from pymongo.errors import DuplicateKeyError
-from database import classrooms, hall_bookings, serialize, to_oid
+
+from database import classrooms, hall_bookings, serialize, to_oid, users
 from services.audit import log_action
 from services.buildings import BUILDINGS, is_valid_building
 from services.facilities import FACILITIES
+from services.notifications import create_notification
 from services.permissions import (
     CAMPUS_ADMIN, EVENT_COORDINATOR, FACULTY_STAFF, HOD, MAINTENANCE, SECURITY, SUPER_ADMIN,
     login_required, roles_required,
@@ -18,9 +21,16 @@ MANAGERS = (SUPER_ADMIN, CAMPUS_ADMIN)
 STAFF_ROLES = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, EVENT_COORDINATOR, SECURITY, MAINTENANCE)
 ROOM_TYPES = ("classroom", "laboratory", "hall")
 AVAILABILITY = ("available", "occupied", "maintenance")
-TIME_SLOTS = [(f"{h:02d}:00", datetime(2000, 1, 1, h).strftime("%I:%M %p")) for h in range(8, 19)]
+TIME_SLOTS = [
+    (f"{h:02d}:{m:02d}", datetime(2000, 1, 1, h, m).strftime("%I:%M %p"))
+    for h in range(8, 19)
+    for m in (0, 15, 30, 45)
+    if h * 60 + m <= 18 * 60
+]
 TIME_VALUES = {value for value, _ in TIME_SLOTS}
 SORT_ORDER = [("building", 1), ("floor", 1), ("room_code", 1)]
+UPCOMING_DAYS = 7
+UPCOMING_LIMIT = 50
 BOOKABLE_FIELDS = {
     "room_code": 1,
     "room_name": 1,
@@ -40,6 +50,18 @@ class ValidationError(ValueError):
 
 def _utcnow():
     return datetime.now(timezone.utc)
+
+
+def _to_ist(value):
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(IST)
+
+
+def _fmt(value):
+    if value is None:
+        return "-"
+    return _to_ist(value).strftime("%d/%m/%Y %I:%M %p")
 
 
 def _back():
@@ -81,14 +103,6 @@ def _facilities_from(values):
     return chosen
 
 
-def _fmt(dt):
-    if dt is None:
-        return "-"
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(IST).strftime("%d/%m/%Y %I:%M %p")
-
-
 def _slot_from_form(values):
     date_str = values.get("date", "").strip()
     start_str = values.get("start_time", "").strip()
@@ -111,17 +125,50 @@ def _slot_from_form(values):
     return start_local.astimezone(timezone.utc), end_local.astimezone(timezone.utc)
 
 
-def _busy_room_ids(start, end):
-    busy = hall_bookings.find(
-        {
-            "module": "classrooms",
-            "status": {"$ne": "cancelled"},
-            "start_at": {"$lt": end},
-            "end_at": {"$gt": start},
-        },
-        {"venue_id": 1},
+def _window_from(values):
+    day = values.get("date", "").strip()
+    start = values.get("start_time", "").strip()
+    end = values.get("end_time", "").strip()
+    try:
+        s = datetime.strptime(f"{day} {start}", "%d/%m/%Y %H:%M").replace(tzinfo=IST)
+        e = datetime.strptime(f"{day} {end}", "%d/%m/%Y %H:%M").replace(tzinfo=IST)
+    except ValueError:
+        return None
+    if e <= s:
+        return None
+    return s.astimezone(timezone.utc), e.astimezone(timezone.utc)
+
+
+def _busy_map(start, end):
+    rows = hall_bookings.find({
+        "status": {"$ne": "cancelled"},
+        "start_at": {"$lt": end},
+        "end_at": {"$gt": start},
+        "venue_id": {"$exists": True},
+    })
+    return {str(b["venue_id"]): b for b in rows}
+
+
+def _next_booking_map(now):
+    rows = hall_bookings.find({
+        "status": {"$ne": "cancelled"},
+        "end_at": {"$gt": now},
+        "start_at": {"$lt": now + timedelta(days=UPCOMING_DAYS)},
+        "venue_id": {"$exists": True},
+    }).sort("start_at", 1)
+    result = {}
+    for b in rows:
+        result.setdefault(str(b["venue_id"]), b)
+    return result
+
+
+def _booking_label(booking, prefix=""):
+    start = _to_ist(booking["start_at"])
+    end = _to_ist(booking["end_at"])
+    return (
+        f"{prefix}{start.strftime('%d/%m %I:%M %p')} – {end.strftime('%I:%M %p')} · "
+        f"{booking.get('purpose', '')} ({booking.get('booked_by_name', '-')})"
     )
-    return [b["venue_id"] for b in busy if b.get("venue_id")]
 
 
 def _classroom_from_form(form):
@@ -165,7 +212,7 @@ def _classroom_from_form(form):
     }
 
 
-def _filters(args, slot, can_edit):
+def _filters(args):
     query = {}
 
     if args.get("room_type") in ROOM_TYPES:
@@ -178,18 +225,25 @@ def _filters(args, slot, can_edit):
     if facilities:
         query["facilities"] = {"$all": facilities}
 
-    if not can_edit:
-        query["availability_status"] = "available"
-
-    if slot:
-        busy = _busy_room_ids(*slot)
-        if busy:
-            query["_id"] = {"$nin": busy}
-
     return query
 
 
-def _booking_row(b, user):
+def _can_reject(user, booking, booker_dept):
+    if booking.get("module") == "events" or booking.get("booked_by") == user["_id"]:
+        return False
+    if user["role"] in MANAGERS:
+        return True
+    return (
+        user["role"] == HOD
+        and user.get("department_id") is not None
+        and booker_dept == user["department_id"]
+    )
+
+
+def _booking_row(b, user, booker_dept=None):
+    is_event = b.get("module") == "events"
+    own = b.get("booked_by") == user["_id"]
+    active = b.get("status") != "cancelled"
     return {
         "id": str(b["_id"]),
         "room_code": b.get("venue_code", "-"),
@@ -198,22 +252,32 @@ def _booking_row(b, user):
         "booked_by": b.get("booked_by_name", "-"),
         "purpose": b.get("purpose", ""),
         "start_iso": b["start_at"].isoformat() if b.get("start_at") else "",
-        "can_cancel": b.get("booked_by") == user["_id"] or user["role"] in MANAGERS,
+        "is_event": is_event,
+        "event_url": url_for("events.event_detail", event_id=str(b["event_id"])) if is_event and b.get("event_id") else "",
+        "can_cancel": not is_event and active and (own or user["role"] in MANAGERS),
         "cancel_url": url_for("classrooms.cancel_booking", booking_id=str(b["_id"])),
+        "can_reject": not is_event and active and not own and _can_reject(user, b, booker_dept),
+        "reject_url": url_for("classrooms.reject_booking", booking_id=str(b["_id"])),
     }
 
 
 def _upcoming_bookings(user):
-    rows = (
+    now = _utcnow()
+    rows = list(
         hall_bookings.find({
-            "module": "classrooms",
             "status": {"$ne": "cancelled"},
-            "end_at": {"$gt": _utcnow()},
+            "end_at": {"$gt": now},
+            "start_at": {"$lt": now + timedelta(days=UPCOMING_DAYS)},
         })
         .sort("start_at", 1)
-        .limit(50)
+        .limit(UPCOMING_LIMIT)
     )
-    return [_booking_row(b, user) for b in rows]
+    booker_ids = list({b["booked_by"] for b in rows if b.get("booked_by")})
+    dept_of = {
+        u["_id"]: u.get("department_id")
+        for u in users.find({"_id": {"$in": booker_ids}}, {"department_id": 1})
+    }
+    return [_booking_row(b, user, dept_of.get(b.get("booked_by"))) for b in rows]
 
 
 def find_bookable_classrooms(room_type=None, min_capacity=None, building=None):
@@ -245,7 +309,12 @@ def list_classrooms():
         except ValidationError as exc:
             flash(str(exc))
 
-    rooms = list(classrooms.find(_filters(request.args, slot, can_edit)).sort(SORT_ORDER))
+    busy = _busy_map(*slot) if slot else _next_booking_map(_utcnow())
+    rooms = list(classrooms.find(_filters(request.args)).sort(SORT_ORDER))
+    busy_labels = {
+        key: _booking_label(b, prefix="" if slot else "Next: ")
+        for key, b in busy.items()
+    }
 
     return render_template(
         "modules/classrooms.html",
@@ -257,8 +326,35 @@ def list_classrooms():
         time_slots=TIME_SLOTS,
         filters=request.args,
         can_edit=can_edit,
+        slot_chosen=slot is not None,
+        busy_labels=busy_labels,
         bookings=_upcoming_bookings(user) if can_edit else [],
     )
+
+
+@classrooms_bp.route("/api/free-rooms", methods=["GET"])
+@login_required
+def free_rooms_api():
+    building = request.args.get("building", "")
+    window = _window_from(request.args)
+    if not is_valid_building(building) or window is None:
+        return jsonify([])
+    start, end = window
+    busy_ids = [ObjectId(key) for key in _busy_map(start, end)]
+    query = {"building": building, "is_bookable": True, "availability_status": "available"}
+    if busy_ids:
+        query["_id"] = {"$nin": busy_ids}
+    capacity = _int(request.args.get("capacity"), 0)
+    if capacity:
+        query["capacity"] = {"$gte": capacity}
+    rooms = classrooms.find(query, BOOKABLE_FIELDS).sort(SORT_ORDER)
+    return jsonify([
+        {
+            "id": str(r["_id"]),
+            "label": f"{r['room_code']} · Floor {r.get('floor', 0)} · {r.get('capacity', 0)} seats",
+        }
+        for r in rooms
+    ])
 
 
 @classrooms_bp.route("/", methods=["POST"])
@@ -290,7 +386,6 @@ def update_classroom(room_id):
     except ValidationError as exc:
         return _reply(str(exc), False)
 
-    # The edit form has no department or notes fields, so keep the saved values.
     if "department_id" not in request.form:
         data.pop("department_id", None)
     if "notes" not in request.form:
@@ -379,7 +474,6 @@ def book_classroom(room_id):
         "created_at": _utcnow(),
     })
 
-    # Re-check after inserting: if two people booked at the same moment, undo this one.
     overlaps = hall_bookings.count_documents({
         "venue_id": oid,
         "status": {"$ne": "cancelled"},
@@ -392,14 +486,14 @@ def book_classroom(room_id):
 
     log_action(user["_id"], "book_classroom", "classrooms", "hall_bookings", result.inserted_id, {"room": room["room_code"]})
     booking = hall_bookings.find_one({"_id": result.inserted_id})
-    return _reply(f"{room['room_code']} booked.", booking=_booking_row(booking, user))
+    return _reply(f"{room['room_code']} booked.", booking=_booking_row(booking, user, user.get("department_id")))
 
 
 @classrooms_bp.route("/bookings/<booking_id>/cancel", methods=["POST"])
 @roles_required(*STAFF_ROLES)
 def cancel_booking(booking_id):
     oid = _room_oid(booking_id)
-    booking = hall_bookings.find_one({"_id": oid, "module": "classrooms"})
+    booking = hall_bookings.find_one({"_id": oid, "module": {"$ne": "events"}})
     if booking is None:
         abort(404)
 
@@ -413,6 +507,82 @@ def cancel_booking(booking_id):
     )
     log_action(user["_id"], "cancel_booking", "classrooms", "hall_bookings", oid)
     return _reply("Booking cancelled.")
+
+
+@classrooms_bp.route("/bookings/<booking_id>/reject", methods=["POST"])
+@roles_required(*STAFF_ROLES)
+def reject_booking(booking_id):
+    oid = _room_oid(booking_id)
+    booking = hall_bookings.find_one({"_id": oid})
+    if booking is None or booking.get("module") == "events" or booking.get("status") == "cancelled":
+        return _reply("This booking cannot be rejected.", False)
+
+    user = g.current_user
+    booker = users.find_one({"_id": booking.get("booked_by")}, {"department_id": 1}) if booking.get("booked_by") else None
+    booker_dept = booker.get("department_id") if booker else None
+    if not _can_reject(user, booking, booker_dept):
+        abort(403)
+
+    reason = request.form.get("reason", "").strip()[:300]
+    if len(reason) < 3:
+        return _reply("Enter a reason of at least 3 characters.", False)
+
+    now = _utcnow()
+    hall_bookings.update_one(
+        {"_id": oid},
+        {"$set": {
+            "status": "cancelled",
+            "rejected": True,
+            "rejection_reason": reason,
+            "rejected_by": user["_id"],
+            "cancelled_at": now,
+            "cancelled_by": user["_id"],
+        }},
+    )
+    if booking.get("booked_by"):
+        create_notification(
+            booking["booked_by"],
+            "Room booking rejected",
+            f"Your booking of {booking.get('venue_code', '-')} was rejected. Reason: {reason}",
+            "classrooms",
+            oid,
+            url_for("classrooms.list_classrooms"),
+        )
+    log_action(user["_id"], "reject_booking", "classrooms", "hall_bookings", oid, {"reason": reason})
+    return _reply("Booking rejected and the requester has been notified.")
+
+
+@classrooms_bp.route("/department-bookings", methods=["GET"])
+@roles_required(HOD)
+def department_bookings():
+    user = g.current_user
+    department_id = user.get("department_id")
+    if department_id is None:
+        abort(403)
+
+    member_ids = [m["_id"] for m in users.find({"department_id": department_id}, {"_id": 1})]
+    rows = list(
+        hall_bookings.find({
+            "booked_by": {"$in": member_ids},
+            "status": {"$ne": "cancelled"},
+            "end_at": {"$gt": _utcnow()},
+        })
+        .sort("start_at", 1)
+        .limit(100)
+    )
+    view = [
+        {
+            "kind": "Event" if b.get("module") == "events" else "Room",
+            "room_code": b.get("venue_code", "-"),
+            "start": _fmt(b.get("start_at")),
+            "end": _fmt(b.get("end_at")),
+            "booked_by": b.get("booked_by_name", "-"),
+            "purpose": b.get("purpose", ""),
+            "status": b.get("status", "confirmed").capitalize(),
+        }
+        for b in rows
+    ]
+    return render_template("modules/department_bookings.html", bookings=view)
 
 
 @classrooms_bp.route("/api/bookable", methods=["GET"])

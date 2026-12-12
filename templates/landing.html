@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COREX | SDNB</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<section class="welcome-screen">
+    <div class="welcome-background"></div>
+    <div class="welcome-overlay"></div>
+
+    <header class="intro-top">
+        <span>SDNB VAISHNAV COLLEGE FOR WOMEN</span>
+        <span>CHENNAI · INDIA</span>
+    </header>
+
+    <main class="welcome-content">
+        <p class="intro-eyebrow">AN INSTITUTION OF EXCELLENCE</p>
+
+        <h1 class="welcome-title">
+            WELCOME TO
+            <span class="college-name">SDNB</span>
+        </h1>
+
+        <p class="welcome-subtitle">
+            Where knowledge meets opportunity.<br>
+            Where every journey begins.
+        </p>
+
+        <div class="welcome-actions">
+            {% if logged_in %}
+                <a class="enter-button" href="{{ url_for('dashboard') }}"><span>OPEN DASHBOARD</span><span>↗</span></a>
+            {% else %}
+                <a class="enter-button" href="{{ url_for('auth.login') }}"><span>EXPLORE THE CAMPUS</span><span>↗</span></a>
+            {% endif %}
+            <a class="ghost-button" href="#calendar">UPCOMING EVENTS ↓</a>
+        </div>
+    </main>
+
+    <footer class="intro-bottom">
+        <span>ESTABLISHED 1968</span>
+        <span>A NEW WAY TO EXPERIENCE CAMPUS</span>
+        <span>COREX © 2026</span>
+    </footer>
+</section>
+
+<section id="calendar" class="calendar-section">
+    <div class="calendar-wrap">
+        <p class="section-label">PUBLIC CALENDAR</p>
+        <h2>Upcoming college events</h2>
+        <p class="calendar-sub">Approved events open to the campus.</p>
+
+        {% for e in calendar %}
+        <div class="event-row">
+            <div>
+                <strong>{{ e.title }}</strong>
+                <div class="meta">{{ e.venue }}</div>
+            </div>
+            <div class="when">
+                <strong>{{ e.date }}</strong>
+                <div class="meta">{{ e.time }}</div>
+            </div>
+        </div>
+        {% else %}
+        <div class="event-row"><span class="muted">No upcoming approved events right now.</span></div>
+        {% endfor %}
+
+       <p class="calendar-foot">
+    {% if logged_in %}
+        <a class="link-strong" href="{{ url_for('events.list_events') }}">Go to College Events →</a>
+    {% endif %}
+</p>
+    </div>
+</section>
+
+</body>
+</html>

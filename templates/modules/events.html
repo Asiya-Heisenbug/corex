@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | College Events{% endblock %}
+
+{% block page_heading %}College Events{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% if can_create %}
+<section class="management-card">
+  <details>
+    <summary>Request a new event</summary>
+    <form method="post" action="{{ url_for('events.create_event') }}" style="margin-top:16px">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Event title</label>
+          <input name="title" required>
+        </div>
+        {% if not is_hod %}
+        <div class="form-group">
+          <label>Department</label>
+          <select name="department_id" required>
+            <option value="">Select department</option>
+            {% for d in departments %}<option value="{{ d._id }}">{{ d.name }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="form-group">
+          <label>Date (DD/MM/YYYY)</label>
+          <input name="date" id="evDate" placeholder="DD/MM/YYYY" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" required>
+        </div>
+        <div class="form-group">
+          <label>Start time</label>
+          <input type="time" name="start_time" id="evStart" required>
+        </div>
+        <div class="form-group">
+          <label>End time</label>
+          <input type="time" name="end_time" id="evEnd" required>
+        </div>
+        <div class="form-group">
+          <label>Expected attendees</label>
+          <input type="number" min="1" name="capacity" id="evCap" required>
+        </div>
+        <div class="form-group">
+          <label>Step 1 · Building</label>
+          <select id="evBuilding">
+            <option value="">Select building</option>
+            {% for b in buildings %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Step 2 · Free room</label>
+          <select name="venue_id" id="evVenue" required disabled>
+            <option value="">Choose building, date and time first</option>
+          </select>
+          <small class="hint" id="evHint"></small>
+        </div>
+        <div class="form-group">
+          <label>Min team size</label>
+          <input type="number" min="1" name="team_min" value="1">
+        </div>
+        <div class="form-group">
+          <label>Max team size (1 = individual)</label>
+          <input type="number" min="1" name="team_max" value="1">
+        </div>
+        <div class="form-group full-width">
+          <label>Description</label>
+          <textarea name="description" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">Submit for approval</button>
+      </div>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+<section class="management-card">
+  <div class="section-heading">
+    <h2>All events</h2>
+  </div>
+
+  <form method="get" action="{{ url_for('events.list_events') }}" class="filter-bar">
+    <select name="status">
+      <option value="">All statuses</option>
+      {% for s in statuses %}
+        <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s|capitalize }}</option>
+      {% endfor %}
+    </select>
+    <button class="secondary-button" type="submit">Filter</button>
+  </form>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr><th>Event</th><th>Department</th><th>Venue</th><th>Starts</th><th>Seats</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for e in events %}
+        <tr>
+          <td><strong>{{ e.title }}</strong></td>
+          <td>{{ e.department }}</td>
+          <td>{{ e.venue }}</td>
+          <td>{{ e.start }}</td>
+          <td>{{ e.capacity }}</td>
+          <td><span class="status-badge {{ e.badge }}">{{ e.status|capitalize }}</span></td>
+          <td><a class="secondary-button" href="{{ url_for('events.event_detail', event_id=e.id) }}">Open</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="empty-state">No events found.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+{% if can_create %}
+<script>
+(function () {
+  var building = document.getElementById("evBuilding");
+  var venue = document.getElementById("evVenue");
+  var hint = document.getElementById("evHint");
+  var date = document.getElementById("evDate");
+  var start = document.getElementById("evStart");
+  var end = document.getElementById("evEnd");
+  var cap = document.getElementById("evCap");
+  if (!building || !venue) return;
+
+  function setOptions(options, placeholder) {
+    venue.innerHTML = "";
+    venue.add(new Option(placeholder, ""));
+    options.forEach(function (o) { venue.add(new Option(o.label, o.id)); });
+  }
+
+  function load() {
+    var b = building.value, d = date.value, s = start.value, e = end.value, c = cap.value;
+    venue.disabled = true;
+    hint.textContent = "";
+    if (!b || !d || !s || !e) {
+      setOptions([], "Choose building, date and time first");
+      return;
+    }
+    var qs = new URLSearchParams({ building: b, date: d, start_time: s, end_time: e, capacity: c || 0 });
+    fetch("{{ url_for('classrooms.free_rooms_api') }}?" + qs.toString(), { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (list) {
+        if (!list.length) {
+          setOptions([], "No free rooms for this slot");
+          hint.textContent = "Try another building, date, time or a smaller attendee count.";
+          return;
+        }
+        setOptions(list, "Select a room");
+        venue.disabled = false;
+        hint.textContent = list.length + " free room(s) found.";
+      })
+      .catch(function () {
+        setOptions([], "Could not load rooms");
+        hint.textContent = "Check your connection and try again.";
+      });
+  }
+
+  [building, date, start, end, cap].forEach(function (el) {
+    el.addEventListener("change", load);
+    el.addEventListener("input", load);
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

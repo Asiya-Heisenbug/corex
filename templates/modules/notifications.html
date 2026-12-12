@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Notifications{% endblock %}
+
+{% block page_heading %}Notifications{% endblock %}
+
+{% block content %}
+
+<section class="management-card">
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr><th>When</th><th>Title</th><th>Message</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for n in items %}
+                <tr>
+                    <td>{{ n.when }}</td>
+                    <td><strong>{{ n.title }}</strong></td>
+                    <td>{{ n.message }}</td>
+                    <td>
+                        <a class="secondary-button" href="{{ url_for('notifications.open_notification', notification_id=n.id) }}">Open</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4"><div class="empty-state">No notifications yet.</div></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}
