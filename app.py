@@ -1,13 +1,13 @@
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
-from flask import Flask, g, redirect, render_template, request, url_for
+from flask import Flask, abort, g, redirect, render_template, request, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from database import audit_logs, events, event_registrations, hall_bookings, latecomers
 from services.navigation import menu_for
 from services.notifications import unread_count
 from services.permissions import (
-    CAMPUS_ADMIN, EVENT_COORDINATOR, FACULTY_STAFF, HOD, MAINTENANCE, SECURITY, SUPER_ADMIN,
+    CAMPUS_ADMIN, EVENT_COORDINATOR, FACULTY_STAFF, HOD, MAINTENANCE, SECURITY, STUDENT, SUPER_ADMIN,
     get_current_user, login_required,
 )
 from modules.auth.routes import auth_bp
@@ -15,6 +15,8 @@ from modules.classrooms.routes import classrooms_bp
 from modules.events.routes import events_bp
 from modules.latecomers.routes import latecomers_bp
 from modules.notifications.routes import notifications_bp
+from modules.public.routes import public_bp
+from modules.student_latecomers.routes import self_latecomer_bp
 from modules.users.routes import users_bp
 
 IST = ZoneInfo(Config.CAMPUS_TIMEZONE)
@@ -122,6 +124,18 @@ def create_app():
     app.config.from_object(Config)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
+    @app.before_request
+    def guard_student_latecomer_pages():
+        endpoint = request.endpoint or ""
+        if not endpoint.startswith("latecomers."):
+            return None
+        user = get_current_user()
+        if user is None or user["role"] != STUDENT:
+            return None
+        if request.method == "GET":
+            return redirect(url_for("student_latecomers.my_record"))
+        abort(403)
+
     @app.after_request
     def no_cache(response):
         if not request.path.startswith("/static/"):
@@ -153,6 +167,7 @@ def create_app():
             calendar=_public_calendar(),
             logged_in=get_current_user() is not None,
         )
+
     @app.route("/dashboard/")
     @login_required
     def dashboard():
@@ -168,6 +183,8 @@ def create_app():
     app.register_blueprint(users_bp)
     app.register_blueprint(events_bp)
     app.register_blueprint(notifications_bp)
+    app.register_blueprint(public_bp)
+    app.register_blueprint(self_latecomer_bp)
 
     @app.route("/go/latecomers")
     @login_required

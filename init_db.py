@@ -4,9 +4,10 @@ from bcrypt import gensalt, hashpw
 from pymongo.errors import DuplicateKeyError, OperationFailure
 from database import (
     audit_logs, classrooms, complaints, departments, event_attendance,
-    event_registrations, events, gate_passes, gate_scans, hall_bookings,
+    event_registrations, event_volunteers, events, gate_passes, gate_scans, hall_bookings,
     latecomers, login_attempts, notifications, temp_passwords, users,
 )
+from services.attendance_codes import generate_attendance_code
 
 DEPARTMENTS = [
     ("PE", "Department of Physical Education"),
@@ -44,6 +45,17 @@ def _safe_index(collection, keys, **kwargs):
         print(f"Index skipped on {collection.name}: {exc}")
 
 
+def backfill_attendance_codes():
+    filled = 0
+    for reg in event_registrations.find({"attendance_code": {"$in": [None, ""]}}, {"_id": 1}):
+        code = generate_attendance_code()
+        while event_registrations.find_one({"attendance_code": code}, {"_id": 1}) is not None:
+            code = generate_attendance_code()
+        event_registrations.update_one({"_id": reg["_id"]}, {"$set": {"attendance_code": code}})
+        filled += 1
+    print(f"Attendance codes added: {filled}")
+
+
 def create_indexes():
     _safe_index(users, "email", unique=True)
     _safe_index(departments, "code", unique=True)
@@ -57,7 +69,15 @@ def create_indexes():
     _safe_index(hall_bookings, [("booked_by", 1), ("start_at", -1)])
     _safe_index(events, "venue_id")
     _safe_index(event_registrations, [("event_id", 1), ("user_id", 1)], unique=True)
+    _safe_index(
+        event_registrations,
+        "attendance_code",
+        unique=True,
+        partialFilterExpression={"attendance_code": {"$exists": True}},
+    )
     _safe_index(event_attendance, [("event_id", 1), ("user_id", 1)], unique=True)
+    _safe_index(event_volunteers, [("event_id", 1), ("user_id", 1)], unique=True)
+    _safe_index(event_volunteers, "user_id")
     _safe_index(complaints, [("department_id", 1), ("status", 1)])
     _safe_index(gate_passes, [("student_id", 1), ("status", 1)])
     _safe_index(gate_scans, [("gate_pass_id", 1), ("scanned_at", -1)])
@@ -76,6 +96,20 @@ def seed_departments():
             departments.insert_one({"code": code, "name": name, "created_at": now, "updated_at": now})
 
 
+def _admin_department_id():
+    now = datetime.now(timezone.utc)
+    dept = departments.find_one({"code": "ADMIN"}, {"_id": 1})
+    if dept is None:
+        result = departments.insert_one({
+            "code": "ADMIN",
+            "name": "Administration",
+            "created_at": now,
+            "updated_at": now,
+        })
+        return result.inserted_id
+    return dept["_id"]
+
+
 def seed_super_admin():
     email = os.getenv("ADMIN_EMAIL", "").strip().lower()
     password = os.getenv("ADMIN_PASSWORD", "")
@@ -87,7 +121,7 @@ def seed_super_admin():
         "email": email,
         "password_hash": hashpw(password.encode(), gensalt()).decode(),
         "role": "super_admin",
-        "department_id": None,
+        "department_id": _admin_department_id(),
         "is_active": True,
         "created_at": now,
         "updated_at": now,
@@ -95,6 +129,7 @@ def seed_super_admin():
 
 
 if __name__ == "__main__":
+    backfill_attendance_codes()
     create_indexes()
     seed_departments()
     seed_super_admin()

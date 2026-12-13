@@ -1,19 +1,24 @@
 import csv
 import io
+import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import qrcode
-from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
 from pymongo.errors import DuplicateKeyError
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.pdfgen import canvas as pdf_canvas
 
 from config import Config
-from database import classrooms, departments, event_attendance, event_registrations, events, hall_bookings, users, to_oid
+from database import (
+    classrooms, departments, event_attendance, event_registrations, event_volunteers,
+    events, hall_bookings, users, to_oid,
+)
+from services.attendance_codes import CODE_LENGTH, generate_attendance_code, normalize_attendance_code
 from services.audit import log_action
 from services.buildings import BUILDINGS
+from services.certificates import build_certificate_pdf, new_certificate_id
 from services.notifications import create_notification
 from services.permissions import (
     CAMPUS_ADMIN, EVENT_COORDINATOR, FACULTY_STAFF, HOD, STUDENT, SUPER_ADMIN, login_required, roles_required,
@@ -22,14 +27,25 @@ from services.permissions import (
 events_bp = Blueprint("events", __name__, url_prefix="/events")
 IST = ZoneInfo("Asia/Kolkata")
 CREATORS = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, EVENT_COORDINATOR)
-APPROVERS = (SUPER_ADMIN, CAMPUS_ADMIN, HOD)
+APPROVERS = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, EVENT_COORDINATOR)
 MANAGERS = (SUPER_ADMIN, CAMPUS_ADMIN, EVENT_COORDINATOR)
 VIEWERS = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, EVENT_COORDINATOR)
 REGISTRANTS = (STUDENT,)
 STATUSES = ("pending", "approved", "rejected", "cancelled")
 BADGES = {"approved": "status-approved", "pending": "status-pending"}
-CHECKIN_EARLY = timedelta(minutes=30)
+CHECKIN_EARLY = timedelta(0)
 MAX_TEAM_EXTRA = 19
+AUTO_REJECT_REASON = "Approval not received before event start time."
+SYSTEM_NAME = "System (start time passed)"
+SEARCH_LIMIT = 30
+WINNER_PLACES = (1, 2, 3)
+PLACE_ORDINAL = {1: "1st", 2: "2nd", 3: "3rd"}
+FEEDBACK_ITEMS = (
+    ("overall", "Overall rating"),
+    ("organisation", "Organisation and schedule"),
+    ("coordination", "Coordination by the organising team"),
+    ("experience", "Your experience"),
+)
 
 
 def _utcnow():
@@ -52,6 +68,13 @@ def _end(event):
 
 def _fmt(value):
     return _utc(value).astimezone(IST).strftime("%d/%m/%Y %I:%M %p")
+
+
+def _safe(action):
+    try:
+        action()
+    except Exception:
+        current_app.logger.exception("Non-critical step failed")
 
 
 def _departments():
@@ -137,18 +160,72 @@ def _can_manage(user, event):
 def _can_approve(user, event):
     if event.get("organizer_id") == user["_id"]:
         return False
-    if user["role"] in (SUPER_ADMIN, CAMPUS_ADMIN):
+    if user["role"] in (SUPER_ADMIN, CAMPUS_ADMIN, EVENT_COORDINATOR):
         return True
     return user["role"] == HOD and user.get("department_id") == event.get("department_id")
 
 
+def _can_assign_volunteers(user, event):
+    if user["role"] == FACULTY_STAFF:
+        return event.get("organizer_id") == user["_id"]
+    return _can_manage(user, event)
+
+
+def _is_registered(event, user_id):
+    return event_registrations.find_one({"event_id": event["_id"], "user_id": user_id}, {"_id": 1}) is not None
+
+
+def _volunteer_doc(event, user_id):
+    return event_volunteers.find_one({"event_id": event["_id"], "user_id": user_id})
+
+
+def _holds_volunteer_role(event, user_id):
+    return event_volunteers.find_one(
+        {"event_id": event["_id"], "user_id": user_id, "status": {"$in": ["pending", "accepted"]}}, {"_id": 1}
+    ) is not None
+
+
+def _new_scan_token():
+    return secrets.token_urlsafe(32)
+
+
+def _public_url(path):
+    base = Config.PUBLIC_BASE_URL or request.host_url.rstrip("/")
+    return base + path
+
+
+def _scanner_url(token):
+    return _public_url(url_for("events.private_scanner", token=token))
+
+
+def _student_tags(user_id):
+    tags = {}
+    for r in event_registrations.find({"user_id": user_id}, {"event_id": 1}):
+        tags[r["event_id"]] = "Registered"
+    for v in event_volunteers.find({"user_id": user_id}, {"event_id": 1, "status": 1}):
+        status = v.get("status")
+        if status == "accepted":
+            tags[v["event_id"]] = "You are a volunteer in this event"
+        elif status == "pending" and v["event_id"] not in tags:
+            tags[v["event_id"]] = "Volunteer invitation waiting"
+    return tags
+
+
 def _visible_query(user):
-    if user["role"] in MANAGERS:
+    role = user["role"]
+    if role in MANAGERS:
         return {}
-    clauses = [{"status": "approved"}, {"organizer_id": user["_id"]}]
-    if user["role"] == HOD and user.get("department_id"):
-        clauses.append({"department_id": user["department_id"]})
-    return {"$or": clauses}
+    if role == HOD:
+        clauses = [{"status": "approved"}, {"organizer_id": user["_id"]}]
+        if user.get("department_id"):
+            clauses.append({"department_id": user["department_id"]})
+        return {"$or": clauses}
+    if role == FACULTY_STAFF:
+        return {"$or": [{"status": "approved"}, {"organizer_id": user["_id"]}]}
+    if role == STUDENT:
+        tagged = list(_student_tags(user["_id"]).keys())
+        return {"$or": [{"status": "approved"}, {"_id": {"$in": tagged}}]}
+    return {"status": "approved"}
 
 
 def _members_text(members):
@@ -162,6 +239,17 @@ def _members_text(members):
 
 
 def _view(event, dept_names):
+    status = event["status"]
+    decided_by = ""
+    decision = ""
+    if status == "approved":
+        decided_by = event.get("approved_by_name") or "-"
+        if event.get("approved_at"):
+            decision = f"Approved by {decided_by} on {_fmt(event['approved_at'])}"
+    elif status == "rejected":
+        decided_by = event.get("rejected_by_name") or "-"
+        if event.get("rejected_at"):
+            decision = f"Rejected by {decided_by} on {_fmt(event['rejected_at'])}"
     return {
         "id": str(event["_id"]),
         "title": event["title"],
@@ -171,12 +259,18 @@ def _view(event, dept_names):
         "start": _fmt(event["start_at"]),
         "end": _fmt(event["end_at"]),
         "capacity": event["capacity"],
+        "participation": event.get("participation", "team" if event.get("team_max", 1) > 1 else "individual"),
         "team_min": event.get("team_min", 1),
         "team_max": event.get("team_max", 1),
-        "status": event["status"],
-        "badge": BADGES.get(event["status"], "status-rejected"),
+        "status": status,
+        "badge": BADGES.get(status, "status-rejected"),
         "organizer": event.get("organizer_name", "-"),
+        "decided_by": decided_by or "-",
+        "decision": decision,
         "rejection_reason": event.get("rejection_reason", ""),
+        "certificates_enabled": bool(event.get("certificates_enabled", False)),
+        "winners": [{"place": w["place"], "name": w["name"]} for w in event.get("winners", [])],
+        "tag": "",
     }
 
 
@@ -189,6 +283,7 @@ def _reg_view(reg, attended):
         "team": reg.get("team_name") or "-",
         "members": _members_text(reg.get("team_members")) or "-",
         "seats": reg.get("seats", 1),
+        "code": reg.get("attendance_code", ""),
         "attended": mark is not None,
         "method": mark["method"] if mark else "",
     }
@@ -209,7 +304,7 @@ def _approvers_for(department_id):
     return list(users.find({
         "is_active": True,
         "$or": [
-            {"role": {"$in": [SUPER_ADMIN, CAMPUS_ADMIN]}},
+            {"role": {"$in": [SUPER_ADMIN, CAMPUS_ADMIN, EVENT_COORDINATOR]}},
             {"role": HOD, "department_id": department_id},
         ],
     }, {"_id": 1}))
@@ -217,6 +312,11 @@ def _approvers_for(department_id):
 
 def _back(event):
     return redirect(url_for("events.event_detail", event_id=str(event["_id"])))
+
+
+def _deny_back(event, message):
+    flash(message)
+    return _back(event)
 
 
 def _checkin_page(event, state, message):
@@ -257,19 +357,81 @@ def _members_from_form(form, team_max):
 def _mark(event, reg, method, marked_by):
     if event_attendance.find_one({"event_id": event["_id"], "user_id": reg["user_id"]}, {"_id": 1}):
         return False
-    event_attendance.insert_one({
-        "event_id": event["_id"],
-        "user_id": reg["user_id"],
-        "user_name": reg.get("user_name", ""),
-        "method": method,
-        "marked_by": marked_by["_id"],
-        "marked_at": _utcnow(),
-    })
+    try:
+        event_attendance.insert_one({
+            "event_id": event["_id"],
+            "user_id": reg["user_id"],
+            "user_name": reg.get("user_name", ""),
+            "method": method,
+            "marked_by": marked_by["_id"],
+            "marked_by_name": marked_by.get("name", ""),
+            "marked_at": _utcnow(),
+        })
+    except DuplicateKeyError:
+        return False
     return True
 
 
 def _checkin_open(event, now):
     return event["status"] == "approved" and _start(event) - CHECKIN_EARLY <= now <= _end(event)
+
+
+def _unique_attendance_code():
+    while True:
+        code = generate_attendance_code()
+        if event_registrations.find_one({"attendance_code": code}, {"_id": 1}) is None:
+            return code
+
+
+def _record_scan(event, volunteer_id, volunteer_name, raw_code):
+    code = normalize_attendance_code(raw_code)
+    if len(code) != CODE_LENGTH:
+        return "error", "Enter the full attendance code."
+    reg = event_registrations.find_one({"attendance_code": code})
+    if reg is None:
+        return "error", "This attendance code is not valid."
+    if reg["event_id"] != event["_id"]:
+        return "error", "This code belongs to a different event."
+    if reg["user_id"] == volunteer_id:
+        return "error", "You cannot mark your own attendance."
+    name = reg.get("user_name") or "Participant"
+    if _mark(event, reg, "volunteer_scan", {"_id": volunteer_id, "name": volunteer_name}):
+        _safe(lambda: log_action(volunteer_id, "scan_attendance", "events", "events", event["_id"], {"user": str(reg["user_id"])}))
+        return "ok", f"{name} marked present."
+    return "already", f"{name} is already marked present."
+
+
+def _volunteer_candidates(event, query_text):
+    registered = [r["user_id"] for r in event_registrations.find({"event_id": event["_id"]}, {"user_id": 1})]
+    held = [
+        v["user_id"]
+        for v in event_volunteers.find({"event_id": event["_id"], "status": {"$in": ["pending", "accepted"]}}, {"user_id": 1})
+    ]
+    declined = {
+        v["user_id"]
+        for v in event_volunteers.find({"event_id": event["_id"], "status": "declined"}, {"user_id": 1})
+    }
+    pattern = re.escape(query_text)
+    found = users.find({
+        "role": STUDENT,
+        "is_active": True,
+        "_id": {"$nin": registered + held},
+        "$or": [
+            {"name": {"$regex": pattern, "$options": "i"}},
+            {"roll_no": {"$regex": pattern, "$options": "i"}},
+            {"email": {"$regex": pattern, "$options": "i"}},
+        ],
+    }, {"name": 1, "roll_no": 1, "email": 1}).sort("name", 1).limit(SEARCH_LIMIT)
+    return [
+        {
+            "user_id": str(u["_id"]),
+            "name": u.get("name", "-"),
+            "roll": u.get("roll_no", "-"),
+            "email": u.get("email", "-"),
+            "note": "Declined earlier" if u["_id"] in declined else "",
+        }
+        for u in found
+    ]
 
 
 def _event_from_form(form, user):
@@ -286,17 +448,33 @@ def _event_from_form(form, user):
     if not departments.find_one({"_id": department_id}, {"_id": 1}):
         raise ValueError("Unknown department.")
 
+    certificates = form.get("certificates_enabled", "")
+    if certificates not in ("yes", "no"):
+        raise ValueError("Choose Yes or No for certificates.")
+
+    participation = form.get("participation", "")
+    if participation not in ("individual", "team"):
+        raise ValueError("Choose Individual or Team participation.")
+
     start_at, end_at = _parse_slot(form)
     if start_at <= _utcnow():
         raise ValueError("The event must start in the future.")
 
     capacity = _int_field(form, "capacity", 0)
-    team_min = _int_field(form, "team_min", 1)
-    team_max = _int_field(form, "team_max", 1)
     if capacity < 1:
         raise ValueError("Capacity must be at least 1.")
-    if team_min < 1 or team_max < team_min or team_max > capacity or team_max > MAX_TEAM_EXTRA + 1:
-        raise ValueError(f"Team size limits are invalid. Use 1 to {MAX_TEAM_EXTRA + 1} people, with min not above max.")
+
+    if participation == "individual":
+        team_min = 1
+        team_max = 1
+    else:
+        team_min = _int_field(form, "team_min", 0)
+        team_max = _int_field(form, "team_max", 0)
+        if team_min < 2 or team_max < team_min or team_max > capacity or team_max > MAX_TEAM_EXTRA + 1:
+            raise ValueError(
+                f"Team size must be between 2 and {MAX_TEAM_EXTRA + 1} people, "
+                "with min not above max and max not above capacity."
+            )
 
     venue_id = _oid(form.get("venue_id", ""), "Choose a free room.")
     room = classrooms.find_one({"_id": venue_id, "is_bookable": True, "availability_status": "available"})
@@ -311,44 +489,155 @@ def _event_from_form(form, user):
         "title": title,
         "description": form.get("description", "").strip()[:1000],
         "department_id": department_id,
+        "participation": participation,
         "start_at": start_at,
         "end_at": end_at,
         "capacity": capacity,
         "team_min": team_min,
         "team_max": team_max,
+        "certificates_enabled": certificates == "yes",
     }
     return data, room
 
 
-def _certificate_pdf(name, title, date_text):
-    buffer = io.BytesIO()
-    width, height = landscape(A4)
-    pdf = pdf_canvas.Canvas(buffer, pagesize=(width, height))
-    pdf.setLineWidth(3)
-    pdf.rect(30, 30, width - 60, height - 60)
-    pdf.setFont("Helvetica-Bold", 34)
-    pdf.drawCentredString(width / 2, height - 170, "Certificate of Participation")
-    pdf.setFont("Helvetica", 16)
-    pdf.drawCentredString(width / 2, height - 230, "This certifies that")
-    pdf.setFont("Helvetica-Bold", 28)
-    pdf.drawCentredString(width / 2, height - 275, name)
-    pdf.setFont("Helvetica", 16)
-    pdf.drawCentredString(width / 2, height - 315, "has participated in")
-    pdf.setFont("Helvetica-Bold", 22)
-    pdf.drawCentredString(width / 2, height - 355, title)
-    pdf.setFont("Helvetica", 14)
-    pdf.drawCentredString(width / 2, height - 395, f"held on {date_text}")
-    pdf.setFont("Helvetica", 12)
-    pdf.drawCentredString(width / 2, 90, "SDNB Vaishnav College for Women · COREX")
-    pdf.showPage()
-    pdf.save()
-    buffer.seek(0)
-    return buffer
+def _expire_pending_events():
+    now = _utcnow()
+    count = 0
+    for event in events.find({"status": "pending", "start_at": {"$lte": now}}):
+        result = events.update_one(
+            {"_id": event["_id"], "status": "pending"},
+            {"$set": {
+                "status": "rejected",
+                "rejection_reason": AUTO_REJECT_REASON,
+                "rejected_by_name": SYSTEM_NAME,
+                "rejected_at": now,
+                "updated_at": now,
+            }},
+        )
+        if result.modified_count == 0:
+            continue
+        if event.get("booking_id"):
+            hall_bookings.update_one(
+                {"_id": event["booking_id"]},
+                {"$set": {"status": "cancelled", "cancelled_at": now}},
+            )
+        _safe(lambda e=event: _notify(
+            e["organizer_id"],
+            "Event rejected",
+            f"{e['title']} was rejected. Reason: {AUTO_REJECT_REASON}",
+            e,
+        ))
+        count += 1
+    return count
+
+
+def _issue_certificate_id(attendance, event):
+    existing = attendance.get("certificate_id")
+    if existing:
+        return existing
+    year = _end(event).astimezone(IST).year
+    candidate = new_certificate_id(year)
+    result = event_attendance.update_one(
+        {"_id": attendance["_id"], "certificate_id": {"$exists": False}},
+        {"$set": {"certificate_id": candidate, "certificate_issued_at": _utcnow()}},
+    )
+    if result.modified_count == 1:
+        return candidate
+    refreshed = event_attendance.find_one({"_id": attendance["_id"]}, {"certificate_id": 1})
+    return refreshed.get("certificate_id", candidate)
+
+
+def _fb_score(fb, key):
+    if not fb:
+        return None
+    value = fb.get(key)
+    if value is None and key == "overall":
+        value = fb.get("rating")
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if 1 <= value <= 5 else None
+
+
+def _parse_feedback(form):
+    values = {}
+    for key, label in FEEDBACK_ITEMS:
+        raw = form.get(key, "").strip()
+        if not raw.isdigit() or not 1 <= int(raw) <= 5:
+            raise ValueError(f"Rate '{label}' from 1 to 5.")
+        values[key] = int(raw)
+    recommend = form.get("recommend", "")
+    if recommend not in ("yes", "no"):
+        raise ValueError("Tell us whether you would recommend this event.")
+    values["recommend"] = recommend == "yes"
+    values["comment"] = form.get("comment", "").strip()[:500]
+    return values
+
+
+def _feedback_summary(event_id):
+    docs = event_registrations.find(
+        {"event_id": event_id, "feedback": {"$ne": None}},
+        {"user_name": 1, "feedback": 1},
+    )
+    responses = []
+    totals = {key: [] for key, _ in FEEDBACK_ITEMS}
+    recommends = []
+    for r in docs:
+        fb = r.get("feedback")
+        if not fb:
+            continue
+        row = {
+            "name": r.get("user_name", ""),
+            "comment": fb.get("comment", ""),
+            "submitted": _fmt(fb["submitted_at"]) if fb.get("submitted_at") else "-",
+        }
+        for key, _ in FEEDBACK_ITEMS:
+            score = _fb_score(fb, key)
+            row[key] = score if score is not None else "-"
+            if score is not None:
+                totals[key].append(score)
+        if isinstance(fb.get("recommend"), bool):
+            recommends.append(fb["recommend"])
+        responses.append(row)
+
+    def average(values):
+        return round(sum(values) / len(values), 1) if values else None
+
+    return {
+        "count": len(responses),
+        "averages": [{"label": label, "value": average(totals[key])} for key, label in FEEDBACK_ITEMS],
+        "recommend_pct": round(100 * sum(recommends) / len(recommends)) if recommends else None,
+        "responses": responses,
+    }
+
+
+def _winners_from_form(form):
+    winners = []
+    for place in WINNER_PLACES:
+        name = form.get(f"name_{place}", "").strip()[:80]
+        email = form.get(f"email_{place}", "").strip().lower()[:120]
+        if not name and not email:
+            continue
+        if not name:
+            raise ValueError(f"Enter the name for the {PLACE_ORDINAL[place]} place.")
+        if email and ("@" not in email or "." not in email.split("@")[-1]):
+            raise ValueError(f"Enter a valid email for the {PLACE_ORDINAL[place]} place, or leave it empty.")
+        winners.append({"place": place, "name": name, "email": email})
+    return winners
+
+
+@events_bp.route("/tasks/expire-pending", methods=["GET"])
+def expire_pending_task():
+    expected = os.getenv("CRON_KEY", "")
+    supplied = request.args.get("key", "")
+    if not expected or not secrets.compare_digest(supplied, expected):
+        abort(404)
+    return {"ok": True, "expired": _expire_pending_events()}
 
 
 @events_bp.route("/", methods=["GET"])
 @login_required
 def list_events():
+    _expire_pending_events()
     user = g.current_user
     conditions = [_visible_query(user)]
     status = request.args.get("status", "")
@@ -357,16 +646,23 @@ def list_events():
     query = {"$and": conditions} if len(conditions) > 1 else conditions[0]
     rows = list(events.find(query).sort("start_at", 1))
     names = _names_for([e.get("department_id") for e in rows])
+    tags = _student_tags(user["_id"]) if user["role"] == STUDENT else {}
+    views = []
+    for e in rows:
+        view = _view(e, names)
+        view["tag"] = tags.get(e["_id"], "")
+        views.append(view)
     can_create = user["role"] in CREATORS
     return render_template(
         "modules/events.html",
-        events=[_view(e, names) for e in rows],
+        events=views,
         departments=_departments() if can_create else [],
         buildings=BUILDINGS,
         statuses=STATUSES,
         status_filter=status,
         can_create=can_create,
         is_hod=user["role"] == HOD,
+        is_student=user["role"] == STUDENT,
     )
 
 
@@ -385,13 +681,21 @@ def create_event():
         **data,
         "organizer_id": user["_id"],
         "organizer_name": user.get("name", ""),
+        "organizer_role": user.get("role", ""),
         "status": "pending",
         "venue_id": room["_id"],
         "venue_code": room["room_code"],
         "qr_token": secrets.token_urlsafe(16),
         "approved_by": None,
+        "approved_by_name": "",
         "approved_at": None,
+        "rejected_by": None,
+        "rejected_by_name": "",
+        "rejected_at": None,
         "rejection_reason": "",
+        "feedback_resubmission": False,
+        "winners": [],
+        "offline_notice": False,
         "booking_id": None,
         "created_at": now,
         "updated_at": now,
@@ -412,58 +716,190 @@ def create_event():
     events.update_one({"_id": result.inserted_id}, {"$set": {"booking_id": booking.inserted_id}})
 
     event = events.find_one({"_id": result.inserted_id})
+    role_label = user.get("role", "").replace("_", " ").title()
     for approver in _approvers_for(data["department_id"]):
-        _notify(
-            approver["_id"],
+        if approver["_id"] == user["_id"]:
+            continue
+        _safe(lambda a=approver: _notify(
+            a["_id"],
             "Event awaiting approval",
-            f"{data['title']} by {user.get('name', '')} needs your approval.",
+            f"{data['title']} by {user.get('name', '')} ({role_label}). "
+            f"Event date: {_fmt(data['start_at'])}. Submitted: {_fmt(now)}. Action required: approve or reject.",
             event,
-        )
-    log_action(user["_id"], "create_event", "events", "events", result.inserted_id)
+        ))
+    _safe(lambda: log_action(user["_id"], "create_event", "events", "events", result.inserted_id))
     flash("Event submitted for approval.")
     return _back(event)
+
+
+@events_bp.route("/my-certificates", methods=["GET"])
+@roles_required(STUDENT)
+def my_certificates():
+    user = g.current_user
+    attended_ids = [a["event_id"] for a in event_attendance.find({"user_id": user["_id"]}, {"event_id": 1})]
+    rows = []
+    if attended_ids:
+        rows = list(
+            events.find({
+                "_id": {"$in": attended_ids},
+                "certificates_enabled": True,
+                "status": "approved",
+                "end_at": {"$lt": _utcnow()},
+            }).sort("end_at", -1)
+        )
+    items = [{"id": str(e["_id"]), "title": e["title"], "end": _fmt(e["end_at"])} for e in rows]
+    return render_template("modules/my_certificates.html", items=items)
+
+
+@events_bp.route("/winners/", methods=["GET"])
+@roles_required(*VIEWERS)
+def winners_index():
+    user = g.current_user
+    clauses = [{"organizer_id": user["_id"]}]
+    if user["role"] in MANAGERS:
+        query = {"status": "approved"}
+    else:
+        if user["role"] == HOD and user.get("department_id"):
+            clauses.append({"department_id": user["department_id"]})
+        query = {"status": "approved", "$or": clauses}
+    rows = []
+    for e in events.find(query).sort("start_at", -1).limit(200):
+        rows.append({
+            "id": str(e["_id"]),
+            "title": e["title"],
+            "start": _fmt(e["start_at"]),
+            "winners": len(e.get("winners", [])),
+            "offline": bool(e.get("offline_notice")),
+        })
+    return render_template("modules/event_winners.html", mode="index", rows=rows)
+
+
+@events_bp.route("/<event_id>/winners", methods=["GET", "POST"])
+@login_required
+def event_winners(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if not _can_manage(user, event):
+        return _deny_back(event, "Only the organiser, the department HOD, or a coordinator or admin can record results.")
+    if event["status"] != "approved":
+        return _deny_back(event, "Results can be recorded only for approved events.")
+
+    if request.method == "POST":
+        try:
+            winners = _winners_from_form(request.form)
+        except ValueError as exc:
+            return _deny_back(event, str(exc))
+        now = _utcnow()
+        events.update_one({"_id": event["_id"]}, {"$set": {"winners": winners, "updated_at": now}})
+        for w in winners:
+            if not w["email"]:
+                continue
+            account = users.find_one({"email": w["email"], "role": STUDENT, "is_active": True}, {"_id": 1})
+            if account:
+                _safe(lambda a=account, p=w["place"]: _notify(
+                    a["_id"],
+                    "Result announced",
+                    f"You are placed {PLACE_ORDINAL[p]} in {event['title']}.",
+                    event,
+                ))
+        if request.form.get("offline_notice") == "yes" and not event.get("offline_notice"):
+            for reg in event_registrations.find({"event_id": event["_id"]}, {"user_id": 1}):
+                _safe(lambda r=reg: _notify(
+                    r["user_id"],
+                    "Offline certificate",
+                    f"{event['title']}: an offline certificate will be provided. Please collect it from the event coordinator.",
+                    event,
+                ))
+            events.update_one({"_id": event["_id"]}, {"$set": {"offline_notice": True, "offline_notice_at": now}})
+        _safe(lambda: log_action(user["_id"], "set_winners", "events", "events", event["_id"], {"count": len(winners)}))
+        flash("Results saved.")
+        return redirect(url_for("events.event_winners", event_id=str(event["_id"])))
+
+    existing = {w["place"]: w for w in event.get("winners", [])}
+    slots = [
+        {
+            "place": p,
+            "label": f"{PLACE_ORDINAL[p]} place",
+            "name": existing.get(p, {}).get("name", ""),
+            "email": existing.get(p, {}).get("email", ""),
+        }
+        for p in WINNER_PLACES
+    ]
+    return render_template(
+        "modules/event_winners.html",
+        mode="event",
+        ev=_view(event, _names_for([event.get("department_id")])),
+        slots=slots,
+        offline_notice=bool(event.get("offline_notice")),
+        registrants=event_registrations.count_documents({"event_id": event["_id"]}),
+    )
 
 
 @events_bp.route("/<event_id>", methods=["GET"])
 @login_required
 def event_detail(event_id):
+    _expire_pending_events()
     user = g.current_user
     event = _load_event(event_id)
     manage = _can_manage(user, event)
-    can_view = user["role"] in VIEWERS
-    if event["status"] != "approved" and not manage:
-        abort(404)
+    can_approve_here = _can_approve(user, event) and event["status"] == "pending"
+    if event["status"] != "approved" and not (manage or can_approve_here):
+        flash("This event is not available to you.")
+        return redirect(url_for("events.list_events"))
 
     now = _utcnow()
     oid = event["_id"]
     attended = {a["user_id"]: a for a in event_attendance.find({"event_id": oid})}
     mine_raw = event_registrations.find_one({"event_id": oid, "user_id": user["_id"]})
+    volunteer_doc = _volunteer_doc(event, user["_id"]) if user["role"] == STUDENT else None
+    volunteer_status = volunteer_doc["status"] if volunteer_doc else ""
     seats_used = _seats_used(oid)
-    ratings = [
-        r["feedback"]["rating"]
-        for r in event_registrations.find({"event_id": oid, "feedback.rating": {"$exists": True}}, {"feedback.rating": 1})
-    ]
     ended = now >= _end(event)
     attended_me = user["_id"] in attended
     approved = event["status"] == "approved"
     started = now >= _start(event)
     team_max = event.get("team_max", 1)
     team_min = event.get("team_min", 1)
+    certificates_enabled = bool(event.get("certificates_enabled", False))
+    holds_volunteer = volunteer_status in ("pending", "accepted")
+    minimal = user["role"] == STUDENT and mine_raw is None and volunteer_doc is None
     registering = (
-        approved and not started and mine_raw is None
+        approved and not started and mine_raw is None and not holds_volunteer
         and user["role"] in REGISTRANTS and seats_used < event["capacity"]
     )
-    regs = list(event_registrations.find({"event_id": oid}).sort("created_at", 1)) if can_view else []
+    regs = list(event_registrations.find({"event_id": oid}).sort("created_at", 1)) if manage else []
+    mine_code = mine_raw.get("attendance_code", "") if mine_raw else ""
+    can_assign = _can_assign_volunteers(user, event) and approved
+
+    my_fb = mine_raw.get("feedback") if mine_raw else None
+    fb_resubmission = bool(event.get("feedback_resubmission", False))
+    can_feedback = bool(mine_raw) and attended_me and ended and approved and (not my_fb or fb_resubmission)
+    my_scores = {key: _fb_score(my_fb, key) for key, _ in FEEDBACK_ITEMS} if my_fb else None
+    my_fb_submitted = _fmt(my_fb["submitted_at"]) if my_fb and my_fb.get("submitted_at") else ""
+
+    scanner_link = ""
+    if volunteer_status == "accepted" and volunteer_doc.get("scan_token") and approved and not ended:
+        scanner_link = _scanner_url(volunteer_doc["scan_token"])
+
+    student_tag = ""
+    if volunteer_status == "accepted":
+        student_tag = "You are a volunteer in this event"
+    elif volunteer_status == "pending":
+        student_tag = "Volunteer invitation waiting for your response"
+    elif mine_raw is not None:
+        student_tag = "You are registered for this event"
 
     return render_template(
         "modules/event_detail.html",
         ev=_view(event, _names_for([event.get("department_id")])),
-        can_approve=_can_approve(user, event) and event["status"] == "pending",
+        student_tag=student_tag,
+        minimal=minimal,
+        can_approve=can_approve_here,
         can_cancel=manage and event["status"] in ("pending", "approved"),
         can_manual=manage and approved,
         can_qr=manage and approved,
         can_export=manage,
-        can_view_regs=can_view,
+        can_view_regs=manage,
         can_register=registering,
         departments=_departments() if registering else [],
         member_slots=list(range(min(max(team_max - 1, 0), MAX_TEAM_EXTRA))),
@@ -471,16 +907,331 @@ def event_detail(event_id):
         team_max=team_max,
         team_mode=team_max > 1,
         mine=_reg_view(mine_raw, attended) if mine_raw else None,
+        mine_code=mine_code,
         can_withdraw=mine_raw is not None and not started and not attended_me,
         checkin_open=_checkin_open(event, now),
         attended_me=attended_me,
-        certificate_ready=attended_me and ended and approved,
-        can_feedback=mine_raw is not None and attended_me and ended and not mine_raw.get("feedback"),
+        certificates_enabled=certificates_enabled,
+        certificate_ready=attended_me and ended and approved and certificates_enabled,
+        can_toggle_certificates=manage and event["status"] != "cancelled" and not ended,
+        volunteer_pending=volunteer_status == "pending" and approved and not ended,
+        scanner_link=scanner_link,
+        current_user_id=user["_id"],
+        can_assign_volunteers=can_assign,
+        accepted_volunteers=event_volunteers.count_documents({"event_id": oid, "status": "accepted"}),
+        pending_volunteers=event_volunteers.count_documents({"event_id": oid, "status": "pending"}),
         regs=[_reg_view(r, attended) for r in regs],
         seats_used=seats_used,
         seats_left=max(event["capacity"] - seats_used, 0),
-        feedback_avg=round(sum(ratings) / len(ratings), 1) if ratings else None,
-        feedback_count=len(ratings),
+        can_feedback=can_feedback,
+        my_scores=my_scores,
+        my_feedback_submitted=my_fb_submitted,
+        feedback_items=[{"key": k, "label": label} for k, label in FEEDBACK_ITEMS],
+        feedback_resubmission=fb_resubmission,
+        feedback_summary=_feedback_summary(oid) if manage else None,
+        can_manage_feedback=manage,
+        can_winners=manage and approved,
+        offline_notice=bool(event.get("offline_notice")),
+    )
+
+
+@events_bp.route("/<event_id>/feedback", methods=["POST"])
+@login_required
+def submit_feedback(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if event["status"] != "approved":
+        return _deny_back(event, "Feedback is not open for this event.")
+    if _utcnow() < _end(event):
+        return _deny_back(event, "Feedback opens after the event ends.")
+
+    reg = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]})
+    attended = event_attendance.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1})
+    if reg is None or attended is None:
+        return _deny_back(event, "Only attendees can leave feedback.")
+
+    existing = reg.get("feedback")
+    if existing and not event.get("feedback_resubmission", False):
+        return _deny_back(event, "You have already sent feedback for this event.")
+
+    try:
+        values = _parse_feedback(request.form)
+    except ValueError as exc:
+        return _deny_back(event, str(exc))
+
+    now = _utcnow()
+    values["submitted_at"] = now
+    if existing:
+        values["times_submitted"] = int(existing.get("times_submitted", 1)) + 1
+        values["first_submitted_at"] = existing.get("first_submitted_at") or existing.get("submitted_at")
+    else:
+        values["times_submitted"] = 1
+        values["first_submitted_at"] = now
+
+    event_registrations.update_one({"_id": reg["_id"]}, {"$set": {"feedback": values}})
+    _safe(lambda: log_action(user["_id"], "submit_feedback", "events", "events", event["_id"]))
+    flash("Thank you for your feedback." if not existing else "Your feedback has been updated.")
+    return _back(event)
+
+
+@events_bp.route("/<event_id>/feedback-settings", methods=["POST"])
+@login_required
+def feedback_settings(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if not _can_manage(user, event):
+        return _deny_back(event, "You do not have permission to change feedback settings.")
+    allow = request.form.get("resubmission") == "yes"
+    events.update_one(
+        {"_id": event["_id"]},
+        {"$set": {"feedback_resubmission": allow, "updated_at": _utcnow()}},
+    )
+    _safe(lambda: log_action(user["_id"], "feedback_resubmission", "events", "events", event["_id"], {"allowed": allow}))
+    flash("Students can now resubmit feedback." if allow else "Resubmission is turned off.")
+    return _back(event)
+
+
+@events_bp.route("/<event_id>/volunteers", methods=["GET"])
+@login_required
+def volunteers_page(event_id):
+    _expire_pending_events()
+    user = g.current_user
+    event = _load_event(event_id)
+    if not _can_assign_volunteers(user, event):
+        return _deny_back(event, "Only the organiser, the department HOD, or a coordinator or admin can manage volunteers for this event.")
+    query_text = request.args.get("q", "").strip()[:60]
+    candidates = _volunteer_candidates(event, query_text) if query_text else []
+    assigned = list(event_volunteers.find({"event_id": event["_id"]}).sort("assigned_at", 1))
+    people = {
+        u["_id"]: u
+        for u in users.find({"_id": {"$in": [a["user_id"] for a in assigned]}}, {"name": 1, "roll_no": 1, "email": 1})
+    }
+    rows = []
+    for a in assigned:
+        person = people.get(a["user_id"], {})
+        link = ""
+        if a["status"] == "accepted" and a.get("scan_token"):
+            link = _scanner_url(a["scan_token"])
+        rows.append({
+            "user_id": str(a["user_id"]),
+            "name": person.get("name", "-"),
+            "roll": person.get("roll_no", "-"),
+            "status": a["status"],
+            "status_label": {
+                "pending": "Awaiting response",
+                "accepted": "Accepted",
+                "declined": "Declined",
+            }.get(a["status"], a["status"]),
+            "link": link,
+        })
+    return render_template(
+        "modules/event_volunteers.html",
+        ev=_view(event, _names_for([event.get("department_id")])),
+        q=query_text,
+        candidates=candidates,
+        rows=rows,
+        can_assign=event["status"] == "approved",
+    )
+
+
+@events_bp.route("/<event_id>/volunteers", methods=["POST"])
+@login_required
+def add_volunteer(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if not _can_assign_volunteers(user, event):
+        return _deny_back(event, "Only the organiser, the department HOD, or a coordinator or admin can invite volunteers.")
+    if event["status"] != "approved":
+        return _deny_back(event, "Volunteers can be invited once the event is approved.")
+    try:
+        target = to_oid(request.form.get("user_id", ""))
+    except ValueError:
+        return _deny_back(event, "Choose a student.")
+    if _is_registered(event, target):
+        return _deny_back(event, "This student is registered as a participant, so they cannot be a volunteer.")
+    student = users.find_one({"_id": target, "role": STUDENT, "is_active": True}, {"name": 1})
+    if student is None:
+        return _deny_back(event, "Only active student accounts can be volunteers.")
+
+    existing = _volunteer_doc(event, target)
+    if existing and existing["status"] in ("pending", "accepted"):
+        return _deny_back(event, "This student already holds a volunteer role for this event.")
+
+    now = _utcnow()
+    if existing:
+        event_volunteers.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {
+                "status": "pending",
+                "assigned_by": user["_id"],
+                "assigned_at": now,
+                "responded_at": None,
+                "scan_token": None,
+            }},
+        )
+    else:
+        try:
+            event_volunteers.insert_one({
+                "event_id": event["_id"],
+                "user_id": target,
+                "status": "pending",
+                "scan_token": None,
+                "assigned_by": user["_id"],
+                "assigned_at": now,
+                "responded_at": None,
+            })
+        except DuplicateKeyError:
+            return _deny_back(event, "This student already has a volunteer record for this event.")
+
+    _safe(lambda: _notify(
+        target,
+        "Volunteer request",
+        f"You are invited to volunteer for {event['title']} on {_fmt(event['start_at'])} "
+        f"at {event.get('venue_code', '-')}. Open the event to accept or decline.",
+        event,
+    ))
+    _safe(lambda: log_action(user["_id"], "assign_volunteer", "events", "events", event["_id"], {"user": str(target)}))
+    flash(f"{student.get('name', 'Student')} invited. They get scanner access only after they accept.")
+    return redirect(url_for("events.volunteers_page", event_id=str(event["_id"])))
+
+
+@events_bp.route("/<event_id>/volunteers/<user_id>/remove", methods=["POST"])
+@login_required
+def remove_volunteer(event_id, user_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if not _can_assign_volunteers(user, event):
+        return _deny_back(event, "Only the organiser, the department HOD, or a coordinator or admin can remove volunteers.")
+    try:
+        target = to_oid(user_id)
+    except ValueError:
+        return _deny_back(event, "This volunteer could not be found.")
+    doc = _volunteer_doc(event, target)
+    if doc is None:
+        return _deny_back(event, "This student is not a volunteer for this event.")
+    event_volunteers.delete_one({"_id": doc["_id"]})
+    _safe(lambda: _notify(
+        target,
+        "Volunteer role removed",
+        f"You are no longer a volunteer for {event['title']}. Your scanner link has stopped working.",
+        event,
+    ))
+    _safe(lambda: log_action(user["_id"], "remove_volunteer", "events", "events", event["_id"], {"user": str(target)}))
+    flash("Volunteer removed. Their scanner link has stopped working.")
+    return redirect(url_for("events.volunteers_page", event_id=str(event["_id"])))
+
+
+@events_bp.route("/<event_id>/volunteers/<user_id>/regenerate", methods=["POST"])
+@login_required
+def regenerate_scanner_link(event_id, user_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    try:
+        target = to_oid(user_id)
+    except ValueError:
+        return _deny_back(event, "This volunteer could not be found.")
+    is_self = user["_id"] == target
+    if not (is_self or _can_assign_volunteers(user, event)):
+        return _deny_back(event, "You can only regenerate your own scanner link.")
+    doc = _volunteer_doc(event, target)
+    if doc is None or doc["status"] != "accepted":
+        return _deny_back(event, "This volunteer does not have active scanner access.")
+    if event["status"] != "approved" or _utcnow() > _end(event):
+        return _deny_back(event, "Scanner links cannot be changed for this event now.")
+    event_volunteers.update_one(
+        {"_id": doc["_id"]},
+        {"$set": {"scan_token": _new_scan_token(), "token_regenerated_at": _utcnow()}},
+    )
+    _safe(lambda: log_action(user["_id"], "regenerate_scanner_link", "events", "events", event["_id"], {"user": str(target)}))
+    flash("New scanner link created. The old link no longer works.")
+    if is_self:
+        return _back(event)
+    return redirect(url_for("events.volunteers_page", event_id=str(event["_id"])))
+
+
+@events_bp.route("/<event_id>/volunteer-response", methods=["POST"])
+@roles_required(*REGISTRANTS)
+def volunteer_response(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    doc = _volunteer_doc(event, user["_id"])
+    if doc is None or doc["status"] != "pending":
+        return _deny_back(event, "You have no pending volunteer request for this event.")
+    if event["status"] != "approved" or _utcnow() > _end(event):
+        return _deny_back(event, "This event is no longer open for volunteer responses.")
+    action = request.form.get("action", "")
+    if action not in ("accept", "decline"):
+        return _deny_back(event, "Choose Accept or Decline.")
+
+    if action == "accept":
+        update = {"status": "accepted", "scan_token": _new_scan_token(), "responded_at": _utcnow()}
+    else:
+        update = {"status": "declined", "scan_token": None, "responded_at": _utcnow()}
+    result = event_volunteers.update_one(
+        {"_id": doc["_id"], "status": "pending"},
+        {"$set": update},
+    )
+    if result.modified_count == 0:
+        return _deny_back(event, "This request was already answered.")
+
+    verb = "accepted" if action == "accept" else "declined"
+    if doc.get("assigned_by"):
+        _safe(lambda: _notify(
+            doc["assigned_by"],
+            "Volunteer response",
+            f"{user.get('name', 'A student')} {verb} the volunteer role for {event['title']}.",
+            event,
+        ))
+    _safe(lambda: log_action(user["_id"], f"volunteer_{verb}", "events", "events", event["_id"]))
+    if action == "accept":
+        flash("You accepted. Your private scanner link is now shown below.")
+    else:
+        flash("You declined the volunteer role. No scanner access was given.")
+    return _back(event)
+
+
+@events_bp.route("/scan/<token>", methods=["GET", "POST"])
+def private_scanner(token):
+    invalid_message = "This scanner link is not valid or has been revoked. Ask the organiser for a new link."
+    if not token or len(token) < 20:
+        return render_template("modules/scanner.html", invalid=True, message=invalid_message)
+    doc = event_volunteers.find_one({"scan_token": token, "status": "accepted"})
+    if doc is None:
+        return render_template("modules/scanner.html", invalid=True, message=invalid_message)
+    event = events.find_one({"_id": doc["event_id"]})
+    volunteer = users.find_one({"_id": doc["user_id"], "is_active": True}, {"name": 1})
+    if event is None or volunteer is None:
+        return render_template("modules/scanner.html", invalid=True, message=invalid_message)
+
+    now = _utcnow()
+    closed_reason = ""
+    if event["status"] != "approved":
+        closed_reason = "This event is not active."
+    elif now > _end(event):
+        closed_reason = "This event has ended."
+    elif now < _start(event):
+        closed_reason = f"Scanning opens when the event starts at {_fmt(event['start_at'])}."
+
+    state = ""
+    message = ""
+    code = ""
+    if request.method == "POST":
+        if closed_reason:
+            state, message = "error", closed_reason
+        else:
+            code = normalize_attendance_code(request.form.get("code", ""))
+            state, message = _record_scan(event, doc["user_id"], volunteer.get("name", ""), code)
+
+    return render_template(
+        "modules/scanner.html",
+        invalid=False,
+        ev=_view(event, _names_for([event.get("department_id")])),
+        can_scan=not closed_reason,
+        closed_message=closed_reason,
+        action_url=url_for("events.private_scanner", token=token),
+        code=code,
+        state=state,
+        message=message,
     )
 
 
@@ -490,22 +1241,35 @@ def approve_event(event_id):
     user = g.current_user
     event = _load_event(event_id)
     if not _can_approve(user, event):
-        abort(403)
+        return _deny_back(event, "Only the HOD of this event's department, a Campus Admin, Super Admin or Event Coordinator can approve it. You cannot approve your own event.")
+    if event["status"] == "pending" and _utcnow() >= _start(event):
+        _expire_pending_events()
+        return _deny_back(event, "The start time has passed, so this event was rejected automatically.")
     if event["status"] != "pending":
-        flash("Only pending events can be approved.")
-        return _back(event)
+        return _deny_back(event, "This event has already been processed.")
 
     now = _utcnow()
-    events.update_one({"_id": event["_id"]}, {"$set": {
-        "status": "approved",
-        "approved_by": user["_id"],
-        "approved_at": now,
-        "updated_at": now,
-    }})
+    result = events.update_one(
+        {"_id": event["_id"], "status": "pending"},
+        {"$set": {
+            "status": "approved",
+            "approved_by": user["_id"],
+            "approved_by_name": user.get("name", ""),
+            "approved_at": now,
+            "updated_at": now,
+        }},
+    )
+    if result.modified_count == 0:
+        return _deny_back(event, "This event has already been processed.")
     if event.get("booking_id"):
         hall_bookings.update_one({"_id": event["booking_id"]}, {"$set": {"status": "confirmed"}})
-    _notify(event["organizer_id"], "Event approved", f"{event['title']} has been approved.", event)
-    log_action(user["_id"], "approve_event", "events", "events", event["_id"])
+    _safe(lambda: _notify(
+        event["organizer_id"],
+        "Event approved",
+        f"{event['title']} has been approved by {user.get('name', '')}.",
+        event,
+    ))
+    _safe(lambda: log_action(user["_id"], "approve_event", "events", "events", event["_id"]))
     flash("Event approved.")
     return _back(event)
 
@@ -516,28 +1280,38 @@ def reject_event(event_id):
     user = g.current_user
     event = _load_event(event_id)
     if not _can_approve(user, event):
-        abort(403)
+        return _deny_back(event, "Only the HOD of this event's department, a Campus Admin, Super Admin or Event Coordinator can reject it. You cannot reject your own event.")
+    if event["status"] == "pending" and _utcnow() >= _start(event):
+        _expire_pending_events()
+        return _deny_back(event, "The start time has passed, so this event was rejected automatically.")
     if event["status"] != "pending":
-        flash("Only pending events can be rejected.")
-        return _back(event)
+        return _deny_back(event, "This event has already been processed.")
 
     reason = request.form.get("reason", "").strip()[:300]
     now = _utcnow()
-    events.update_one({"_id": event["_id"]}, {"$set": {
-        "status": "rejected",
-        "rejection_reason": reason,
-        "updated_at": now,
-    }})
+    result = events.update_one(
+        {"_id": event["_id"], "status": "pending"},
+        {"$set": {
+            "status": "rejected",
+            "rejected_by": user["_id"],
+            "rejected_by_name": user.get("name", ""),
+            "rejected_at": now,
+            "rejection_reason": reason,
+            "updated_at": now,
+        }},
+    )
+    if result.modified_count == 0:
+        return _deny_back(event, "This event has already been processed.")
     if event.get("booking_id"):
         hall_bookings.update_one(
             {"_id": event["booking_id"]},
             {"$set": {"status": "cancelled", "cancelled_at": now, "cancelled_by": user["_id"]}},
         )
-    message = f"{event['title']} was not approved."
+    message = f"{event['title']} was not approved by {user.get('name', '')}."
     if reason:
         message += f" Reason: {reason}"
-    _notify(event["organizer_id"], "Event rejected", message, event)
-    log_action(user["_id"], "reject_event", "events", "events", event["_id"], {"reason": reason})
+    _safe(lambda: _notify(event["organizer_id"], "Event rejected", message, event))
+    _safe(lambda: log_action(user["_id"], "reject_event", "events", "events", event["_id"], {"reason": reason}))
     flash("Event rejected.")
     return _back(event)
 
@@ -548,10 +1322,9 @@ def cancel_event(event_id):
     user = g.current_user
     event = _load_event(event_id)
     if not _can_manage(user, event):
-        abort(403)
+        return _deny_back(event, "You do not have permission to cancel this event.")
     if event["status"] not in ("pending", "approved"):
-        flash("This event cannot be cancelled.")
-        return _back(event)
+        return _deny_back(event, "This event cannot be cancelled.")
 
     now = _utcnow()
     events.update_one({"_id": event["_id"]}, {"$set": {"status": "cancelled", "updated_at": now}})
@@ -561,10 +1334,26 @@ def cancel_event(event_id):
             {"$set": {"status": "cancelled", "cancelled_at": now, "cancelled_by": user["_id"]}},
         )
     for reg in event_registrations.find({"event_id": event["_id"]}, {"user_id": 1}):
-        _notify(reg["user_id"], "Event cancelled", f"{event['title']} has been cancelled.", event)
-    log_action(user["_id"], "cancel_event", "events", "events", event["_id"])
+        _safe(lambda r=reg: _notify(r["user_id"], "Event cancelled", f"{event['title']} has been cancelled.", event))
+    _safe(lambda: log_action(user["_id"], "cancel_event", "events", "events", event["_id"]))
     flash("Event cancelled.")
     return redirect(url_for("events.list_events"))
+
+
+@events_bp.route("/<event_id>/certificates", methods=["POST"])
+@login_required
+def set_certificates(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if not _can_manage(user, event):
+        return _deny_back(event, "You do not have permission to change certificate settings.")
+    if event["status"] == "cancelled" or _utcnow() >= _end(event):
+        return _deny_back(event, "Certificate settings cannot change for this event now.")
+    enabled = request.form.get("certificates_enabled") == "yes"
+    events.update_one({"_id": event["_id"]}, {"$set": {"certificates_enabled": enabled, "updated_at": _utcnow()}})
+    _safe(lambda: log_action(user["_id"], "set_certificates", "events", "events", event["_id"], {"enabled": enabled}))
+    flash("Certificates enabled." if enabled else "Certificates disabled.")
+    return _back(event)
 
 
 @events_bp.route("/<event_id>/register", methods=["POST"])
@@ -581,6 +1370,8 @@ def register(event_id):
             raise ValueError("Registration has closed for this event.")
         if event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1}):
             raise ValueError("You are already registered for this event.")
+        if _holds_volunteer_role(event, user["_id"]):
+            raise ValueError("You are a volunteer for this event, so you cannot register as a participant.")
 
         team_name = ""
         members = []
@@ -610,6 +1401,7 @@ def register(event_id):
             "team_name": team_name,
             "team_members": members,
             "seats": seats,
+            "attendance_code": _unique_attendance_code(),
             "feedback": None,
             "created_at": _utcnow(),
         })
@@ -617,9 +1409,9 @@ def register(event_id):
         flash("You are already registered for this event.")
         return _back(event)
 
-    _notify(user["_id"], "Registration confirmed", f"You are registered for {event['title']}.", event)
-    log_action(user["_id"], "register_event", "events", "events", event["_id"], {"seats": seats})
-    flash("You are registered.")
+    _safe(lambda: _notify(user["_id"], "Registration confirmed", f"You are registered for {event['title']}.", event))
+    _safe(lambda: log_action(user["_id"], "register_event", "events", "events", event["_id"], {"seats": seats}))
+    flash("You are registered. Your attendance QR and code are shown below.")
     return _back(event)
 
 
@@ -629,13 +1421,11 @@ def unregister(event_id):
     user = g.current_user
     event = _load_event(event_id)
     if _utcnow() >= _start(event):
-        flash("You cannot withdraw after the event has started.")
-        return _back(event)
+        return _deny_back(event, "You cannot withdraw after the event has started.")
     if event_attendance.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1}):
-        flash("Attendance is already marked, so you cannot withdraw.")
-        return _back(event)
+        return _deny_back(event, "Attendance is already marked, so you cannot withdraw.")
     event_registrations.delete_one({"event_id": event["_id"], "user_id": user["_id"]})
-    log_action(user["_id"], "unregister_event", "events", "events", event["_id"])
+    _safe(lambda: log_action(user["_id"], "unregister_event", "events", "events", event["_id"]))
     flash("Registration withdrawn.")
     return _back(event)
 
@@ -646,26 +1436,37 @@ def mark_attendance(event_id):
     user = g.current_user
     event = _load_event(event_id)
     if not _can_manage(user, event):
-        abort(403)
+        return _deny_back(event, "You do not have permission to mark attendance for this event.")
     if event["status"] != "approved":
-        flash("Attendance can only be marked for approved events.")
-        return _back(event)
+        return _deny_back(event, "Attendance can only be marked for approved events.")
     try:
         target = to_oid(request.form.get("user_id", ""))
     except ValueError:
-        flash("Invalid participant selected.")
-        return _back(event)
+        return _deny_back(event, "Invalid participant selected.")
 
     reg = event_registrations.find_one({"event_id": event["_id"], "user_id": target})
     if reg is None:
-        flash("That person is not registered for this event.")
-        return _back(event)
+        return _deny_back(event, "That person is not registered for this event.")
     if _mark(event, reg, "manual", user):
-        log_action(user["_id"], "mark_attendance", "events", "events", event["_id"], {"user": str(target)})
+        _safe(lambda: log_action(user["_id"], "mark_attendance", "events", "events", event["_id"], {"user": str(target)}))
         flash(f"{reg.get('user_name', 'Participant')} marked present.")
     else:
         flash("Attendance is already marked.")
     return _back(event)
+
+
+@events_bp.route("/<event_id>/my-code.png", methods=["GET"])
+@login_required
+def my_code_qr(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    reg = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"attendance_code": 1})
+    if reg is None or not reg.get("attendance_code"):
+        abort(404)
+    buffer = io.BytesIO()
+    qrcode.make(reg["attendance_code"]).save(buffer, format="PNG")
+    buffer.seek(0)
+    return send_file(buffer, mimetype="image/png")
 
 
 @events_bp.route("/<event_id>/qr.png", methods=["GET"])
@@ -675,10 +1476,9 @@ def qr_image(event_id):
     event = _load_event(event_id)
     if not _can_manage(user, event) or event["status"] != "approved":
         abort(403)
-    base = Config.PUBLIC_BASE_URL or request.host_url.rstrip("/")
     path = url_for("events.qr_checkin", event_id=str(event["_id"]), token=event["qr_token"])
     buffer = io.BytesIO()
-    qrcode.make(base + path).save(buffer, format="PNG")
+    qrcode.make(_public_url(path)).save(buffer, format="PNG")
     buffer.seek(0)
     return send_file(buffer, mimetype="image/png")
 
@@ -693,7 +1493,7 @@ def qr_checkin(event_id, token):
     if event["status"] != "approved":
         return _checkin_page(event, "error", "This event is not open for check-in.")
     if not _checkin_open(event, _utcnow()):
-        return _checkin_page(event, "error", "Check-in opens 30 minutes before the event starts and closes when it ends.")
+        return _checkin_page(event, "error", "Check-in opens when the event starts and closes when it ends.")
 
     reg = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]})
     if reg is None:
@@ -703,60 +1503,63 @@ def qr_checkin(event_id, token):
     return _checkin_page(event, "already", "Your attendance is already marked.")
 
 
-@events_bp.route("/<event_id>/feedback", methods=["POST"])
-@login_required
-def submit_feedback(event_id):
-    user = g.current_user
-    event = _load_event(event_id)
-    try:
-        rating = int(request.form.get("rating", "0"))
-    except ValueError:
-        rating = 0
-    if rating < 1 or rating > 5:
-        flash("Choose a rating from 1 to 5.")
-        return _back(event)
-    if _utcnow() < _end(event):
-        flash("Feedback opens after the event ends.")
-        return _back(event)
-
-    reg = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]})
-    attended = event_attendance.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1})
-    if reg is None or attended is None:
-        flash("Only attendees can leave feedback.")
-        return _back(event)
-    if reg.get("feedback"):
-        flash("You have already sent feedback.")
-        return _back(event)
-
-    event_registrations.update_one({"_id": reg["_id"]}, {"$set": {"feedback": {
-        "rating": rating,
-        "comment": request.form.get("comment", "").strip()[:500],
-        "submitted_at": _utcnow(),
-    }}})
-    flash("Thank you for your feedback.")
-    return _back(event)
-
-
 @events_bp.route("/<event_id>/certificate", methods=["GET"])
 @login_required
 def certificate(event_id):
     user = g.current_user
     event = _load_event(event_id)
+    if not event.get("certificates_enabled", False):
+        return _deny_back(event, "This event does not provide certificates.")
     if event["status"] != "approved" or _utcnow() < _end(event):
-        flash("The certificate is available after the event ends.")
-        return _back(event)
-    if event_attendance.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1}) is None:
-        flash("Certificates are issued to attendees only.")
-        return _back(event)
+        return _deny_back(event, "The certificate is available after the event ends.")
 
-    date_text = _utc(event["start_at"]).astimezone(IST).strftime("%d %B %Y")
-    pdf = _certificate_pdf(user.get("name") or user.get("email", ""), event["title"], date_text)
+    attendance = event_attendance.find_one({"event_id": event["_id"], "user_id": user["_id"]})
+    if attendance is None:
+        return _deny_back(event, "Certificates are issued only to students whose attendance was verified.")
+
+    certificate_id = _issue_certificate_id(attendance, event)
+    student = users.find_one({"_id": user["_id"]}, {"name": 1, "roll_no": 1}) or {}
+    department_name = _names_for([event.get("department_id")]).get(event.get("department_id"), "-")
+    verify_url = _public_url(url_for("events.verify_certificate", cert_id=certificate_id))
+
+    pdf = build_certificate_pdf(
+        student_name=student.get("name") or user.get("name", "Participant"),
+        roll_no=student.get("roll_no", ""),
+        event_title=event["title"],
+        department=department_name,
+        organiser=event.get("organizer_name", "-"),
+        venue=event.get("venue_code", "-"),
+        event_date=_utc(event["start_at"]).astimezone(IST).strftime("%d/%m/%Y"),
+        certificate_id=certificate_id,
+        verify_url=verify_url,
+        signatory_name=os.getenv("SIGNATORY_NAME", ""),
+        signatory_designation=os.getenv("SIGNATORY_DESIGNATION", ""),
+    )
+    _safe(lambda: log_action(user["_id"], "download_certificate", "events", "events", event["_id"], {"certificate_id": certificate_id}))
     return send_file(
         pdf,
         mimetype="application/pdf",
         as_attachment=True,
-        download_name=f"certificate_{event['_id']}.pdf",
+        download_name=f"certificate_{certificate_id}.pdf",
     )
+
+
+@events_bp.route("/verify/<cert_id>", methods=["GET"])
+def verify_certificate(cert_id):
+    cid = (cert_id or "").strip().upper()[:40]
+    attendance = event_attendance.find_one({"certificate_id": cid}) if cid else None
+    valid = False
+    details = {}
+    if attendance is not None:
+        event = events.find_one({"_id": attendance["event_id"]})
+        if event is not None and event.get("certificates_enabled") and event.get("status") == "approved":
+            valid = True
+            details = {
+                "name": attendance.get("user_name", ""),
+                "event": event["title"],
+                "date": _utc(event["start_at"]).astimezone(IST).strftime("%d/%m/%Y"),
+            }
+    return render_template("modules/verify_certificate.html", valid=valid, cert_id=cid, details=details)
 
 
 @events_bp.route("/<event_id>/export", methods=["GET"])
@@ -765,11 +1568,14 @@ def export_participants(event_id):
     user = g.current_user
     event = _load_event(event_id)
     if not _can_manage(user, event):
-        abort(403)
+        return _deny_back(event, "You do not have permission to export this event.")
     attended = {a["user_id"]: a for a in event_attendance.find({"event_id": event["_id"]})}
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["Name", "Email", "Team", "Members (name, roll no, department)", "Seats", "Attended", "Method"])
+    writer.writerow([
+        "Name", "Email", "Team", "Members (name, roll no, department)",
+        "Seats", "Attendance code", "Attended", "Method",
+    ])
     for reg in event_registrations.find({"event_id": event["_id"]}).sort("created_at", 1):
         mark = attended.get(reg["user_id"])
         writer.writerow([
@@ -778,6 +1584,7 @@ def export_participants(event_id):
             reg.get("team_name", ""),
             _members_text(reg.get("team_members")),
             reg.get("seats", 1),
+            reg.get("attendance_code", ""),
             "Yes" if mark else "No",
             mark["method"] if mark else "",
         ])

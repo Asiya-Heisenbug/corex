@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Volunteers{% endblock %}
+
+{% block page_heading %}Volunteers · {{ ev.title }}{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<section class="management-card">
+  <div class="section-heading"><h2>Find students</h2></div>
+  <p class="hint" style="margin-bottom:12px">Search by name, roll number or email. Registered participants are not shown. Volunteers get scanner access only after they accept.</p>
+
+  <form method="get" action="{{ url_for('events.volunteers_page', event_id=ev.id) }}" class="filter-bar">
+    <input name="q" value="{{ q }}" placeholder="Name or roll number" maxlength="60" style="min-height:42px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;flex:1">
+    <button class="secondary-button" type="submit">Search</button>
+  </form>
+
+  {% if q %}
+  <div class="table-container" style="margin-top:14px">
+    <table>
+      <thead><tr><th>Name</th><th>Roll number</th><th>Email</th><th></th></tr></thead>
+      <tbody>
+        {% for c in candidates %}
+        <tr>
+          <td>{{ c.name }}{% if c.note %} <span class="hint">({{ c.note }})</span>{% endif %}</td>
+          <td>{{ c.roll }}</td>
+          <td>{{ c.email }}</td>
+          <td>
+            {% if can_assign %}
+            <form method="post" action="{{ url_for('events.add_volunteer', event_id=ev.id) }}">
+              <input type="hidden" name="user_id" value="{{ c.user_id }}">
+              <button class="primary-button" type="submit">Invite</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4"><div class="empty-state">No eligible students match "{{ q }}".</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint" style="margin-top:12px">Type a name or roll number to start searching.</p>
+  {% endif %}
+</section>
+
+<section class="management-card">
+  <div class="section-heading"><h2>Assigned volunteers ({{ rows|length }})</h2></div>
+  <div class="table-container">
+    <table>
+      <thead><tr><th>Name</th><th>Roll number</th><th>Status</th><th>Scanner link</th><th></th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td>{{ r.roll }}</td>
+          <td><span class="status-badge {% if r.status == 'accepted' %}status-approved{% else %}status-pending{% endif %}">{{ r.status_label }}</span></td>
+          <td style="min-width:220px">
+            {% if r.link %}
+            <div style="display:flex;gap:6px">
+              <input id="link-{{ loop.index }}" readonly value="{{ r.link }}" style="min-height:36px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;width:100%">
+              <button class="secondary-button" type="button" onclick="copyLink('link-{{ loop.index }}')">Copy</button>
+            </div>
+            {% else %}
+            <span class="hint">Available after accepting</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              {% if r.link %}
+              <form method="post" action="{{ url_for('events.regenerate_scanner_link', event_id=ev.id, user_id=r.user_id) }}" onsubmit="return confirm('Create a new link? The old link will stop working.')">
+                <button class="secondary-button" type="submit">Regenerate</button>
+              </form>
+              {% endif %}
+              <form method="post" action="{{ url_for('events.remove_volunteer', event_id=ev.id, user_id=r.user_id) }}" onsubmit="return confirm('Remove this volunteer? Their scanner link will stop working.')">
+                <button class="danger-button" type="submit">Remove</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5"><div class="empty-state">No volunteers assigned yet.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<p style="margin-top:12px"><a class="link-button" href="{{ url_for('events.event_detail', event_id=ev.id) }}">← Back to event</a></p>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyLink(id) {
+  var el = document.getElementById(id);
+  el.select();
+  el.setSelectionRange(0, 99999);
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(el.value);
+  } else {
+    document.execCommand("copy");
+  }
+}
+</script>
+{% endblock %}

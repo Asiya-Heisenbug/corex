@@ -56,6 +56,13 @@ MENU = [
         "description": "Create and approve events, register, and check in attendees.",
     },
     {
+        "label": "My Certificates",
+        "endpoint": "events.my_certificates",
+        "icon": "✎",
+        "roles": (STUDENT,),
+        "description": "Download certificates for events you attended.",
+    },
+    {
         "label": "Complaints",
         "endpoint": "complaints",
         "icon": "☷",

@@ -62,12 +62,26 @@
           <small class="hint" id="evHint"></small>
         </div>
         <div class="form-group">
-          <label>Min team size</label>
-          <input type="number" min="1" name="team_min" value="1">
+          <label>Participation</label>
+          <select name="participation" id="evPart" required>
+            <option value="individual">Individual</option>
+            <option value="team">Team</option>
+          </select>
         </div>
-        <div class="form-group">
-          <label>Max team size (1 = individual)</label>
-          <input type="number" min="1" name="team_max" value="1">
+        <div class="form-group team-only" id="teamMinWrap">
+          <label>Min team size</label>
+          <input type="number" min="2" name="team_min" value="2">
+        </div>
+        <div class="form-group team-only" id="teamMaxWrap">
+          <label>Max team size</label>
+          <input type="number" min="2" name="team_max" value="4">
+        </div>
+        <div class="form-group full-width">
+          <label>Will certificates be provided for this event?</label>
+          <div style="display:flex;gap:18px;align-items:center">
+            <label><input type="radio" name="certificates_enabled" value="yes" required> Yes</label>
+            <label><input type="radio" name="certificates_enabled" value="no" required> No</label>
+          </div>
         </div>
         <div class="form-group full-width">
           <label>Description</label>
@@ -84,7 +98,7 @@
 
 <section class="management-card">
   <div class="section-heading">
-    <h2>All events</h2>
+    <h2>{% if is_student %}Events{% else %}All events{% endif %}</h2>
   </div>
 
   <form method="get" action="{{ url_for('events.list_events') }}" class="filter-bar">
@@ -100,21 +114,25 @@
   <div class="table-container">
     <table>
       <thead>
-        <tr><th>Event</th><th>Department</th><th>Venue</th><th>Starts</th><th>Seats</th><th>Status</th><th></th></tr>
+        <tr><th>Event</th><th>Department</th><th>Venue</th><th>Starts</th><th>Seats</th><th>Status</th><th>Decided by</th><th></th></tr>
       </thead>
       <tbody>
         {% for e in events %}
         <tr>
-          <td><strong>{{ e.title }}</strong></td>
+          <td>
+            <strong>{{ e.title }}</strong>
+            {% if e.tag %}<br><span class="status-badge status-approved">{{ e.tag }}</span>{% endif %}
+          </td>
           <td>{{ e.department }}</td>
           <td>{{ e.venue }}</td>
           <td>{{ e.start }}</td>
           <td>{{ e.capacity }}</td>
           <td><span class="status-badge {{ e.badge }}">{{ e.status|capitalize }}</span></td>
+          <td>{{ e.decided_by }}</td>
           <td><a class="secondary-button" href="{{ url_for('events.event_detail', event_id=e.id) }}">Open</a></td>
         </tr>
         {% else %}
-        <tr><td colspan="7"><div class="empty-state">No events found.</div></td></tr>
+        <tr><td colspan="8"><div class="empty-state">{% if is_student %}No events are open yet.{% else %}No events found.{% endif %}</div></td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -134,6 +152,7 @@
   var start = document.getElementById("evStart");
   var end = document.getElementById("evEnd");
   var cap = document.getElementById("evCap");
+  var part = document.getElementById("evPart");
   if (!building || !venue) return;
 
   function setOptions(options, placeholder) {
@@ -173,6 +192,15 @@
     el.addEventListener("change", load);
     el.addEventListener("input", load);
   });
+
+  function syncParticipation() {
+    var team = part.value === "team";
+    document.querySelectorAll(".team-only").forEach(function (el) {
+      el.style.display = team ? "" : "none";
+    });
+  }
+  part.addEventListener("change", syncParticipation);
+  syncParticipation();
 })();
 </script>
 {% endif %}

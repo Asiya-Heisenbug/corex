@@ -4,6 +4,7 @@ from bson.errors import InvalidId
 from pymongo import MongoClient
 from config import Config
 
+
 if not Config.MONGO_URI:
     raise RuntimeError("MONGO_URI is missing. Add it to your local .env file.")
 
@@ -21,6 +22,7 @@ gate_scans = db["gate_scans"]
 events = db["events"]
 event_registrations = db["event_registrations"]
 event_attendance = db["event_attendance"]
+event_volunteers = db["event_volunteers"]
 notifications = db["notifications"]
 audit_logs = db["audit_logs"]
 login_attempts = db["login_attempts"]

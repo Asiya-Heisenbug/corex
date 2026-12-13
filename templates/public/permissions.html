@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Permissions{% endblock %}
+
+{% block page_heading %}Permission matrix{% endblock %}
+
+{% block content %}
+<section class="management-card">
+  <div class="section-heading"><h2>What each role can do</h2></div>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Capability</th>
+          {% for r in roles %}<th>{{ r }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for label, values in rows %}
+        <tr>
+          <td><strong>{{ label }}</strong></td>
+          {% for v in values %}<td>{{ v }}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <ul style="margin-top:16px">
+    {% for note in notes %}<li class="hint">{{ note }}</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -16,21 +16,30 @@
   <div class="section-heading">
     <h2>Event details <span class="status-badge {{ ev.badge }}">{{ ev.status|capitalize }}</span></h2>
   </div>
-  <p>{{ ev.description or 'No description.' }}</p>
+  {% if student_tag %}
+  <p><span class="status-badge status-approved">{{ student_tag }}</span></p>
+  {% endif %}
   <div class="form-grid" style="margin-top:14px">
-    <div><span class="muted">Department</span><br><strong>{{ ev.department }}</strong></div>
-    <div><span class="muted">Organiser</span><br><strong>{{ ev.organizer }}</strong></div>
-    <div><span class="muted">Venue</span><br><strong>{{ ev.venue }}</strong></div>
     <div><span class="muted">Starts</span><br><strong>{{ ev.start }}</strong></div>
     <div><span class="muted">Ends</span><br><strong>{{ ev.end }}</strong></div>
+    <div><span class="muted">Participation</span><br><strong>{% if team_mode %}Team, {{ ev.team_min }} to {{ ev.team_max }} people including you{% else %}Individual{% endif %}</strong></div>
+    <div><span class="muted">Department</span><br><strong>{{ ev.department }}</strong></div>
+    <div><span class="muted">Organiser</span><br><strong>{{ ev.organizer }}</strong></div>
+    {% if not minimal %}
+    <div><span class="muted">Venue</span><br><strong>{{ ev.venue }}</strong></div>
     <div><span class="muted">Seats</span><br><strong>{{ seats_used }} of {{ ev.capacity }} taken ({{ seats_left }} left)</strong></div>
-    <div><span class="muted">Team size</span><br><strong>{% if team_mode %}{{ ev.team_min }} to {{ ev.team_max }} people{% else %}Individual{% endif %}</strong></div>
+    <div><span class="muted">Certificates</span><br><strong>{% if certificates_enabled %}Provided{% else %}Not provided{% endif %}</strong></div>
     {% if feedback_avg %}
     <div><span class="muted">Average feedback</span><br><strong>{{ feedback_avg }} / 5 ({{ feedback_count }} responses)</strong></div>
     {% endif %}
+    {% endif %}
   </div>
+  <p style="margin-top:14px">{{ ev.description or 'No description.' }}</p>
+  {% if ev.decision %}
+  <p style="margin-top:14px" class="hint">{{ ev.decision }}</p>
+  {% endif %}
   {% if ev.status == 'rejected' and ev.rejection_reason %}
-  <p style="margin-top:14px"><strong>Rejected because:</strong> {{ ev.rejection_reason }}</p>
+  <p style="margin-top:6px"><strong>Reason:</strong> {{ ev.rejection_reason }}</p>
   {% endif %}
 </section>
 
@@ -45,6 +54,61 @@
       <input name="reason" placeholder="Reason (optional)" style="min-height:42px;padding:8px 12px;border:1px solid var(--border);border-radius:10px">
       <button class="danger-button" type="submit">Reject</button>
     </form>
+  </div>
+</section>
+{% endif %}
+
+{% if can_toggle_certificates %}
+<section class="management-card">
+  <div class="section-heading"><h2>Certificates</h2></div>
+  <form method="post" action="{{ url_for('events.set_certificates', event_id=ev.id) }}" class="filter-bar">
+    <select name="certificates_enabled">
+      <option value="yes" {% if certificates_enabled %}selected{% endif %}>Yes, provide certificates</option>
+      <option value="no" {% if not certificates_enabled %}selected{% endif %}>No certificates</option>
+    </select>
+    <button class="secondary-button" type="submit">Save</button>
+  </form>
+</section>
+{% endif %}
+
+{% if volunteer_pending %}
+<section class="management-card">
+  <div class="section-heading"><h2>Volunteer request</h2></div>
+  <p>You have been invited to volunteer for this event. Volunteers scan attendance for this event only. Your scanner link is created only after you accept.</p>
+  <div class="form-actions" style="justify-content:flex-start">
+    <form method="post" action="{{ url_for('events.volunteer_response', event_id=ev.id) }}">
+      <input type="hidden" name="action" value="accept">
+      <button class="primary-button" type="submit">Accept</button>
+    </form>
+    <form method="post" action="{{ url_for('events.volunteer_response', event_id=ev.id) }}">
+      <input type="hidden" name="action" value="decline">
+      <button class="danger-button" type="submit">Decline</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+{% if scanner_link %}
+<section class="management-card">
+  <div class="section-heading"><h2>Your attendance scanner link</h2></div>
+  <p class="hint" style="margin-bottom:10px">Open this link on your phone during the event to scan participants. It works only for this event and needs no login. Keep it private.</p>
+  <div class="filter-bar">
+    <input id="scanLink" readonly value="{{ scanner_link }}" style="min-height:42px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;flex:1">
+    <button class="secondary-button" type="button" onclick="copyText('scanLink', 'scanCopyState')">Copy link</button>
+    <form method="post" action="{{ url_for('events.regenerate_scanner_link', event_id=ev.id, user_id=current_user_id) }}" onsubmit="return confirm('Create a new link? The old link will stop working.')">
+      <button class="danger-button" type="submit">Regenerate</button>
+    </form>
+  </div>
+  <span class="hint" id="scanCopyState"></span>
+</section>
+{% endif %}
+
+{% if can_assign_volunteers %}
+<section class="management-card">
+  <div class="section-heading"><h2>Volunteers</h2></div>
+  <p class="hint">{{ accepted_volunteers }} accepted, {{ pending_volunteers }} awaiting response.</p>
+  <div class="form-actions" style="justify-content:flex-start">
+    <a class="secondary-button" href="{{ url_for('events.volunteers_page', event_id=ev.id) }}">Manage volunteers</a>
   </div>
 </section>
 {% endif %}
@@ -97,12 +161,26 @@
   <p>
     {% if mine.seats > 1 %}Team <strong>{{ mine.team }}</strong> ({{ mine.seats }} people): {{ mine.members }}{% else %}Registered individually{% endif %}
   </p>
+
+  {% if mine_code %}
+  <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:14px">
+    <img src="{{ url_for('events.my_code_qr', event_id=ev.id) }}" alt="Your attendance QR" width="180" height="180" style="border-radius:12px;border:1px solid var(--border)">
+    <div>
+      <span class="muted">Attendance code</span><br>
+      <strong id="attCode" style="font-size:22px;letter-spacing:2px">{{ mine_code }}</strong><br>
+      <button type="button" class="secondary-button" style="margin-top:8px" onclick="copyText('attCode', 'copyState')">Copy code</button>
+      <span class="hint" id="copyState"></span>
+    </div>
+  </div>
+  {% endif %}
+
   {% if checkin_open and not attended_me %}
-    <p style="margin-top:10px">Check-in is open. Scan the QR code shown at the venue.</p>
+    <p style="margin-top:12px">Check-in is open. Show your QR code or code to a volunteer.</p>
   {% endif %}
   {% if attended_me %}
-    <p style="margin-top:10px"><span class="status-badge status-approved">Attendance marked</span></p>
+    <p style="margin-top:12px"><span class="status-badge status-approved">Attendance marked</span></p>
   {% endif %}
+
   <div class="form-actions" style="justify-content:flex-start">
     {% if can_withdraw %}
     <form method="post" action="{{ url_for('events.unregister', event_id=ev.id) }}">
@@ -113,6 +191,7 @@
     <a class="primary-button" href="{{ url_for('events.certificate', event_id=ev.id) }}">Download certificate</a>
     {% endif %}
   </div>
+
   {% if can_feedback %}
   <form method="post" action="{{ url_for('events.submit_feedback', event_id=ev.id) }}" style="margin-top:18px">
     <div class="form-grid">
@@ -143,8 +222,8 @@
 
   {% if can_qr %}
   <div style="margin-bottom:18px">
-    <p class="hint" style="margin-bottom:10px">Students scan this QR with their phone while logged in.</p>
-    <img src="{{ url_for('events.qr_image', event_id=ev.id) }}" alt="Attendance QR" width="200" height="200" style="border-radius:12px;border:1px solid var(--border)">
+    <p class="hint" style="margin-bottom:10px">Participants show their own QR code. This event QR is optional and works only while logged in.</p>
+    <img src="{{ url_for('events.qr_image', event_id=ev.id) }}" alt="Event check-in QR" width="200" height="200" style="border-radius:12px;border:1px solid var(--border)">
   </div>
   {% endif %}
 
@@ -162,7 +241,7 @@
   <div class="table-container">
     <table>
       <thead>
-        <tr><th>Name</th><th>Email</th><th>Team</th><th>Members (name, roll no, department)</th><th>Seats</th><th>Attended</th><th></th></tr>
+        <tr><th>Name</th><th>Email</th><th>Team</th><th>Members (name, roll no, department)</th><th>Seats</th><th>Attendance code</th><th>Attended</th><th></th></tr>
       </thead>
       <tbody>
         {% for r in regs %}
@@ -172,6 +251,7 @@
           <td>{{ r.team }}</td>
           <td style="white-space:normal">{{ r.members }}</td>
           <td>{{ r.seats }}</td>
+          <td><strong>{{ r.code }}</strong></td>
           <td>{% if r.attended %}Yes ({{ r.method }}){% else %}No{% endif %}</td>
           <td>
             {% if can_manual and not r.attended %}
@@ -183,7 +263,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="7"><div class="empty-state">No registrations yet.</div></td></tr>
+        <tr><td colspan="8"><div class="empty-state">No registrations yet.</div></td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -191,6 +271,31 @@
 </section>
 {% endif %}
 
-<p style="margin-top:12px"><a class="link-button" href="{{ url_for('events.list_events') }}">← Back to all events</a></p>
+<p style="margin-top:12px"><a class="link-button" href="{{ url_for('events.list_events') }}">← Back to events</a></p>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyText(elementId, stateId) {
+  var el = document.getElementById(elementId);
+  var state = document.getElementById(stateId);
+  var text = el.value !== undefined ? el.value : el.textContent.trim();
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(function () {
+      state.textContent = "Copied";
+    }, function () {
+      state.textContent = "Copy failed";
+    });
+    return;
+  }
+  if (el.select) { el.select(); }
+  try {
+    document.execCommand("copy");
+    state.textContent = "Copied";
+  } catch (e) {
+    state.textContent = "Copy failed";
+  }
+}
+</script>
 {% endblock %}

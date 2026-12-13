@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | My late arrivals{% endblock %}
+
+{% block page_heading %}My late arrivals{% endblock %}
+
+{% block content %}
+<section class="management-card">
+  {% if no_roll %}
+    <div class="empty-state">
+      <p>Your roll number is not set on your account, so late arrivals cannot be shown. Please ask the college office to add it.</p>
+    </div>
+  {% else %}
+    <div class="section-heading"><h2>Times you arrived late: {{ count }}</h2></div>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Date and time</th><th>ID card</th><th>Remarks</th></tr></thead>
+        <tbody>
+          {% for h in history %}
+          <tr>
+            <td>{{ h.when }}</td>
+            <td>{{ h.id_card }}</td>
+            <td>{{ h.remarks or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3"><div class="empty-state">No late arrivals recorded.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

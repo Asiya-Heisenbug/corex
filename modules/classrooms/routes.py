@@ -19,7 +19,7 @@ classrooms_bp = Blueprint("classrooms", __name__, url_prefix="/classrooms")
 IST = ZoneInfo("Asia/Kolkata")
 MANAGERS = (SUPER_ADMIN, CAMPUS_ADMIN)
 STAFF_ROLES = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, EVENT_COORDINATOR, SECURITY, MAINTENANCE)
-ROOM_TYPES = ("classroom", "laboratory", "hall")
+ROOM_TYPES = ("classroom", "laboratory")
 AVAILABILITY = ("available", "occupied", "maintenance")
 TIME_SLOTS = [
     (f"{h:02d}:{m:02d}", datetime(2000, 1, 1, h, m).strftime("%I:%M %p"))

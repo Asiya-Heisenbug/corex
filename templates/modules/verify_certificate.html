@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>COREX | Verify certificate</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: "DM Sans", system-ui, sans-serif;
+            background: #F4F7F5;
+            color: #1f2937;
+            padding: 24px;
+            box-sizing: border-box;
+        }
+        .card {
+            width: 100%;
+            max-width: 440px;
+            background: #fff;
+            border-radius: 20px;
+            padding: 32px 24px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        }
+        .icon {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 44px;
+            font-weight: 800;
+            color: #fff;
+        }
+        .valid { background: #28734C; }
+        .invalid { background: #B33E3E; }
+        h1 { font-size: 22px; margin: 0 0 10px; }
+        p { font-size: 15px; line-height: 1.5; margin: 8px 0; }
+        .muted { color: #6b7280; font-size: 13px; }
+        .detail { font-weight: 700; font-size: 17px; margin-top: 14px; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        {% if valid %}
+            <div class="icon valid">✓</div>
+            <h1>Valid certificate</h1>
+            <p class="detail">{{ details.name }}</p>
+            <p>has participated in</p>
+            <p class="detail">{{ details.event }}</p>
+            <p class="muted">Event date: {{ details.date }}</p>
+            <p class="muted">Certificate ID: {{ cert_id }}</p>
+            <p class="muted">Issued by SDNB Vaishnav College for Women through COREX.</p>
+        {% else %}
+            <div class="icon invalid">!</div>
+            <h1>Not verified</h1>
+            <p>No valid certificate matches this ID{% if cert_id %} ({{ cert_id }}){% endif %}.</p>
+            <p class="muted">Check the ID printed on the certificate, or contact the college office.</p>
+        {% endif %}
+    </main>
+</body>
+</html>

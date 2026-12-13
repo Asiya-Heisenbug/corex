@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>COREX | Attendance scanner</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            font-family: "DM Sans", system-ui, sans-serif;
+            background: #F4F7F5;
+            color: #1f2937;
+            padding: 24px 16px;
+            box-sizing: border-box;
+        }
+        .card {
+            width: 100%;
+            max-width: 440px;
+            background: #fff;
+            border-radius: 20px;
+            padding: 24px 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        }
+        h1 { font-size: 22px; margin: 0 0 6px; }
+        .muted { color: #6b7280; font-size: 14px; margin: 4px 0; }
+        .notice { padding: 14px; border-radius: 12px; font-weight: 700; margin: 16px 0; }
+        .notice.ok { background: #E6F2EC; color: #28734C; }
+        .notice.already { background: #FBF3E4; color: #8A5E12; }
+        .notice.error { background: #F8E6E6; color: #8A2E2E; }
+        #reader { width: 100%; margin-top: 12px; border-radius: 12px; overflow: hidden; }
+        button {
+            width: 100%;
+            margin-top: 12px;
+            padding: 14px;
+            border: 0;
+            border-radius: 12px;
+            background: #1F6F63;
+            color: #fff;
+            font-weight: 800;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        label { display: block; font-weight: 700; margin-top: 22px; }
+        input[name="code"] {
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 8px;
+            padding: 14px;
+            font-size: 18px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border: 1px solid #d1d5db;
+            border-radius: 12px;
+        }
+        .invalid { color: #B33E3E; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        {% if invalid %}
+            <h1>Scanner unavailable</h1>
+            <p class="invalid">{{ message }}</p>
+        {% else %}
+            <h1>{{ ev.title }}</h1>
+            <p class="muted">{{ ev.start }} to {{ ev.end }}</p>
+
+            {% if message %}
+                <div class="notice {{ state }}">{{ message }}</div>
+            {% endif %}
+
+            {% if can_scan %}
+                <button id="startBtn" type="button">Start camera</button>
+                <div id="reader"></div>
+                <p class="muted" id="camState">Tap Start camera and point it at the participant's QR code. You can also type the code below.</p>
+
+                <form method="post" action="{{ action_url }}">
+                    <label for="code">Attendance code</label>
+                    <input id="code" name="code" value="{{ code }}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                    <button type="submit">Mark attendance</button>
+                </form>
+            {% else %}
+                <p class="invalid">{{ closed_message }}</p>
+            {% endif %}
+        {% endif %}
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <script>
+    (function () {
+        var btn = document.getElementById("startBtn");
+        var state = document.getElementById("camState");
+        if (!btn || !window.Html5Qrcode) return;
+        var scanner = null;
+        var handled = false;
+        btn.addEventListener("click", function () {
+            if (scanner) return;
+            scanner = new Html5Qrcode("reader");
+            scanner.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: 240 },
+                function (text) {
+                    if (handled) return;
+                    handled = true;
+                    var code = (text || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+                    scanner.stop().catch(function () {});
+                    var f = document.createElement("form");
+                    f.method = "post";
+                    f.action = "{{ action_url }}";
+                    var i = document.createElement("input");
+                    i.type = "hidden";
+                    i.name = "code";
+                    i.value = code;
+                    f.appendChild(i);
+                    document.body.appendChild(f);
+                    f.submit();
+                },
+                function () {}
+            ).catch(function () {
+                state.textContent = "Camera not available. Type the code below instead.";
+                scanner = null;
+            });
+        });
+    })();
+    </script>
+</body>
+</html>

@@ -37,9 +37,9 @@
             {% if logged_in %}
                 <a class="enter-button" href="{{ url_for('dashboard') }}"><span>OPEN DASHBOARD</span><span>↗</span></a>
             {% else %}
-                <a class="enter-button" href="{{ url_for('auth.login') }}"><span>EXPLORE THE CAMPUS</span><span>↗</span></a>
+                <a class="enter-button" href="{{ url_for('auth.login') }}"><span>SIGN IN</span><span>↗</span></a>
             {% endif %}
-            <a class="ghost-button" href="#calendar">UPCOMING EVENTS ↓</a>
+            <a class="ghost-button" href="{{ url_for('public.explore') }}">EXPLORE EVENTS →</a>
         </div>
     </main>
 
@@ -71,11 +71,12 @@
         <div class="event-row"><span class="muted">No upcoming approved events right now.</span></div>
         {% endfor %}
 
-       <p class="calendar-foot">
-    {% if logged_in %}
-        <a class="link-strong" href="{{ url_for('events.list_events') }}">Go to College Events →</a>
-    {% endif %}
-</p>
+        <p class="calendar-foot">
+            <a class="link-strong" href="{{ url_for('public.explore') }}">Explore all events →</a>
+            {% if logged_in %}
+                · <a class="link-strong" href="{{ url_for('events.list_events') }}">Go to College Events →</a>
+            {% endif %}
+        </p>
     </div>
 </section>
 

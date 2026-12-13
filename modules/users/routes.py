@@ -5,7 +5,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from pymongo.errors import DuplicateKeyError, WriteError
 from database import departments, users, to_oid
 from services.audit import log_action
-from services.permissions import SUPER_ADMIN, roles_required
+from services.permissions import SUPER_ADMIN, STUDENT, roles_required
 from services.temp_passwords import store_temp_password, take_temp_password
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
@@ -68,6 +68,20 @@ def _parse_department(value, role):
     return oid
 
 
+def _parse_roll(value, role, exclude_id=None):
+    roll = (value or "").strip().upper()[:30]
+    if role != STUDENT:
+        return roll or None
+    if not roll:
+        raise ValueError("Students need a roll number.")
+    query = {"roll_no": roll, "role": STUDENT}
+    if exclude_id is not None:
+        query["_id"] = {"$ne": exclude_id}
+    if users.find_one(query, {"_id": 1}):
+        raise ValueError(f"Roll number {roll} is already used by another student.")
+    return roll
+
+
 def _department_list():
     return list(departments.find({}).sort("name", 1))
 
@@ -96,6 +110,7 @@ def create_user():
         email = request.form.get("email", "").strip().lower()
         role = _parse_role(request.form.get("role", ""))
         department_id = _parse_department(request.form.get("department_id", ""), role)
+        roll_no = _parse_roll(request.form.get("roll_no", ""), role)
         if len(name) < 2 or not email:
             raise ValueError("Name and email are required.")
         typed = request.form.get("password", "").strip()
@@ -114,6 +129,7 @@ def create_user():
             "password_hash": _hash(password),
             "role": role,
             "department_id": department_id,
+            "roll_no": roll_no,
             "is_active": True,
             "created_at": now,
             "updated_at": now,
@@ -161,6 +177,7 @@ def update_user(user_id):
         name = request.form.get("name", "").strip()
         role = _parse_role(request.form.get("role", ""))
         department_id = _parse_department(request.form.get("department_id", ""), role)
+        roll_no = _parse_roll(request.form.get("roll_no", ""), role, exclude_id=oid)
         is_active = request.form.get("is_active") == "on"
         if len(name) < 2:
             raise ValueError("Name must be at least 2 characters.")
@@ -175,6 +192,7 @@ def update_user(user_id):
             "name": name,
             "role": role,
             "department_id": department_id,
+            "roll_no": roll_no,
             "is_active": is_active,
             "updated_at": _utcnow(),
         }})

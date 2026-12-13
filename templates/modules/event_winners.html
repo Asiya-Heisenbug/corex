@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Results{% endblock %}
+
+{% block page_heading %}{% if mode == 'index' %}Results and certificates{% else %}Results · {{ ev.title }}{% endif %}{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% if mode == 'index' %}
+<section class="management-card">
+  <div class="section-heading"><h2>Your events</h2></div>
+  <p class="hint" style="margin-bottom:12px">Open an event to record its 1st, 2nd and 3rd places, and to notify students about offline certificates.</p>
+  <div class="table-container">
+    <table>
+      <thead><tr><th>Event</th><th>Starts</th><th>Winners recorded</th><th>Offline notice</th><th></th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.title }}</strong></td>
+          <td>{{ r.start }}</td>
+          <td>{{ r.winners }} of 3</td>
+          <td>{% if r.offline %}Sent{% else %}Not sent{% endif %}</td>
+          <td><a class="secondary-button" href="{{ url_for('events.event_winners', event_id=r.id) }}">Open</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5"><div class="empty-state">No approved events to record results for.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="management-card">
+  <div class="section-heading"><h2>Winners</h2></div>
+  <p class="hint" style="margin-bottom:12px">Enter names and emails. If a winner has a student account with that email, they get a notification. Emails are not shown to students or on the event page.</p>
+  <form method="post" action="{{ url_for('events.event_winners', event_id=ev.id) }}">
+    <div class="form-grid">
+      {% for s in slots %}
+      <div class="form-group">
+        <label>{{ s.label }} · name</label>
+        <input name="name_{{ s.place }}" value="{{ s.name }}" maxlength="80">
+      </div>
+      <div class="form-group">
+        <label>{{ s.label }} · email (optional)</label>
+        <input type="email" name="email_{{ s.place }}" value="{{ s.email }}" maxlength="120">
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="form-group" style="margin-top:18px">
+      {% if offline_notice %}
+        <p class="hint">The offline certificate notice was already sent to {{ registrants }} registered participant(s).</p>
+      {% else %}
+        <label style="display:flex;gap:8px;align-items:flex-start">
+          <input type="checkbox" name="offline_notice" value="yes" style="margin-top:4px">
+          <span>Notify all {{ registrants }} registered participant(s) that an offline certificate will be provided.</span>
+        </label>
+      {% endif %}
+    </div>
+
+    <div class="form-actions">
+      <button class="primary-button" type="submit">Save results</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<p style="margin-top:12px">
+  {% if mode == 'index' %}
+    <a class="link-button" href="{{ url_for('events.list_events') }}">← Back to events</a>
+  {% else %}
+    <a class="link-button" href="{{ url_for('events.event_detail', event_id=ev.id) }}">← Back to event</a>
+    · <a class="link-button" href="{{ url_for('events.winners_index') }}">All my events' results</a>
+  {% endif %}
+</p>
+
+{% endblock %}

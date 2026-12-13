@@ -35,6 +35,10 @@
             {% for d in departments %}<option value="{{ d._id }}">{{ d.name }}</option>{% endfor %}
           </select>
         </div>
+        <div class="form-group">
+          <label>Roll number (students only)</label>
+          <input name="roll_no" placeholder="e.g. 23CS001" maxlength="30">
+        </div>
         <div class="form-group full-width">
           <label>Password</label>
           <input name="password" placeholder="Leave blank to generate a one-time password">
@@ -53,7 +57,7 @@
   <div class="table-container">
     <table>
       <thead>
-        <tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Active</th><th>Edit</th><th>Password</th></tr>
+        <tr><th>Name</th><th>Email</th><th>Role</th><th>Roll number</th><th>Department</th><th>Active</th><th>Edit</th><th>Password</th></tr>
       </thead>
       <tbody>
         {% for u in users %}
@@ -61,6 +65,7 @@
           <td>{{ u.name }}</td>
           <td>{{ u.email }}</td>
           <td>{{ role_labels.get(u.role, u.role) }}</td>
+          <td>{{ u.roll_no or '-' }}</td>
           <td>{{ dept_names.get(u.department_id, '-') }}</td>
           <td>{{ 'Yes' if u.is_active else 'No' }}</td>
           <td>
@@ -86,6 +91,10 @@
                     </select>
                   </div>
                   <div class="form-group">
+                    <label>Roll number (students only)</label>
+                    <input name="roll_no" value="{{ u.roll_no or '' }}" maxlength="30">
+                  </div>
+                  <div class="form-group">
                     <label>&nbsp;</label>
                     <label><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %}> Active</label>
                   </div>
@@ -101,7 +110,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="7"><div class="empty-state"><p>No users found.</p></div></td></tr>
+        <tr><td colspan="8"><div class="empty-state"><p>No users found.</p></div></td></tr>
         {% endfor %}
       </tbody>
     </table>
