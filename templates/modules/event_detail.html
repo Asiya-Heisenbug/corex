@@ -29,9 +29,6 @@
     <div><span class="muted">Venue</span><br><strong>{{ ev.venue }}</strong></div>
     <div><span class="muted">Seats</span><br><strong>{{ seats_used }} of {{ ev.capacity }} taken ({{ seats_left }} left)</strong></div>
     <div><span class="muted">Certificates</span><br><strong>{% if certificates_enabled %}Provided{% else %}Not provided{% endif %}</strong></div>
-    {% if feedback_avg %}
-    <div><span class="muted">Average feedback</span><br><strong>{{ feedback_avg }} / 5 ({{ feedback_count }} responses)</strong></div>
-    {% endif %}
     {% endif %}
   </div>
   <p style="margin-top:14px">{{ ev.description or 'No description.' }}</p>
@@ -42,6 +39,20 @@
   <p style="margin-top:6px"><strong>Reason:</strong> {{ ev.rejection_reason }}</p>
   {% endif %}
 </section>
+
+{% if ev.winners %}
+<section class="management-card">
+  <div class="section-heading"><h2>Results</h2></div>
+  <ul>
+    {% for w in ev.winners %}
+    <li><strong>{{ w.place }}{% if w.place == 1 %}st{% elif w.place == 2 %}nd{% else %}rd{% endif %} place:</strong> {{ w.name }}</li>
+    {% endfor %}
+  </ul>
+  {% if offline_notice %}
+  <p class="hint" style="margin-top:10px">Participants will receive an offline certificate from the event coordinator.</p>
+  {% endif %}
+</section>
+{% endif %}
 
 {% if can_approve %}
 <section class="management-card">
@@ -68,6 +79,17 @@
     </select>
     <button class="secondary-button" type="submit">Save</button>
   </form>
+</section>
+{% endif %}
+
+{% if can_winners %}
+<section class="management-card">
+  <div class="section-heading"><h2>Results and offline certificates</h2></div>
+  <p class="hint" style="margin-bottom:10px">Record the 1st, 2nd and 3rd places, and notify students about offline certificates.</p>
+  <div class="form-actions" style="justify-content:flex-start">
+    <a class="primary-button" href="{{ url_for('events.event_winners', event_id=ev.id) }}">Record winners</a>
+    <a class="secondary-button" href="{{ url_for('events.winners_index') }}">All my events' results</a>
+  </div>
 </section>
 {% endif %}
 
@@ -157,7 +179,7 @@
 
 {% if mine %}
 <section class="management-card">
-  <div class="section-heading"><h2>Your registration</h2></div>
+  <div class="section-heading"><h2>You are registered for this event</h2></div>
   <p>
     {% if mine.seats > 1 %}Team <strong>{{ mine.team }}</strong> ({{ mine.seats }} people): {{ mine.members }}{% else %}Registered individually{% endif %}
   </p>
@@ -191,26 +213,109 @@
     <a class="primary-button" href="{{ url_for('events.certificate', event_id=ev.id) }}">Download certificate</a>
     {% endif %}
   </div>
+</section>
+{% endif %}
 
-  {% if can_feedback %}
-  <form method="post" action="{{ url_for('events.submit_feedback', event_id=ev.id) }}" style="margin-top:18px">
-    <div class="form-grid">
-      <div class="form-group">
-        <label>Rating</label>
-        <select name="rating">
-          {% for n in range(5, 0, -1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="form-group full-width">
-        <label>Comment</label>
-        <textarea name="comment" rows="2"></textarea>
-      </div>
-    </div>
-    <div class="form-actions">
-      <button class="primary-button" type="submit">Send feedback</button>
-    </div>
-  </form>
+{% if mine and attended_me %}
+<section class="management-card">
+  <div class="section-heading"><h2>Event feedback</h2></div>
+
+  {% if not can_feedback and my_scores %}
+    <p class="hint">You sent feedback{% if my_feedback_submitted %} on {{ my_feedback_submitted }}{% endif %}. Only you and the organisers can see your response.</p>
+    <ul>
+      {% for item in feedback_items %}
+      <li>{{ item['label'] }}: <strong>{{ my_scores[item['key']] or '-' }} / 5</strong></li>
+      {% endfor %}
+    </ul>
   {% endif %}
+
+  {% if not ended %}
+    <p class="hint">Feedback opens after the event ends.</p>
+  {% elif can_feedback %}
+    {% if my_scores %}
+      <p class="hint" style="margin-bottom:10px">You can update your feedback because the organisers allowed resubmission.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('events.submit_feedback', event_id=ev.id) }}">
+      <div class="form-grid">
+        {% for item in feedback_items %}
+        <div class="form-group">
+          <label>{{ item['label'] }}</label>
+          <select name="{{ item['key'] }}" required>
+            <option value="" {% if not my_scores %}selected{% endif %}>Choose</option>
+            {% for n in range(5, 0, -1) %}
+            <option value="{{ n }}" {% if my_scores and my_scores[item['key']] == n %}selected{% endif %}>{{ n }} / 5</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+        <div class="form-group full-width">
+          <label>Would you recommend this event to other students?</label>
+          <div style="display:flex;gap:18px;align-items:center">
+            <label><input type="radio" name="recommend" value="yes" required> Yes</label>
+            <label><input type="radio" name="recommend" value="no" required> No</label>
+          </div>
+        </div>
+        <div class="form-group full-width">
+          <label>Comments (optional)</label>
+          <textarea name="comment" rows="3" maxlength="500"></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">{% if my_scores %}Update feedback{% else %}Send feedback{% endif %}</button>
+      </div>
+    </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if can_manage_feedback and feedback_summary %}
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Feedback summary ({{ feedback_summary.count }} responses)</h2>
+  </div>
+
+  {% if feedback_summary.count %}
+  <div class="form-grid" style="margin-bottom:14px">
+    {% for a in feedback_summary.averages %}
+    <div><span class="muted">{{ a.label }}</span><br><strong>{% if a.value is not none %}{{ a.value }} / 5{% else %}-{% endif %}</strong></div>
+    {% endfor %}
+    <div><span class="muted">Would recommend</span><br><strong>{% if feedback_summary.recommend_pct is not none %}{{ feedback_summary.recommend_pct }}%{% else %}-{% endif %}</strong></div>
+  </div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Overall</th><th>Organisation</th><th>Coordination</th><th>Experience</th><th>Comment</th><th>Submitted</th></tr>
+      </thead>
+      <tbody>
+        {% for r in feedback_summary.responses %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td>{{ r.overall }}</td>
+          <td>{{ r.organisation }}</td>
+          <td>{{ r.coordination }}</td>
+          <td>{{ r.experience }}</td>
+          <td style="white-space:normal">{{ r.comment or '-' }}</td>
+          <td>{{ r.submitted }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="hint">No feedback has been submitted yet.</p>
+  {% endif %}
+</section>
+
+<section class="management-card">
+  <div class="section-heading"><h2>Feedback settings</h2></div>
+  <form method="post" action="{{ url_for('events.feedback_settings', event_id=ev.id) }}" class="filter-bar">
+    <select name="resubmission">
+      <option value="no" {% if not feedback_resubmission %}selected{% endif %}>Students cannot change feedback</option>
+      <option value="yes" {% if feedback_resubmission %}selected{% endif %}>Students can resubmit feedback</option>
+    </select>
+    <button class="secondary-button" type="submit">Save</button>
+  </form>
 </section>
 {% endif %}
 
