@@ -894,6 +894,7 @@ def event_detail(event_id):
         ev=_view(event, _names_for([event.get("department_id")])),
         student_tag=student_tag,
         minimal=minimal,
+        ended=ended,
         can_approve=can_approve_here,
         can_cancel=manage and event["status"] in ("pending", "approved"),
         can_manual=manage and approved,
@@ -1054,7 +1055,7 @@ def add_volunteer(event_id):
         return _deny_back(event, "Only active student accounts can be volunteers.")
 
     existing = _volunteer_doc(event, target)
-    if existing and existing["status"] in ("pending", "accepted"):
+    if existing and existing.get("status") in ("pending", "accepted"):
         return _deny_back(event, "This student already holds a volunteer role for this event.")
 
     now = _utcnow()
@@ -1134,7 +1135,7 @@ def regenerate_scanner_link(event_id, user_id):
     if not (is_self or _can_assign_volunteers(user, event)):
         return _deny_back(event, "You can only regenerate your own scanner link.")
     doc = _volunteer_doc(event, target)
-    if doc is None or doc["status"] != "accepted":
+    if doc is None or doc.get("status") != "accepted":
         return _deny_back(event, "This volunteer does not have active scanner access.")
     if event["status"] != "approved" or _utcnow() > _end(event):
         return _deny_back(event, "Scanner links cannot be changed for this event now.")
@@ -1155,7 +1156,7 @@ def volunteer_response(event_id):
     user = g.current_user
     event = _load_event(event_id)
     doc = _volunteer_doc(event, user["_id"])
-    if doc is None or doc["status"] != "pending":
+    if doc is None or doc.get("status") != "pending":
         return _deny_back(event, "You have no pending volunteer request for this event.")
     if event["status"] != "approved" or _utcnow() > _end(event):
         return _deny_back(event, "This event is no longer open for volunteer responses.")
