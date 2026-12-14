@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Gate Scan - COREX</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
+  <style>
+    .scan-layout{display:grid;gap:16px;grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr)}.scan-result{border-radius:10px;margin-top:16px;padding:14px}.scan-result.allowed{background:#e8f5ee;color:#287653}.scan-result.denied{background:#fbe9e8;color:#9a4545}.scan-result p{margin:4px 0}.scan-help,.scan-note{color:var(--cx-muted)}.scan-note{background:#f5f8fd;border:1px solid var(--cx-border);border-radius:9px;font-size:12px;padding:11px 13px}.camera-view{background:#101820;border-radius:10px;display:none;margin-top:12px;max-height:300px;overflow:hidden;width:100%}.camera-view video{display:block;width:100%}.scan-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.scan-confirm{display:none}.gate-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.scan-pass-details{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}.scan-pass-details span{display:block;font-size:12px}@media(max-width:720px){.scan-layout{grid-template-columns:1fr}.gate-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scan-pass-details{grid-template-columns:1fr}}
+  </style>
+</head>
+<body class="gp-scanner-page">
+<div class="cx-app">
+  <aside class="cx-sidebar" id="gate-sidebar">
+    <a class="cx-brand" href="{{ url_for('gate.scan') }}"><span class="cx-brand-mark">GP</span><span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate security</span></span></a>
+    <span class="cx-nav-label">Workspace</span>
+    <nav class="cx-nav"><a href="{{ url_for('gate.scan') }}" aria-current="page"><span class="cx-nav-text">Gate scan</span></a><a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Activity</span></a></nav>
+    <div class="cx-sidebar-bottom"><span class="cx-role-chip">{{ g.current_user.get('role','')|replace('_',' ')|title }} workspace</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button></div>
+  </aside>
+  <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
+  <main class="cx-main">
+    <header class="cx-topbar"><div style="align-items:center;display:flex;gap:12px"><button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button><div class="cx-topbar-title"><h1>Gate Scan</h1><p>Verify the student and pass before recording a movement.</p></div></div><div class="cx-topbar-actions"><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div></header>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
+    <section class="cx-kpis gate-kpis" aria-label="Gate operations summary">
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Approved today</span><strong class="cx-kpi-value">{{ stats.approved_today }}</strong></div>
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Currently outside</span><strong class="cx-kpi-value">{{ stats.outside }}</strong></div>
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Returned today</span><strong class="cx-kpi-value">{{ stats.returns_today }}</strong></div>
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Overdue returns</span><strong class="cx-kpi-value">{{ stats.overdue }}</strong></div>
+    </section>
+    <div class="scan-layout">
+      <section class="cx-card cx-card-pad">
+        <div class="cx-section-heading"><h2>Verify a pass</h2><span class="cx-muted cx-small">Security desk</span></div>
+        <p class="scan-help">Scan the student's QR code or enter the Gate Pass ID. Verification never records an exit or return until you confirm.</p>
+        <ol class="gp-scan-steps" aria-label="Gate movement confirmation steps">
+          <li class="is-active" data-scan-step="verify"><span>01</span><strong>Verify</strong><small>Scan or enter code</small></li>
+          <li data-scan-step="review"><span>02</span><strong>Review</strong><small>Match pass and student</small></li>
+          <li data-scan-step="confirm"><span>03</span><strong>Confirm</strong><small>Record the movement</small></li>
+        </ol>
+        <form id="verify-form" class="cx-form" method="post" action="{{ url_for('gate.scan') }}" style="margin-top:16px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="gp-camera-prompt" id="camera-prompt">Start the camera and point it at the pass QR code. Allow camera access when prompted.</div>
+          <div class="scan-actions"><button id="camera-start" type="button" class="cx-btn">Start camera scanner</button><button id="camera-switch" type="button" class="cx-btn secondary" hidden>Switch camera</button><button id="camera-torch" type="button" class="cx-btn secondary" hidden>Turn on flashlight</button><button id="camera-stop" type="button" class="cx-btn secondary" hidden>Stop camera</button></div>
+          <div class="gp-camera-stage" id="camera-stage"><video id="camera-view" class="camera-view" playsinline muted aria-label="Gate pass QR scanner"></video><div class="gp-camera-frame" aria-hidden="true"><span></span></div><p>Align the QR code inside the frame</p></div>
+          <details class="gp-manual-fallback" id="manual-entry">
+            <summary>Camera unavailable? Enter the pass manually</summary>
+            <label>QR token<input id="scan-token" name="token" autocomplete="off" placeholder="Paste or scan the QR token"></label>
+            <label>Gate Pass ID<input id="pass-number" name="pass_no" autocomplete="off" placeholder="GP-YYYYMMDD-ABC123"></label>
+            <button type="submit" id="verify-submit">Verify manually</button>
+          </details>
+        </form>
+        <div id="scan-message" class="scan-result" role="status" aria-live="polite" {% if not result %}hidden{% endif %}>
+          {% if result %}
+            {% if result.allowed and verify_payload %}
+              <p><strong>{{ verify_payload.pass.student_name }} · {{ verify_payload.pass.pass_no }}</strong></p>
+              <div class="scan-pass-details"><span>Register / department<strong>{{ verify_payload.pass.reg_no or '-' }} · {{ verify_payload.pass.department or '-' }}</strong></span><span>Destination / reason<strong>{{ verify_payload.pass.destination }} · {{ verify_payload.pass.reason_type or 'Other' }}</strong></span><span>Departure<strong>{{ verify_payload.pass.from_time_display }}</strong></span><span>Expected return<strong>{{ verify_payload.pass.to_time_display }}</strong></span><span>Current status<strong>{{ verify_payload.pass.status|replace('_',' ')|title }}</strong></span><span>Last exit<strong>{{ verify_payload.pass.exit_at_display or 'Not recorded' }}</strong></span></div>
+              <p>{{ verify_payload.evaluation.reason }}</p>
+            {% else %}<p>{{ result.reason }}</p>{% endif %}
+          {% endif %}
+        </div>
+        <form id="confirm-form" class="cx-form scan-confirm" method="post" action="{{ url_for('gate.scan_record') }}" {% if result and result.allowed and verify_payload and verify_payload.evaluation.ok %}style="display:block;margin-top:14px"{% endif %}>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="token" id="confirm-token" value="{{ request.form.get('token','') }}"><input type="hidden" name="pass_no" id="confirm-pass-no" value="{{ request.form.get('pass_no','') }}">
+          <div class="gp-confirm-heading"><span>CONFIRM MOVEMENT</span><strong>Verification alone does not record an exit or return.</strong></div>
+          <div id="confirm-details" class="scan-note">{% if verify_payload and verify_payload.evaluation.ok %}Confirm to record the {{ verify_payload.evaluation.action }}.{% endif %}</div>
+          {% if gates %}<label>Checkpoint<select name="gate" required><option value="">Select an active checkpoint</option>{% for gate in gates %}<option value="{{ gate.name }}">{{ gate.name }}{% if gate.location %} · {{ gate.location }}{% endif %}</option>{% endfor %}</select></label>{% elif checkpoint_required %}<p class="scan-note">No active checkpoint is configured. Ask an administrator to activate one before recording a movement.</p>{% endif %}
+          <div class="cx-form-grid"><label>Latitude<input name="latitude" id="latitude" type="number" step="any" inputmode="decimal"></label><label>Longitude<input name="longitude" id="longitude" type="number" step="any" inputmode="decimal"></label></div>
+          <label>GPS accuracy (metres)<input name="accuracy" id="accuracy" type="number" min="0" step="any" inputmode="decimal"></label>
+          <div class="scan-actions"><button id="location-button" type="button" class="cx-btn secondary">Get current location</button><button id="confirm-button" type="submit" {% if checkpoint_required and not gates %}disabled{% endif %}>Confirm and record movement</button></div>
+        </form>
+      </section>
+      <aside class="cx-card cx-card-pad"><h2 style="font-size:16px;margin:0 0 8px">Safe scanning</h2><ol style="color:var(--cx-muted);padding-left:20px"><li>Match the pass and student details before continuing.</li><li>Exit is allowed only after final approval and during its time window.</li><li>Return requires a recorded exit; duplicate scans are rejected.</li><li>Location is recorded when available. If geofencing is required, location is mandatory.</li></ol><p class="scan-note">A scan is recorded only after the confirmation button. The backend enforces one exit and one return per pass.</p>
+        <h2 style="font-size:16px;margin:20px 0 8px">Recent gate activity <span id="activity-sync-status" class="cx-muted cx-small">· live</span></h2><div class="cx-table-wrap"><table class="cx-table"><thead><tr><th>Time</th><th>Pass / student</th><th>Movement</th></tr></thead><tbody id="live-gate-activity">{% for item in activity %}<tr><td>{{ item.at_display }}</td><td>{{ item.pass_no }}<br>{{ item.student_name }}</td><td>{{ item.type|title }}</td></tr>{% else %}<tr><td colspan="3">No recent movements.</td></tr>{% endfor %}</tbody></table></div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/jsQR-1.4.0.js') }}"></script>
+<script>
+(() => {
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const verifyForm = document.getElementById('verify-form');
+  const confirmForm = document.getElementById('confirm-form');
+  const message = document.getElementById('scan-message');
+  const camera = document.getElementById('camera-view');
+  const manualEntry = document.getElementById('manual-entry');
+  const cameraStart = document.getElementById('camera-start');
+  const qrCanvas = document.createElement('canvas');
+  const qrCanvasContext = qrCanvas.getContext('2d', {willReadFrequently: true});
+  let stream = null;
+  let barcodeDetector = null;
+  let cameraFacingMode = 'environment';
+  let torchEnabled = false;
+  let verified = null;
+
+  const setScanStep = (active) => {
+    const steps = Array.from(document.querySelectorAll('[data-scan-step]'));
+    const activeIndex = steps.findIndex((step) => step.dataset.scanStep === active);
+    steps.forEach((step, index) => {
+      step.classList.toggle('is-active', index === activeIndex);
+      step.classList.toggle('is-complete', active === 'done' || (activeIndex >= 0 && index < activeIndex));
+    });
+  };
+
+  const showMessage = (text, allowed, pass) => {
+    message.hidden = false;
+    message.className = `scan-result ${allowed ? 'allowed' : 'denied'}`;
+    message.replaceChildren();
+    const heading = document.createElement('p');
+    heading.textContent = text;
+    message.append(heading);
+    if (pass) {
+      const details = document.createElement('div');
+      details.className = 'scan-pass-details';
+      [
+        ['Student', `${pass.student_name} · ${pass.reg_no || 'No register number'}`],
+        ['Department', pass.department || 'Not set'],
+        ['Destination', pass.destination || 'Not set'],
+        ['Reason', pass.reason_type || pass.reason || 'Not set'],
+        ['Departure', pass.from_time_display || 'Not set'],
+        ['Expected return', pass.to_time_display || 'Not set'],
+        ['Actual exit', pass.exit_at_display || 'Not recorded'],
+        ['Status', String(pass.status || '').replaceAll('PENDING_MENTOR', 'PENDING_FACULTY').replaceAll('_', ' ')],
+      ].forEach(([label, value]) => {
+        const item = document.createElement('span');
+        const title = document.createElement('strong');
+        title.textContent = `${label}: `;
+        item.append(title, document.createTextNode(value));
+        details.append(item);
+      });
+      message.append(details);
+    }
+  };
+
+  const showManualFallback = (text) => {
+    manualEntry.open = true;
+    document.getElementById('scan-token').focus();
+    showMessage(text, false);
+  };
+
+  const verify = async (data) => {
+    const response = await fetch('{{ url_for("gate.scan_verify") }}', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+      body: JSON.stringify(data)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error?.message || 'Pass verification failed.');
+    verified = result;
+    confirmForm.style.display = result.evaluation.ok ? 'block' : 'none';
+    setScanStep(result.evaluation.ok ? 'confirm' : 'review');
+    document.getElementById('confirm-token').value = data.token || '';
+    document.getElementById('confirm-pass-no').value = data.pass_no || '';
+    document.getElementById('confirm-details').textContent =
+      `${result.pass.student_name} · ${result.pass.pass_no}: ${result.evaluation.reason}`;
+    showMessage(`${result.pass.student_name} · ${result.pass.pass_no} — ${result.evaluation.reason}`, result.evaluation.ok, result.pass);
+  };
+
+  verifyForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const token = document.getElementById('scan-token').value.trim();
+    const passNo = document.getElementById('pass-number').value.trim();
+    const submitButton = document.getElementById('verify-submit');
+    try {
+      if (!token && !passNo) throw new Error('Scan a QR token or enter a Gate Pass ID.');
+      submitButton.disabled = true;
+      submitButton.textContent = 'Verifying…';
+      await verify(token ? {token} : {pass_no: passNo});
+    } catch (error) {
+      confirmForm.style.display = 'none';
+      setScanStep('verify');
+      showMessage(error.message, false);
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = 'Verify manually';
+    }
+  });
+
+  confirmForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!verified || !verified.evaluation.ok) return;
+    const submitButton = document.getElementById('confirm-button');
+    submitButton.disabled = true;
+    const data = Object.fromEntries(new FormData(confirmForm).entries());
+    data.override_geofence = false;
+    try {
+      const response = await fetch('{{ url_for("gate.scan_record") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+        body: JSON.stringify(data)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message || 'Movement could not be recorded.');
+      showMessage(`${result.movement.action === 'exit' ? 'Exit' : 'Return'} recorded for ${result.movement.pass.pass_no}.`, true);
+      confirmForm.style.display = 'none';
+      setScanStep('done');
+      verifyForm.reset();
+      manualEntry.open = false;
+      verified = null;
+    } catch (error) {
+      showMessage(error.message, false);
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+
+  document.getElementById('location-button').addEventListener('click', () => {
+    if (!navigator.geolocation) return showMessage('This device does not support location services.', false);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        document.getElementById('latitude').value = position.coords.latitude;
+        document.getElementById('longitude').value = position.coords.longitude;
+        document.getElementById('accuracy').value = position.coords.accuracy;
+      },
+      () => showMessage('Could not get device location. Check location permission and try again.', false),
+      {enableHighAccuracy: true, timeout: 10000, maximumAge: 0}
+    );
+  });
+
+  const stopCamera = () => {
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    stream = null;
+    torchEnabled = false;
+    camera.srcObject = null;
+    camera.style.display = 'none';
+    camera.parentElement.classList.remove('is-active');
+    document.body.classList.remove('camera-active');
+    document.getElementById('camera-stop').hidden = true;
+    document.getElementById('camera-switch').hidden = true;
+    document.getElementById('camera-torch').hidden = true;
+  };
+
+  document.getElementById('camera-stop').addEventListener('click', stopCamera);
+  const startCamera = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraStart.disabled = true;
+      cameraStart.textContent = 'Camera scan unavailable';
+      return showManualFallback('Camera access is unavailable in this browser. Open this page on localhost or HTTPS, allow camera access, or enter the token manually.');
+    }
+    try {
+      if ('BarcodeDetector' in window) {
+        try {
+          barcodeDetector = new BarcodeDetector({formats: ['qr_code']});
+        } catch (error) {
+          console.info('Using the bundled QR decoder:', error);
+        }
+      }
+      if (!barcodeDetector && (typeof window.jsQR !== 'function' || !qrCanvasContext)) {
+        throw new Error('The QR decoder could not be loaded. Reload the page and try again.');
+      }
+      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: cameraFacingMode}}, audio: false});
+      camera.srcObject = stream;
+      camera.style.display = 'block';
+      camera.parentElement.classList.add('is-active');
+      document.body.classList.add('camera-active');
+      document.getElementById('camera-stop').hidden = false;
+      document.getElementById('camera-switch').hidden = false;
+      const track = stream.getVideoTracks()[0];
+      const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+      document.getElementById('camera-torch').hidden = !capabilities.torch;
+      await camera.play();
+      let lastScanAt = 0;
+      const scanFrame = async (frameTime) => {
+        if (!stream) return;
+        try {
+          let rawValue = '';
+          if (frameTime - lastScanAt >= 120 && camera.videoWidth && camera.videoHeight) {
+            lastScanAt = frameTime;
+            if (barcodeDetector) {
+              try {
+                const codes = await barcodeDetector.detect(camera);
+                rawValue = codes.length ? codes[0].rawValue : '';
+              } catch (error) {
+                console.info('Native QR scanning failed; switching to the bundled decoder:', error);
+                barcodeDetector = null;
+              }
+            }
+            if (!barcodeDetector && typeof window.jsQR === 'function' && qrCanvasContext) {
+              const scale = Math.min(1, 960 / camera.videoWidth);
+              qrCanvas.width = Math.round(camera.videoWidth * scale);
+              qrCanvas.height = Math.round(camera.videoHeight * scale);
+              qrCanvasContext.drawImage(camera, 0, 0, qrCanvas.width, qrCanvas.height);
+              const pixels = qrCanvasContext.getImageData(0, 0, qrCanvas.width, qrCanvas.height);
+              const code = window.jsQR(pixels.data, pixels.width, pixels.height, {
+                inversionAttempts: 'dontInvert',
+              });
+              rawValue = code ? code.data : '';
+            }
+          }
+          if (rawValue) {
+            document.getElementById('scan-token').value = rawValue;
+            stopCamera();
+            try {
+              await verify({token: rawValue});
+            } catch (error) {
+              setScanStep('verify');
+              showManualFallback(error.message);
+            }
+            return;
+          }
+        } catch (error) {
+          console.error('Gate QR camera scan failed:', error);
+          stopCamera();
+          cameraStart.disabled = true;
+          cameraStart.textContent = 'Camera scan unavailable';
+          showManualFallback('The camera could not read this QR code. Enter the token or Gate Pass ID manually.');
+          return;
+        }
+        window.requestAnimationFrame(scanFrame);
+      };
+      window.requestAnimationFrame(scanFrame);
+    } catch (error) {
+      console.error('Gate camera could not start:', error);
+      stopCamera();
+      cameraStart.disabled = true;
+      cameraStart.textContent = 'Camera scan unavailable';
+      showManualFallback('Camera access is unavailable. Check browser permissions or enter the token or Gate Pass ID manually.');
+    }
+  };
+  cameraStart.addEventListener('click', startCamera);
+  document.getElementById('camera-switch').addEventListener('click', () => {
+    cameraFacingMode = cameraFacingMode === 'environment' ? 'user' : 'environment';
+    stopCamera();
+    startCamera();
+  });
+  document.getElementById('camera-torch').addEventListener('click', async (event) => {
+    const track = stream && stream.getVideoTracks()[0];
+    if (!track) return;
+    try {
+      torchEnabled = !torchEnabled;
+      await track.applyConstraints({advanced: [{torch: torchEnabled}]});
+      event.currentTarget.textContent = torchEnabled ? 'Turn off flashlight' : 'Turn on flashlight';
+    } catch (_error) {
+      torchEnabled = false;
+      showMessage('This camera does not support flashlight control.', false);
+    }
+  });
+
+  if (confirmForm.style.display === 'block') setScanStep('confirm');
+  else if (!message.hidden) setScanStep('review');
+
+  const activityBody = document.getElementById('live-gate-activity');
+  const activitySyncStatus = document.getElementById('activity-sync-status');
+  const refreshActivity = async () => {
+    try {
+      const response = await fetch('{{ url_for("gate.activity_json") }}', {headers: {'Accept': 'application/json'}});
+      if (!response.ok) {
+        activitySyncStatus.textContent = '· refresh unavailable';
+        return;
+      }
+      const result = await response.json();
+      activitySyncStatus.textContent = '· live';
+      activityBody.replaceChildren();
+      if (!result.activity.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 3;
+        cell.textContent = 'No recent movements.';
+        row.append(cell);
+        activityBody.append(row);
+        return;
+      }
+      result.activity.forEach((item) => {
+        const row = document.createElement('tr');
+        [item.at_display, `${item.pass_no} · ${item.student_name}`, item.type].forEach((value) => {
+          const cell = document.createElement('td');
+          cell.textContent = value || '';
+          row.append(cell);
+        });
+        activityBody.append(row);
+      });
+    } catch (error) {
+      activitySyncStatus.textContent = '· refresh failed';
+      console.error('Gate activity refresh failed:', error);
+    }
+  };
+  window.setInterval(refreshActivity, 15000);
+  window.addEventListener('pagehide', stopCamera);
+})();
+</script>
+</body>
+</html>

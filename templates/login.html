@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Gate Pass sign in — COREX</title>
+  <style>
+    :root{font-family:"DM Sans",Arial,sans-serif;color:#14302c;background:#f3f7f6}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;display:grid;place-items:center;padding:24px}
+    .card{width:min(100%,440px);padding:36px;border:1px solid #e1ebe7;border-radius:20px;background:#fff;box-shadow:0 12px 35px rgba(18,63,58,.1)}
+    .brand{margin:0;color:#0f4c45;font:800 13px Manrope,Arial,sans-serif;letter-spacing:.14em}
+    h1{margin:22px 0 7px;font:750 27px Manrope,Arial,sans-serif;color:#14302c}
+    .muted{margin:0 0 25px;color:#64807a;font-size:14px}
+    .flash{margin:0 0 14px;padding:11px 13px;border:1px solid #efcaca;border-radius:10px;background:#fff3f3;color:#9b3232;font-size:13px}
+    label{display:block;margin:15px 0 6px;font-size:13px;font-weight:650}
+    input{width:100%;height:44px;padding:0 12px;border:1px solid #cbd9d5;border-radius:9px;background:#fff;color:#14302c;font:inherit}
+    input:focus{outline:3px solid #d9efe8;border-color:#1f6f63}
+    button{width:100%;height:46px;margin-top:22px;border:0;border-radius:9px;background:#1f6f63;color:#fff;font:700 14px Manrope,Arial,sans-serif;cursor:pointer}
+    button:hover{background:#0f4c45}
+    a{display:block;margin-top:16px;color:#1f6f63;text-align:center;font-size:13px}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <p class="brand">COREX · GATE PASS</p>
+    <h1>Sign in</h1>
+    <p class="muted">Use your Campus Operations account.</p>
+    {% with messages = get_flashed_messages() %}
+      {% for message in messages %}<p class="flash" role="alert">{{ message }}</p>{% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for('auth.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="module" value="gate_pass">
+      <input type="hidden" name="next" value="{{ next_path or '' }}">
+      <label for="email">Email or login ID</label>
+      <input id="email" name="email" autocomplete="username" autocapitalize="none" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in to Gate Pass</button>
+    </form>
+    <a href="{{ url_for('auth.forgot_password') }}">Forgot your password?</a>
+  </main>
+</body>
+</html>

@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+uploads/
+flask_err.txt
+flask_out.txt

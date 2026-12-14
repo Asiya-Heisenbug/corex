@@ -1,0 +1,14 @@
+flask
+Flask-WTF==1.2.2
+pymongo
+dnspython
+python-dotenv
+bcrypt
+argon2-cffi==25.1.0
+PyJWT==2.10.1
+zxcvbn==4.5.0
+qrcode==8.2
+tzdata
+gunicorn
+pyotp==2.12.5
+cryptography==48.0.1

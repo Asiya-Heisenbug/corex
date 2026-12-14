@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Gate Pass Settings - COREX</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
+  <style>.gp-grid{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}.gp-help{color:var(--cx-muted);font-size:12px}@media(max-width:700px){.gp-grid{grid-template-columns:1fr}}</style>
+</head>
+<body><div class="cx-app">
+  <aside class="cx-sidebar" id="gate-sidebar"><a class="cx-brand" href="{{ url_for('gate.gate_passes_page') }}"><span class="cx-brand-mark">GP</span><span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate Pass workspace</span></span></a><span class="cx-nav-label">Workspace</span><nav class="cx-nav"><a href="{{ url_for('gate.gate_passes_page') }}"><span class="cx-nav-text">Gate passes</span></a><a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Activity</span></a><a href="{{ url_for('gate.admin_workspace', section='overview') }}"><span class="cx-nav-text">Admin console</span></a><a href="{{ url_for('gate.admin') }}" aria-current="page"><span class="cx-nav-text">Settings & reports</span></a></nav><div class="cx-sidebar-bottom"><span class="cx-role-chip">Administrator workspace</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button></div></aside>
+  <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
+  <main class="cx-main">
+    <header class="cx-topbar"><div style="align-items:center;display:flex;gap:12px"><button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button><div class="cx-topbar-title"><h1>{{ 'Super Admin Console' if g.current_user.get('role') == 'super_admin' else 'Campus Admin Operations' }}</h1><p>{% if g.current_user.get('role') == 'super_admin' %}Review platform-wide Gate Pass activity and configure global policies.{% else %}Monitor campus Gate Pass operations and review movement activity.{% endif %}</p></div></div><div class="cx-topbar-actions"><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div></header>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
+    <section class="cx-kpis"><div class="cx-card cx-kpi"><span class="cx-kpi-top">Total requests</span><strong class="cx-kpi-value">{{ stats.total }}</strong></div><div class="cx-card cx-kpi"><span class="cx-kpi-top">Awaiting approval</span><strong class="cx-kpi-value">{{ stats.pending }}</strong></div><div class="cx-card cx-kpi"><span class="cx-kpi-top">Currently outside</span><strong class="cx-kpi-value">{{ stats.outside }}</strong></div><div class="cx-card cx-kpi"><span class="cx-kpi-top">Overdue now</span><strong class="cx-kpi-value">{{ stats.overdue }}</strong></div><div class="cx-card cx-kpi"><span class="cx-kpi-top">Avg. time to first decision</span><strong class="cx-kpi-value">{{ analytics.average_approval_hours if analytics.average_approval_hours is not none else '—' }}{% if analytics.average_approval_hours is not none %}<small style="font-size:13px">h</small>{% endif %}</strong></div></section>
+    <section class="cx-dashboard-grid cx-section" aria-label="Gate pass analytics">
+      <article class="cx-card cx-chart-card">
+        <div class="cx-chart-heading"><h3>Requests over the last 180 days</h3></div>
+        {% if analytics.monthly %}
+          {% set month_peak = analytics.monthly|map(attribute='requests')|max %}
+          <div class="cx-category-list">
+            {% for month in analytics.monthly %}
+            <div class="cx-category-row"><span class="cx-category-name">{{ month._id }}</span><div class="cx-category-bar" role="img" aria-label="{{ month.requests }} requests"><span style="width:{{ (month.requests * 100 / month_peak)|round|int }}%"></span></div><span class="cx-category-count">{{ month.requests }}</span></div>
+            {% endfor %}
+          </div>
+          <p class="gp-help">Approved: {{ analytics.monthly|sum(attribute='approved') }} · Rejected: {{ analytics.monthly|sum(attribute='rejected') }}</p>
+        {% else %}<div class="cx-chart-empty">No gate pass requests were submitted in this period.</div>{% endif %}
+      </article>
+      <article class="cx-card cx-chart-card">
+        <div class="cx-chart-heading"><h3>Top reasons · last 180 days</h3></div>
+        {% if analytics.reasons %}
+          {% set reason_peak = analytics.reasons|map(attribute='count')|max %}
+          <div class="cx-category-list">{% for item in analytics.reasons %}<div class="cx-category-row"><span class="cx-category-name">{{ item.label }}</span><div class="cx-category-bar" role="img" aria-label="{{ item.count }} requests"><span style="width:{{ (item.count * 100 / reason_peak)|round|int }}%"></span></div><span class="cx-category-count">{{ item.count }}</span></div>{% endfor %}</div>
+        {% else %}<div class="cx-chart-empty">No reason data available for this period.</div>{% endif %}
+        <div class="cx-section-heading" style="margin-top:20px"><h3>Top departments</h3></div>
+        {% if analytics.departments %}
+          {% set department_peak = analytics.departments|map(attribute='count')|max %}
+          <div class="cx-category-list">{% for item in analytics.departments %}<div class="cx-category-row"><span class="cx-category-name">{{ item.label }}</span><div class="cx-category-bar" role="img" aria-label="{{ item.count }} requests"><span style="width:{{ (item.count * 100 / department_peak)|round|int }}%"></span></div><span class="cx-category-count">{{ item.count }}</span></div>{% endfor %}</div>
+        {% else %}<p class="gp-help">No department data available for this period.</p>{% endif %}
+      </article>
+    </section>
+    <div class="gp-grid">
+      <section class="cx-card cx-card-pad cx-section">
+        <div class="cx-section-heading"><h2>{{ 'Workflow and global policies' if g.current_user.get('role') == 'super_admin' else 'Campus operations access' }}</h2></div>
+        {% if g.current_user.get('role') == 'super_admin' %}
+        <form class="cx-form" method="post" action="{{ url_for('gate.admin') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <fieldset><legend>Approval stages, in order</legend>{% for level,label in [('FACULTY','Faculty approval'),('HOD','Head of Department'),('CAMPUS_ADMIN','Campus administrator')] %}<label style="display:block;margin:8px 0"><input type="checkbox" name="approval_workflow" value="{{ level }}" {% if level in settings.approval_workflow %}checked{% endif %}> {{ label }}</label>{% endfor %}<p class="gp-help">Select at least one stage. Selected stages are applied in the order shown.</p></fieldset>
+          <div class="cx-form-grid"><label>Maximum pass duration (hours)<input type="number" name="max_pass_hours" min="1" max="168" value="{{ settings.max_pass_hours }}" required></label><label>Return QR validity (days)<input type="number" name="return_qr_validity_days" min="1" max="365" value="{{ settings.return_qr_validity_days }}" required></label><label>GPS accuracy limit (metres)<input type="number" name="max_gps_accuracy_m" min="1" max="5000" value="{{ settings.max_gps_accuracy_m }}" required></label><label>Early exit tolerance (minutes)<input type="number" name="early_exit_minutes" min="0" max="1440" value="{{ settings.early_exit_minutes }}" required></label><label>Late return grace (minutes)<input type="number" name="grace_minutes" min="0" max="1440" value="{{ settings.grace_minutes }}" required></label><label>Minimum exit-to-return seconds<input type="number" name="min_trip_seconds" min="0" max="3600" value="{{ settings.min_trip_seconds }}" required></label></div>
+          <label>Reason categories<textarea name="reason_types" rows="5" required>{{ settings.reason_types|join('\n') }}</textarea></label>
+          <label style="display:block"><input type="checkbox" name="require_gate_geofence" value="true" {% if settings.require_gate_geofence %}checked{% endif %}> Require location to be inside an authorised gate/campus geofence</label>
+          <label>Change reason<input name="change_reason" maxlength="300" required placeholder="Required for the policy audit history"></label>
+          <button type="submit">Save workflow settings</button>
+        </form>
+        {% else %}
+        <p class="gp-help">Global approval workflow, QR validity, and verification policies are managed by the Super Admin. This workspace is limited to campus operations and reporting.</p>
+        {% endif %}
+      </section>
+      <section class="cx-card cx-card-pad cx-section">
+        <div class="cx-section-heading"><h2>Gate geofences</h2></div>
+        <p class="gp-help">Use a circle centered at an authorised gate. Requiring geofencing without an active gate or campus boundary blocks scans.</p>
+        <form class="cx-form" method="post" action="{{ url_for('gate.admin') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Gate name<input name="gate_name" required maxlength="60" placeholder="North Gate"></label>
+          <div class="cx-form-grid"><label>Latitude<input name="gate_lat" type="number" step="any" min="-90" max="90" required></label><label>Longitude<input name="gate_lng" type="number" step="any" min="-180" max="180" required></label></div>
+          <label>Radius (metres)<input name="gate_radius" type="number" min="5" max="10000" value="100" required></label>
+          <label>Change reason<input name="change_reason" maxlength="300" required></label>
+          <label><input type="checkbox" name="gate_active" value="true" checked> Active</label><button type="submit">Save gate</button>
+        </form>
+        <hr><h3 style="font-size:15px">Configured gates</h3>
+        {% for gate in gates %}<p><strong>{{ gate.get('name') }}</strong> · {{ 'Active' if gate.get('active') else 'Inactive' }}<br><span class="gp-help">{{ gate.get('centerLat') }}, {{ gate.get('centerLng') }} · {{ gate.get('radiusMeters') }} m</span></p>{% else %}<p class="gp-help">No gate geofences have been configured.</p>{% endfor %}
+      </section>
+    </div>
+    <section class="cx-card cx-card-pad cx-section"><div class="gp-intro"><div><h2 style="font-size:17px;margin:0">Movement reporting</h2><p>Review and export security exit/return records.</p></div><a class="cx-btn" href="{{ url_for('gate.activity') }}">Open activity report</a></div></section>
+  </main>
+</div><script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script></body></html>
