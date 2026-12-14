@@ -1091,15 +1091,6 @@ document.getElementById("sidebar-scrim")?.addEventListener("click", () => {
   document.getElementById("sidebar-scrim").classList.add("cx-hidden");
 });
 
-// Notification panel
-document.getElementById("notif-toggle")?.addEventListener("click", (e) => {
-  e.stopPropagation();
-  document.getElementById("notif-panel")?.classList.toggle("open");
-});
-document.addEventListener("click", () => {
-  document.getElementById("notif-panel")?.classList.remove("open");
-});
-
 // Advanced filter drawer
 document.getElementById("advanced-filters-btn")?.addEventListener("click", () => {
   document.getElementById("cx-drawer").classList.add("open");
