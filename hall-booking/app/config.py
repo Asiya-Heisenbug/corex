@@ -63,7 +63,7 @@ class Config:
 
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
     SERVE_DEMO = _bool("SERVE_DEMO", True)
-    SEED_DEMO_DATA = _bool("SEED_DEMO_DATA", True)
+    SEED_DEMO_DATA = _bool("SEED_DEMO_DATA", False)
 
     # Email
     SMTP_HOST = os.getenv("SMTP_HOST", "")

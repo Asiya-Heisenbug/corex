@@ -74,8 +74,8 @@ Campus Admin, notification, seating, and hall-management APIs remain in
 When connecting to COREX's shared MongoDB, set `MONGO_URI` to the same URI and
 `MONGO_DB_NAME` to the same database name. If `MONGO_DB_NAME` and
 `MONGODB_DB` are unset, Hall Booking uses COREX's `DB_NAME` value, then falls
-back to `COREX`. Set `SEED_DEMO_DATA=false` to avoid inserting demo accounts,
-sample bookings, and default venues. MongoDB indexes are still initialized.
+back to `COREX`. Demo seeding is off by default; set `SEED_DEMO_DATA=true` only
+for an empty development database. MongoDB indexes are still initialized.
 
 **Default admin:** `admin@college.edu` / `Admin@123` (change in `.env` *before first run*, or log in and use `POST /api/auth/change-password`).
 

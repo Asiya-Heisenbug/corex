@@ -25,7 +25,7 @@ COREX_SSO_SECRET = "test-shared-sso-secret-" + ("c" * 48)
 def app(tmp_path):
     return create_app(
         {"MONGO_URI": "mongomock://", "MONGO_DB_NAME": tmp_path.name, "TESTING": True, "SERVE_DEMO": False,
-         "ADMIN_EMAIL": "admin@test.edu", "ADMIN_PASSWORD": "adminpass"}
+         "SEED_DEMO_DATA": True, "ADMIN_EMAIL": "admin@test.edu", "ADMIN_PASSWORD": "adminpass"}
     )
 
 
@@ -946,6 +946,7 @@ def test_password_reset_is_generic_and_one_time(app, client):
 def test_cookie_auth_requires_csrf_and_refreshes(app, tmp_path):
     cookie_app = create_app({
         "MONGO_URI": "mongomock://", "MONGO_DB_NAME": "cookie_" + tmp_path.name, "SERVE_DEMO": False,
+        "SEED_DEMO_DATA": True,
         "ADMIN_EMAIL": "cookie@test.edu", "ADMIN_PASSWORD": "cookie-password",
         "AUTH_COOKIE_SECURE": True,
     })
