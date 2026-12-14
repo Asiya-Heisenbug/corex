@@ -1,0 +1,1309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if detail_mode %}Complaint details{% elif view == 'overview' %}Complaint overview{% elif view == 'board' %}Work board{% elif view == 'reports' %}Reports &amp; analytics{% elif view == 'settings' %}Complaint settings{% elif role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' %}My assigned jobs{% elif view == 'mine' %}My complaints{% else %}Complaint workspace{% endif %} — COREX</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
+<script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+<style>
+.cx-notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:320px;background:#fff;border:1px solid var(--cx-border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:50;display:none;max-height:400px;overflow-y:auto}
+.cx-notif-panel.open{display:block}
+.cx-notif-item{display:block;width:100%;padding:10px 14px;border:0;border-bottom:1px solid #f1f5f9;background:transparent;text-align:left;text-decoration:none;color:inherit;font:inherit;cursor:pointer}
+.cx-notif-form{margin:0}
+.cx-notif-item:hover{background:#f8fafc}
+.cx-notif-title{display:block;font-size:13px;font-weight:650;color:var(--cx-text)}
+.cx-notif-msg{display:block;font-size:12px;color:var(--cx-muted-color);margin-top:2px}
+.cx-notif-time{display:block;font-size:11px;color:var(--cx-muted-color);margin-top:3px}
+.cx-quick-filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.cx-quick-filters select,.cx-quick-filters .cx-input{min-height:36px}
+.cx-filter-row{margin-bottom:16px}
+.cx-filter-main-search{width:100%}
+.cx-filter-main-search input{width:100%}
+.cx-metric-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:12px;font-size:13px}
+.cx-metric-label{color:var(--cx-muted-color);font-size:12px;grid-column:1;grid-row:1}
+.cx-metric-value{font-weight:650;font-size:13px;grid-column:2;grid-row:1;text-align:right;white-space:nowrap}
+.cx-metric-row .cx-progress-bar{grid-column:1/-1;grid-row:2;margin-top:2px}
+.cx-stat-bar-wrap{margin:8px 0 14px}
+.cx-stat-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:1px}
+.cx-stat-bar-seg{min-width:2px}
+.cx-stat-bar-open{background:#3b82f6}
+.cx-stat-bar-active{background:#f59e0b}
+.cx-stat-bar-resolved{background:#22c55e}
+.cx-progress-section{margin-bottom:16px}
+.cx-progress-section h3{font-size:14px;margin:0 0 14px}
+#advanced-filters-btn.has-filters{border-color:#2457a6;color:#2457a6}
+.cx-flash-fade{opacity:0;transition:opacity .4s}
+.cx-topbar{background:#fff;border-bottom:1px solid var(--cx-border);border-radius:10px;padding:12px 20px;margin-bottom:20px}
+.cx-drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:none}
+.cx-drawer-overlay.open{display:block}
+.cx-drawer{position:fixed;top:0;right:-420px;width:400px;max-width:95vw;height:100vh;background:#fff;border-left:1px solid var(--cx-border);z-index:45;transition:right .25s ease;overflow-y:auto;display:flex;flex-direction:column}
+.cx-drawer.open{right:0}
+.cx-drawer-header{padding:16px 20px;border-bottom:1px solid var(--cx-border);display:flex;align-items:center;justify-content:space-between}
+.cx-drawer-body{padding:16px 20px;flex:1;overflow-y:auto}
+.cx-drawer-footer{padding:14px 20px;border-top:1px solid var(--cx-border);display:flex;gap:10px;justify-content:flex-end}
+.cx-drawer-section{margin-bottom:20px}
+.cx-drawer-section label{display:grid;gap:4px;font-size:13px;margin-bottom:10px}
+.cx-drawer-section input,.cx-drawer-section select{font-size:13px;border:1px solid var(--cx-border);border-radius:6px;padding:6px 10px}
+.cx-drawer-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--cx-muted-color);margin-bottom:12px;padding-bottom:4px;border-bottom:1px solid var(--cx-border)}
+.cx-saved-views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;padding:0}
+.cx-saved-view-btn{font-size:12px;padding:5px 12px;border:1px solid var(--cx-border);border-radius:999px;background:#fff;cursor:pointer;transition:all .15s}
+.cx-saved-view-btn:hover{background:var(--cx-blue-50,#eff6ff);border-color:#93c5fd}
+.cx-pagination-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}
+.cx-page-controls{display:flex;gap:4px}
+.cx-page-btn{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 8px;border:1px solid var(--cx-border);border-radius:6px;font-size:13px;text-decoration:none;color:var(--cx-text);background:#fff}
+.cx-page-btn.active{background:var(--cx-blue-600,#2563eb);color:#fff;border-color:var(--cx-blue-600,#2563eb)}
+.cx-page-btn:disabled{opacity:.45;cursor:default}
+.cx-results-info{font-size:12px;color:var(--cx-muted-color)}
+.cx-timeline-item{padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+.cx-timeline-item:last-child{border-bottom:none}
+.cx-filter-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cx-chip{font-size:12px;background:#f1f5f9;border-radius:999px;padding:3px 10px;display:flex;align-items:center;gap:5px}
+.cx-chip-remove{text-decoration:none;color:var(--cx-muted-color);font-size:14px;line-height:1}
+.cx-notif-btn{background:none;border:1px solid var(--cx-border);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:16px;line-height:1}
+.cx-notif-badge{position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 5px;min-width:16px;text-align:center}
+.cx-photo-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.cx-photo-grid a{display:block}
+.cx-photo-grid img{width:100px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--cx-border)}
+#photo-preview-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="cx-app">
+
+{# SECTION: Sidebar #}
+  <aside class="cx-sidebar" id="complaint-sidebar">
+    <a class="cx-brand" href="{{ url_for('complaints.list_complaints') }}">
+      <span class="cx-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 5h16v11H9l-5 4V5Z"></path><path d="M8 9h8M8 12h5"></path>
+        </svg>
+      </span>
+      <span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Complaint workspace</span></span>
+    </a>
+
+    {% if can_assign %}
+    <span class="cx-nav-label">Workspace</span>
+    <nav class="cx-nav" aria-label="Complaint navigation">
+      <a href="{{ url_for('complaints.list_complaints', view='overview') }}" {% if view == 'overview' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="8" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="15" width="7" height="6" rx="1"></rect></svg>
+        <span class="cx-nav-text">Overview</span>
+      </a>
+      <a href="{{ url_for('complaints.list_complaints', view='board') }}" {% if view == 'board' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="11" rx="1"></rect><rect x="17" y="4" width="4" height="14" rx="1"></rect></svg>
+        <span class="cx-nav-text">All complaints</span>
+      </a>
+      <a href="{{ url_for('complaints.list_complaints', view='mine') }}" {% if view == 'mine' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>
+        <span class="cx-nav-text">My complaints</span>
+      </a>
+      <a href="{{ url_for('complaints.list_complaints', view='actions') }}" {% if view == 'actions' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 3.8 18h16.4L12 3Z"></path><path d="M12 9v4m0 3h.01"></path></svg>
+        <span class="cx-nav-text">Action items</span>
+      </a>
+      <a href="{{ url_for('complaints.reports') }}" {% if view == 'reports' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5m0 14h17"></path><path d="m7 15 4-4 3 2 5-6"></path></svg>
+        <span class="cx-nav-text">Reports &amp; analytics</span>
+      </a>
+      {% if can_manage %}
+      <a href="{{ url_for('complaints.list_complaints', view='settings') }}" {% if view == 'settings' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"></circle><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.7Z"></path></svg>
+        <span class="cx-nav-text">Settings</span>
+      </a>
+      {% endif %}
+    </nav>
+
+    {% elif role == 'maintenance' %}
+    <span class="cx-nav-label">My work</span>
+    <nav class="cx-nav" aria-label="Maintenance navigation">
+      <a href="{{ url_for('complaints.list_complaints', view='available') }}" {% if view == 'available' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"></path><circle cx="12" cy="12" r="9"></circle></svg>
+        <span class="cx-nav-text">Available requests</span>
+      </a>
+      <a href="{{ url_for('complaints.list_complaints', view='assigned') }}" {% if view == 'assigned' and not filters.get('status') %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m14 7 3 3M5 19l4.5-1 9.7-9.7a2.1 2.1 0 0 0-3-3L6.5 15 5 19Z"></path></svg>
+        <span class="cx-nav-text">My assigned jobs</span>
+      </a>
+      <a href="{{ url_for('complaints.list_complaints', view='assigned', status='IN_PROGRESS') }}" {% if filters.get('status') == 'IN_PROGRESS' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="m10 8 6 4-6 4V8Z"></path></svg>
+        <span class="cx-nav-text">In progress</span>
+      </a>
+      <a href="{{ url_for('complaints.list_complaints', view='assigned', status='FINISHED') }}" {% if filters.get('status') == 'FINISHED' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 12 4 4L19 6"></path><circle cx="12" cy="12" r="9"></circle></svg>
+        <span class="cx-nav-text">Finished jobs</span>
+      </a>
+    </nav>
+
+    {% else %}
+    <span class="cx-nav-label">Workspace</span>
+    <nav class="cx-nav" aria-label="Complaint navigation">
+      <a href="{{ url_for('complaints.list_complaints', view='mine') }}" {% if view == 'mine' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4V5Z"></path><path d="M8 9h8M8 12h5"></path></svg>
+        <span class="cx-nav-text">My complaints</span>
+      </a>
+      {% if can_submit %}
+      <a href="{{ url_for('complaints.raise_complaint') }}" {% if request.path == url_for('complaints.raise_complaint') %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"></path></svg>
+        <span class="cx-nav-text">Raise a complaint</span>
+      </a>
+      {% endif %}
+    </nav>
+    {% endif %}
+
+    <div class="cx-sidebar-bottom">
+      <span class="cx-role-chip">{{ role|replace('_', ' ')|title }} workspace</span>
+      <button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse or open navigation">☰</button>
+    </div>
+  </aside>
+
+  <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
+
+{# SECTION: Advanced filter drawer #}
+  <div class="cx-drawer-overlay" id="cx-drawer-overlay"></div>
+  <aside class="cx-drawer" id="cx-drawer" aria-label="Advanced filters">
+    <div class="cx-drawer-header">
+      <strong style="font-size:15px">Advanced Filters</strong>
+      <button type="button" id="cx-drawer-close" class="cx-btn secondary" style="padding:6px 10px">✕</button>
+    </div>
+    <form class="cx-drawer-body" id="cx-drawer-form" method="get" action="{{ url_for('complaints.list_complaints') }}">
+      <input type="hidden" name="view" value="{{ view }}">
+      <div class="cx-drawer-section">
+        <div class="cx-drawer-section-title">Complaint Information</div>
+        <label>Category
+          <select name="category_id" data-filter>
+            <option value="">All categories</option>
+            {% for c in categories %}<option value="{{ c._id }}" {% if filters.get('category_id') == c._id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Subcategory<input type="text" name="subcategory" data-filter value="{{ filters.get('subcategory','') }}" maxlength="80"></label>
+        <label>Status
+          <select name="status" data-filter>
+            <option value="">All statuses</option>
+            {% for s in ['OPEN','ASSIGNED','IN_PROGRESS','ON_HOLD','RESOLVED','CLOSED','REJECTED'] %}
+            <option value="{{ s }}" {% if filters.get('status','').upper() == s %}selected{% endif %}>{{ s.replace('_',' ')|title }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Priority
+          <select name="priority" data-filter>
+            <option value="">All priorities</option>
+            {% for p in ['LOW','MEDIUM','HIGH','CRITICAL'] %}
+            <option value="{{ p }}" {% if filters.get('priority','').upper() == p %}selected{% endif %}>{{ p|title }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="cx-drawer-section">
+        <div class="cx-drawer-section-title">Location</div>
+        <label>Building<input type="text" name="building" data-filter value="{{ filters.get('building','') }}" maxlength="100"></label>
+        <label>Floor<input type="text" name="floor" data-filter value="{{ filters.get('floor','') }}" maxlength="40"></label>
+        <label>Room<input type="text" name="room" data-filter value="{{ filters.get('room','') }}" maxlength="80"></label>
+        <label>Asset / Equipment<input type="text" name="asset" data-filter value="{{ filters.get('asset','') }}" maxlength="120"></label>
+      </div>
+      <div class="cx-drawer-section">
+        <div class="cx-drawer-section-title">Assignment</div>
+        {% if can_assign %}
+        <label>Assigned to
+          <select name="assigned_to" data-filter>
+            <option value="">Anyone</option>
+            <option value="unassigned" {% if filters.get('assigned_to') == 'unassigned' %}selected{% endif %}>Unassigned</option>
+            {% for person in maintenance %}
+            <option value="{{ person._id }}" {% if filters.get('assigned_to') == person._id|string %}selected{% endif %}>{{ person.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        {% if can_manage %}
+        <label>Department
+          <select name="department_id" data-filter>
+            <option value="">All departments</option>
+            {% for dept in department_list %}
+            <option value="{{ dept._id }}" {% if filters.get('department_id') == dept._id|string %}selected{% endif %}>{{ dept.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label><input type="checkbox" name="unassigned" value="1" {% if filters.get('unassigned') == '1' %}checked{% endif %} data-filter> Unassigned only</label>
+      </div>
+      <div class="cx-drawer-section">
+        <div class="cx-drawer-section-title">Date &amp; SLA</div>
+        <label>Created from<input type="date" name="date_from" data-filter value="{{ filters.get('date_from','') }}"></label>
+        <label>Created to<input type="date" name="date_to" data-filter value="{{ filters.get('date_to','') }}"></label>
+        <label>Updated from<input type="date" name="updated_from" data-filter value="{{ filters.get('updated_from','') }}"></label>
+        <label>Updated to<input type="date" name="updated_to" data-filter value="{{ filters.get('updated_to','') }}"></label>
+        <label>Due from<input type="date" name="due_from" data-filter value="{{ filters.get('due_from','') }}"></label>
+        <label>Due to<input type="date" name="due_to" data-filter value="{{ filters.get('due_to','') }}"></label>
+        <label>SLA Status
+          <select name="sla_status" data-filter>
+            <option value="">Any</option>
+            <option value="overdue" {% if filters.get('sla_status') == 'overdue' %}selected{% endif %}>SLA Breached</option>
+            <option value="due_soon" {% if filters.get('sla_status') == 'due_soon' %}selected{% endif %}>Due within 24 hours</option>
+            <option value="within_sla" {% if filters.get('sla_status') == 'within_sla' %}selected{% endif %}>Within SLA</option>
+          </select>
+        </label>
+      </div>
+      <div class="cx-drawer-section">
+        <div class="cx-drawer-section-title">Additional</div>
+        <label><input type="checkbox" name="reopened" value="1" {% if filters.get('reopened') == '1' %}checked{% endif %} data-filter> Reopened complaints only</label>
+      </div>
+    </form>
+    <div class="cx-drawer-footer">
+      <button type="button" id="cx-drawer-reset" class="cx-btn secondary">Reset</button>
+      <button type="button" id="cx-drawer-apply" class="cx-btn">Apply Filters</button>
+    </div>
+  </aside>
+
+{# SECTION: Main content area #}
+  <main class="cx-main">
+
+{# SECTION: Top bar #}
+    <header class="cx-topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        <div class="cx-topbar-title">
+          <h1>{% if detail_mode %}Complaint details{% elif view == 'overview' %}Complaint overview{% elif view == 'board' %}Work board{% elif view == 'reports' %}Reports &amp; analytics{% elif view == 'settings' %}Complaint settings{% elif role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' and filters.get('status') == 'IN_PROGRESS' %}In progress{% elif role == 'maintenance' and filters.get('status') == 'FINISHED' %}Finished jobs{% elif role == 'maintenance' %}My assigned jobs{% elif view == 'actions' %}Action items{% elif view == 'mine' %}My complaints{% else %}Complaint workspace{% endif %}</h1>
+          <p>{% if role == 'maintenance' %}Claim new requests or continue work assigned to you.{% elif can_assign %}Monitor, triage, and resolve campus complaints.{% else %}Report issues and track the complaints you can access.{% endif %}</p>
+        </div>
+      </div>
+      <div class="cx-topbar-actions">
+        {% if can_assign %}
+        <div style="position:relative">
+          <input id="cx-global-search" type="search" class="cx-input" placeholder="Search complaints…" value="{{ filters.get('q','') }}" style="width:220px;padding-left:34px">
+        </div>
+        {% endif %}
+        <div style="position:relative">
+          <button class="cx-notif-btn" id="notif-toggle" type="button" aria-label="Notifications">🔔</button>
+          {% set unread_count = user_notifications|selectattr('is_read', 'equalto', False)|list|length %}
+          {% if unread_count > 0 %}
+          <span class="cx-notif-badge">{{ unread_count }}</span>
+          {% endif %}
+          <div class="cx-notif-panel" id="notif-panel">
+            <div style="padding:12px 14px;border-bottom:1px solid var(--cx-border);font-weight:650;font-size:13px">Notifications</div>
+            {% for n in user_notifications %}
+            <form method="post" action="{{ url_for('complaints.open_complaint_notification', notification_id=n._id) }}" class="cx-notif-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="cx-notif-item">
+                <span class="cx-notif-title">{{ n.title }}</span>
+                <span class="cx-notif-msg">{{ n.message }}</span>
+                <span class="cx-notif-time">{{ n.created_at.strftime('%d %b, %H:%M') if n.created_at else '' }}</span>
+              </button>
+            </form>
+            {% else %}
+            <div style="padding:14px;color:var(--cx-muted-color);font-size:13px">No recent notifications.</div>
+            {% endfor %}
+          </div>
+        </div>
+        <span class="cx-user-name">{{ current_user.name or current_user.email or 'COREX user' }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="cx-logout" type="submit">Log out</button>
+        </form>
+      </div>
+    </header>
+
+{# SECTION: Flash messages #}
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}<div class="cx-flash">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+{# SECTION: KPI section — maintenance #}
+{% if role == 'maintenance' %}
+<section class="cx-kpis" aria-label="My work summary">
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='available') }}">
+    <span class="cx-kpi-top">Available requests <span class="cx-kpi-icon">＋</span></span>
+    <strong class="cx-kpi-value">{{ stats.opened }}</strong>
+    <span class="cx-kpi-note">Open reports to claim</span>
+  </a>
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='assigned', status='ASSIGNED') }}">
+    <span class="cx-kpi-top">Assigned <span class="cx-kpi-icon">↗</span></span>
+    <strong class="cx-kpi-value">{{ stats.assigned }}</strong>
+    <span class="cx-kpi-note">Waiting to start</span>
+  </a>
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='assigned', status='IN_PROGRESS') }}">
+    <span class="cx-kpi-top">In progress <span class="cx-kpi-icon">◷</span></span>
+    <strong class="cx-kpi-value">{{ stats.in_progress }}</strong>
+    <span class="cx-kpi-note">Includes work on hold</span>
+  </a>
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='assigned', status='FINISHED') }}">
+    <span class="cx-kpi-top">Finished <span class="cx-kpi-icon">✓</span></span>
+    <strong class="cx-kpi-value">{{ stats.finished }}</strong>
+    <span class="cx-kpi-note">Resolved or closed</span>
+  </a>
+</section>
+
+{# SECTION: KPI section — managers/assigners in operational views #}
+{% elif can_assign and view in ['overview', 'board', 'table', 'actions'] %}
+<section class="cx-kpis" aria-label="Complaint summary">
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='table') }}">
+    <span class="cx-kpi-top">Total complaints <span class="cx-kpi-icon">▤</span></span>
+    <strong class="cx-kpi-value">{{ stats.total }}</strong>
+    <span class="cx-kpi-note">Visible in your scope</span>
+  </a>
+  <div class="cx-card cx-kpi">
+    <span class="cx-kpi-top">Active <span class="cx-kpi-icon">◷</span></span>
+    <strong class="cx-kpi-value">{{ stats.active }}</strong>
+    <span class="cx-kpi-note">Not yet closed</span>
+  </div>
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='table', status='OPEN') }}">
+    <span class="cx-kpi-top">Awaiting triage <span class="cx-kpi-icon">＋</span></span>
+    <strong class="cx-kpi-value">{{ stats.opened }}</strong>
+    <span class="cx-kpi-note">New / open reports</span>
+  </a>
+  <div class="cx-card cx-kpi">
+    <span class="cx-kpi-top">High / Critical <span class="cx-kpi-icon">↑</span></span>
+    <strong class="cx-kpi-value">{{ stats.high_priority }}</strong>
+    <span class="cx-kpi-note">High and critical priority</span>
+  </div>
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='actions') }}">
+    <span class="cx-kpi-top">Past SLA <span class="cx-kpi-icon">!</span></span>
+    <strong class="cx-kpi-value">{{ stats.overdue }}</strong>
+    <span class="cx-kpi-note">Requires attention</span>
+  </a>
+  <a class="cx-card cx-kpi" href="{{ url_for('complaints.list_complaints', view='table', unassigned='1') }}">
+    <span class="cx-kpi-top">Unassigned <span class="cx-kpi-icon">○</span></span>
+    <strong class="cx-kpi-value">{{ stats.unassigned }}</strong>
+    <span class="cx-kpi-note">Awaiting assignment</span>
+  </a>
+</section>
+
+{# SECTION: KPI section — reporter mine view #}
+{% elif view == 'mine' %}
+<section class="cx-kpis" aria-label="My complaints summary">
+  <div class="cx-card cx-kpi"><span class="cx-kpi-top">My complaints</span><strong class="cx-kpi-value">{{ stats.total }}</strong></div>
+  <div class="cx-card cx-kpi"><span class="cx-kpi-top">Active</span><strong class="cx-kpi-value">{{ stats.active }}</strong></div>
+  <div class="cx-card cx-kpi"><span class="cx-kpi-top">Resolved / closed</span><strong class="cx-kpi-value">{{ stats.resolved }}</strong></div>
+</section>
+{% endif %}
+
+{# SECTION: Analytics — managers, overview/reports views #}
+{% if can_assign and view in ['overview', 'reports'] and analytics %}
+<section class="cx-dashboard-grid cx-section">
+  <article class="cx-card cx-chart-card">
+    <div class="cx-chart-heading">
+      <div><h3>Complaint activity</h3><span class="cx-muted cx-small">Submission date · current status</span></div>
+      <form method="get" action="{{ url_for('complaints.list_complaints') }}">
+        <input type="hidden" name="view" value="{{ view }}">
+        <select name="trend_days" aria-label="Activity chart time range" onchange="this.form.submit()">
+          {% for days in [7, 14, 30, 90] %}<option value="{{ days }}" {% if trend_days == days %}selected{% endif %}>{{ days }} days</option>{% endfor %}
+        </select>
+      </form>
+    </div>
+    {% if analytics.recent %}
+    <svg class="cx-trend-svg" viewBox="0 0 600 190" role="img" aria-label="Complaint submissions grouped by current status">
+      <line class="cx-trend-grid" x1="0" y1="0" x2="600" y2="0"></line>
+      <line class="cx-trend-grid" x1="0" y1="60" x2="600" y2="60"></line>
+      <line class="cx-trend-grid" x1="0" y1="120" x2="600" y2="120"></line>
+      <line class="cx-trend-grid" x1="0" y1="180" x2="600" y2="180"></line>
+      {% for series in analytics.trend_series %}<polyline class="cx-trend-line {{ series.class }}" points="{{ series.points }}"></polyline>{% endfor %}
+      {% for label in analytics.trend_labels %}<text x="{{ label.index * 600 / (analytics.trend_days - 1) }}" y="188" fill="#687891" font-size="10" text-anchor="middle">{{ label.label }}</text>{% endfor %}
+    </svg>
+    <div class="cx-legend">{% for series in analytics.trend_series %}<span><i class="{{ series.class }}" style="background:{% if series.class == 'open' %}#4a78cc{% elif series.class == 'assigned' %}#45a189{% elif series.class == 'in-progress' %}#e0a443{% else %}#8c75c7{% endif %}"></i>{{ series.label }}</span>{% endfor %}</div>
+    {% else %}<div class="cx-chart-empty">No activity in this period.</div>{% endif %}
+  </article>
+  <article class="cx-card cx-chart-card">
+    <div class="cx-chart-heading"><div><h3>SLA compliance</h3><span class="cx-muted cx-small">Resolved complaints with recorded deadlines</span></div></div>
+    <div class="cx-sla-wrap">
+      <div class="cx-sla-ring" style="--cx-sla: {{ analytics.sla.compliance if analytics.sla.compliance is not none else 0 }}%"><strong>{% if analytics.sla.compliance is not none %}{{ analytics.sla.compliance }}%{% else %}—{% endif %}</strong></div>
+      <div class="cx-sla-copy">
+        <p><span class="cx-muted">Target</span> <strong>{{ analytics.sla.target }}%</strong></p>
+        <p class="cx-sla-achieved">{{ analytics.sla.met }} met</p>
+        <p class="cx-sla-missed">{{ analytics.sla.measured - analytics.sla.met }} missed</p>
+        <p class="cx-muted cx-small">{{ analytics.sla.measured }} measured</p>
+      </div>
+    </div>
+  </article>
+</section>
+<section class="cx-dashboard-grid cx-section">
+  <article class="cx-card cx-card-pad">
+    <div class="cx-section-heading"><div><h2>Complaints by category</h2><span class="cx-muted cx-small">Current visible complaints</span></div></div>
+    {% if analytics.categories %}
+    <div class="cx-category-list">
+      {% for item in analytics.categories %}
+      <div class="cx-category-row"><span class="cx-category-name">{{ item.name }}</span><span class="cx-category-bar"><span style="width:{{ item.percent }}%"></span></span><span class="cx-category-count">{{ item.count }}</span></div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="cx-empty">No category data to display.</div>{% endif %}
+  </article>
+  <article class="cx-card cx-card-pad">
+    <div class="cx-section-heading"><div><h2>Resolution performance</h2><span class="cx-muted cx-small">From complaint history</span></div></div>
+    {% if reports %}
+    <p><strong class="cx-kpi-value">{{ reports.resolved_count }}</strong><br><span class="cx-muted">Resolved complaints measured</span></p>
+    <p><strong>{{ reports.average_resolution_hours if reports.average_resolution_hours is not none else '—' }}{% if reports.average_resolution_hours is not none %} hours{% endif %}</strong><br><span class="cx-muted">Average time to resolve</span></p>
+    {% else %}<p class="cx-muted">Open Reports &amp; analytics for resolution and assignment breakdowns.</p>{% endif %}
+  </article>
+</section>
+
+{# SECTION: Operational progress and workload #}
+<section class="cx-dashboard-grid cx-section">
+  <div class="cx-progress-section cx-card cx-card-pad">
+    <h3>Operational status</h3>
+    {% set status_total = stats.total %}
+    {% if status_total > 0 %}
+    <div class="cx-stat-bar-wrap">
+      <div class="cx-stat-bar">
+        {% set open_pct = (stats.opened * 100 / status_total)|round|int %}
+        {% set active_pct = (stats.active * 100 / status_total)|round|int %}
+        {% set resolved_pct = ((stats.total - stats.active - stats.opened) * 100 / status_total)|round|int %}
+        <div class="cx-stat-bar-seg cx-stat-bar-open" style="width:{{ open_pct }}%" title="Open: {{ stats.opened }}"></div>
+        <div class="cx-stat-bar-seg cx-stat-bar-active" style="width:{{ active_pct }}%" title="Active: {{ stats.active }}"></div>
+        <div class="cx-stat-bar-seg cx-stat-bar-resolved" style="width:{{ resolved_pct }}%" title="Resolved/Closed"></div>
+      </div>
+    </div>
+    {% endif %}
+    {% if stats.total > 0 %}
+    {% set resolution_pct = (stats.resolved * 100 / stats.total)|round|int %}
+    <div class="cx-metric-row">
+      <span class="cx-metric-label">Resolution rate</span>
+      <span class="cx-metric-value">{{ resolution_pct }}%</span>
+      <div class="cx-progress-bar"><div class="cx-progress-fill green" style="width:{{ resolution_pct }}%"></div></div>
+    </div>
+    {% endif %}
+    {% if analytics and analytics.sla.measured > 0 %}
+    {% set sla_pct = analytics.sla.compliance or 0 %}
+    <div class="cx-metric-row">
+      <span class="cx-metric-label">SLA compliance</span>
+      <span class="cx-metric-value">{{ sla_pct }}% <small style="color:var(--cx-muted-color);font-weight:400">(target {{ analytics.sla.target }}%)</small></span>
+      <div class="cx-progress-bar"><div class="cx-progress-fill {{ 'green' if sla_pct >= analytics.sla.target else 'amber' if sla_pct >= analytics.sla.target * 0.8 else 'red' }}" style="width:{{ sla_pct }}%"></div></div>
+    </div>
+    {% endif %}
+    {% if stats.total > 0 %}
+    {% set hp_pct = (stats.high_priority * 100 / stats.total)|round|int %}
+    <div class="cx-metric-row">
+      <span class="cx-metric-label">High / Critical priority</span>
+      <span class="cx-metric-value">{{ stats.high_priority }}</span>
+      <div class="cx-progress-bar"><div class="cx-progress-fill {{ 'red' if hp_pct > 30 else 'amber' if hp_pct > 15 else 'blue' }}" style="width:{{ hp_pct }}%"></div></div>
+    </div>
+    {% endif %}
+  </div>
+  {% if reports and reports.per_person %}
+  <div class="cx-card cx-card-pad">
+    <h3 style="font-size:14px;margin:0 0 12px">Maintenance workload</h3>
+    {% set max_assigned = reports.per_person|map(attribute='assigned')|max %}
+    {% for person in reports.per_person[:6] %}
+    <div class="cx-metric-row">
+      <span class="cx-metric-label">{{ person.name }}</span>
+      <span class="cx-metric-value">{{ person.assigned }} ({{ person.open }} open)</span>
+      <div class="cx-progress-bar"><div class="cx-progress-fill blue" style="width:{{ (person.assigned * 100 / max_assigned)|round|int if max_assigned > 0 else 0 }}%"></div></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{% if view == 'overview' %}
+<section class="cx-card cx-card-pad cx-section">
+  <div class="cx-section-heading">
+    <div><h2>Recent complaints</h2><span class="cx-muted cx-small">Latest activity in your visible scope</span></div>
+    <a class="cx-btn secondary" href="{{ url_for('complaints.list_complaints', view='board') }}">Open board</a>
+  </div>
+  <div class="cx-table-wrap"><table class="cx-table">
+    <thead><tr><th>Ticket</th><th>Category / location</th><th>Reporter</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Age</th></tr></thead>
+    <tbody>
+    {% for complaint in analytics.recent %}
+      <tr>
+        <td><a href="{{ url_for('complaints.list_complaints', detail=complaint._id, **{'from': 'overview'}) }}">{{ complaint.complaint_no }}</a><br><span>{{ complaint.title }}</span></td>
+        <td>{{ complaint.category_name }}<br><span class="cx-muted">{{ complaint.location_label }}</span></td>
+        <td>{{ complaint.reporter_name }}</td>
+        <td><span class="cx-priority {{ (complaint.priority or 'MEDIUM')|lower }}">{{ (complaint.priority or 'MEDIUM')|title }}</span></td>
+        <td><span class="cx-status {{ complaint.status|lower|replace('_', '-') }}">{{ complaint.status|replace('_', ' ')|title }}</span></td>
+        <td>{{ complaint.assignee_name }}</td>
+        <td>{{ complaint.created_at.strftime('%d %b') if complaint.created_at else '—' }}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="cx-empty">No complaints have been reported yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endif %}
+
+{# SECTION: Reports view #}
+{% if can_view_reports and view == 'reports' and reports %}
+<section class="cx-dashboard-grid cx-section">
+  <article class="cx-card cx-card-pad">
+    <div class="cx-section-heading"><h2>{% if role == 'hod' %}Department resolution performance{% else %}Resolution performance{% endif %}</h2></div>
+    <p><strong class="cx-kpi-value">{{ reports.resolved_count }}</strong><br><span class="cx-muted">Resolved complaints measured</span></p>
+    <p><strong>{{ reports.average_resolution_hours if reports.average_resolution_hours is not none else '—' }}{% if reports.average_resolution_hours is not none %} hours{% endif %}</strong><br><span class="cx-muted">Average time to resolve</span></p>
+  </article>
+  <article class="cx-card cx-card-pad">
+    <div class="cx-section-heading"><h2>Open complaints by category</h2></div>
+    <div class="cx-table-wrap"><table class="cx-table"><thead><tr><th>Category</th><th>Open</th></tr></thead><tbody>
+      {% for item in reports.open_by_category %}<tr><td>{{ item.name }}</td><td>{{ item.count }}</td></tr>{% else %}<tr><td colspan="2" class="cx-empty">No open complaints.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </article>
+</section>
+<section class="cx-card cx-card-pad cx-section">
+  <div class="cx-section-heading"><h2>Complaints per maintenance person</h2></div>
+  <div class="cx-table-wrap"><table class="cx-table"><thead><tr><th>Maintenance person</th><th>Assigned complaints</th><th>Currently open</th></tr></thead><tbody>
+    {% for person in reports.per_person %}<tr><td>{{ person.name }}</td><td>{{ person.assigned }}</td><td>{{ person.open }}</td></tr>{% else %}<tr><td colspan="3" class="cx-empty">No complaints have been assigned.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+
+{# SECTION: Settings view #}
+{% if can_manage and view == 'settings' %}
+<section class="cx-card cx-card-pad cx-section">
+  <div class="cx-section-heading"><h2>SLA targets</h2></div>
+  <p class="cx-muted">Targets apply to complaints submitted or assigned after saving. Overdue escalation runs through the scheduled deadline job.</p>
+  <form method="post" action="{{ url_for('complaints.save_sla_settings') }}" class="grid cx-form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for priority in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] %}
+    <label>{{ priority|title }} (hours)
+      <input type="number" name="sla_{{ priority|lower }}_hours" min="1" max="8760" value="{{ sla_values[priority] }}" required>
+    </label>
+    {% endfor %}
+    <label>SLA compliance target (%)
+      <input type="number" name="sla_target_percentage" min="1" max="100" value="{{ sla_target }}" required>
+    </label>
+    <button type="submit">Save SLA targets</button>
+  </form>
+</section>
+<section class="cx-card cx-card-pad cx-section">
+  <div class="cx-section-heading"><h2>Category routing</h2></div>
+  <p class="cx-muted">Map each issue category to a suggested maintenance user. The suggestion is preselected during assignment.</p>
+  {% for category in categories %}
+  <form method="post" action="{{ url_for('complaints.save_category') }}" class="grid" style="margin:10px 0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="category_id" value="{{ category._id }}">
+    <strong>{{ category.name }}</strong>
+    <select name="maintenance_user_id">
+      <option value="">No suggested assignee</option>
+      {% for person in maintenance %}
+      <option value="{{ person._id }}" {% if category.maintenance_user_id == person._id %}selected{% endif %}>{{ person.name }} ({{ person.email }})</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Save routing</button>
+  </form>
+  {% endfor %}
+  <details>
+    <summary>Add a category</summary>
+    <form method="post" action="{{ url_for('complaints.save_category') }}" class="grid" style="margin-top:10px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="name" maxlength="60" placeholder="Category name" required>
+      <select name="maintenance_user_id">
+        <option value="">No suggested assignee</option>
+        {% for person in maintenance %}
+        <option value="{{ person._id }}">{{ person.name }} ({{ person.email }})</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Add category</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+{# SECTION: Board view #}
+{% if view == 'board' %}
+<section class="cx-section">
+  <div class="cx-section-heading">
+    <div><h2>Work board</h2><span class="cx-muted cx-small">{{ total }} complaints across all statuses</span></div>
+    <div class="cx-view-switch">
+      <a href="{{ url_for('complaints.list_complaints', view='board') }}" aria-current="page">Board</a>
+      <a href="{{ url_for('complaints.list_complaints', view='table') }}">List</a>
+    </div>
+  </div>
+  {% if role != 'maintenance' %}
+  <form method="get" action="{{ url_for('complaints.list_complaints') }}" class="cx-filters cx-card cx-card-pad">
+    <input type="hidden" name="view" value="board">
+    <label>Search<input name="q" value="{{ filters.get('q', '') }}" maxlength="120" placeholder="ID, title or location"></label>
+    <label>Category<select name="category_id"><option value="">All categories</option>{% for category in categories %}<option value="{{ category._id }}" {% if filters.get('category_id') == category._id|string %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select></label>
+    <label>Priority<select name="priority"><option value="">All priorities</option>{% for priority in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] %}<option value="{{ priority }}" {% if filters.get('priority', '')|upper == priority %}selected{% endif %}>{{ priority|title }}</option>{% endfor %}</select></label>
+    <label>Building<input name="building" value="{{ filters.get('building', '') }}" maxlength="100"></label>
+    <button type="submit">Filter board</button>
+  </form>
+  {% endif %}
+  <div class="cx-board">
+    {% for column in board_columns %}
+    <section class="cx-column" aria-label="{{ column.label }} complaints">
+      <header class="cx-column-head"><h3>{{ column.label }}</h3><span class="cx-column-count">{{ column.count }}</span></header>
+      {% if column.overdue %}<div class="cx-column-meta">{{ column.overdue }} past SLA</div>{% endif %}
+      {% for complaint in column.rows %}
+      <a class="cx-ticket priority-{{ (complaint.priority or 'MEDIUM')|lower }}" href="{{ url_for('complaints.list_complaints', detail=complaint._id, **{'from': 'board'}) }}">
+        <div class="cx-ticket-top"><span>{{ complaint.complaint_no }}</span><span class="cx-priority {{ (complaint.priority or 'MEDIUM')|lower }}">{{ (complaint.priority or 'MEDIUM')|title }}</span></div>
+        <h4>{{ complaint.title }}</h4>
+        <p class="cx-ticket-location">{{ complaint.category_name }} · {{ complaint.location_label }}</p>
+        <p class="cx-ticket-description">{{ complaint.description|truncate(115) }}</p>
+        <div class="cx-ticket-foot"><span>{{ complaint.assignee_name }}</span><span>{% if complaint.due_at %}Due {{ complaint.due_at.strftime('%d %b') }}{% else %}{{ complaint.created_at.strftime('%d %b') if complaint.created_at else '' }}{% endif %}</span></div>
+      </a>
+      {% else %}<div class="cx-empty">No complaints</div>{% endfor %}
+      {% if column.count > column.rows|length %}<div class="cx-column-meta">Showing {{ column.rows|length }} of {{ column.count }} · use List to see all</div>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# SECTION: Saved views bar #}
+{% if can_assign and view in ['board','table','mine','actions'] %}
+<div class="cx-saved-views" id="cx-saved-views">
+  <button class="cx-saved-view-btn" data-params='{"view":"table"}' type="button">All Complaints</button>
+  <button class="cx-saved-view-btn" data-params='{"view":"table","status":"OPEN","unassigned":"1"}' type="button">Unassigned</button>
+  <button class="cx-saved-view-btn" data-params='{"view":"table","status":"OPEN"}' type="button">Open</button>
+  <button class="cx-saved-view-btn" data-params='{"view":"table","sla_status":"overdue"}' type="button">SLA Breached</button>
+  <button class="cx-saved-view-btn" data-params='{"view":"table","priority":"HIGH"}' type="button">High Priority</button>
+  <button class="cx-saved-view-btn" data-params='{"view":"table","priority":"CRITICAL"}' type="button">Critical</button>
+  <button class="cx-saved-view-btn" data-params='{"view":"table","status":"IN_PROGRESS"}' type="button">In Progress</button>
+  <button class="cx-saved-view-btn" data-params='{"view":"table","status":"RESOLVED"}' type="button">Recently Resolved</button>
+</div>
+{% endif %}
+
+{# SECTION: Filter row (non-maintenance, non-detail, non-board, non-overview/reports/settings) #}
+{% if role != 'maintenance' and not detail_mode and view in ['table', 'mine', 'available', 'assigned', 'actions'] %}
+<div class="cx-filter-row cx-card cx-card-pad">
+  <form id="cx-filter-form" method="get" action="{{ url_for('complaints.list_complaints') }}">
+    <input type="hidden" name="view" value="{{ view }}">
+    <div class="cx-filter-main-search">
+      <input type="search" name="q" value="{{ filters.get('q','') }}" placeholder="Search by ID, title, reporter, location…" class="cx-input">
+    </div>
+    <div class="cx-quick-filters">
+      <select name="status" class="cx-quick-filter cx-input">
+        <option value="">All Statuses</option>
+        {% for s in ['OPEN','ASSIGNED','IN_PROGRESS','ON_HOLD','RESOLVED','CLOSED','REJECTED'] %}
+        <option value="{{ s }}" {% if filters.get('status','').upper() == s %}selected{% endif %}>{{ s.replace('_',' ')|title }}</option>
+        {% endfor %}
+      </select>
+      <select name="priority" class="cx-quick-filter cx-input">
+        <option value="">All Priorities</option>
+        {% for p in ['LOW','MEDIUM','HIGH','CRITICAL'] %}
+        <option value="{{ p }}" {% if filters.get('priority','').upper() == p %}selected{% endif %}>{{ p|title }}</option>
+        {% endfor %}
+      </select>
+      <select name="category_id" class="cx-quick-filter cx-input">
+        <option value="">All Categories</option>
+        {% for category in categories %}
+        <option value="{{ category._id }}" {% if filters.get('category_id') == category._id|string %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+      <select name="sla_status" class="cx-quick-filter cx-input">
+        <option value="">All SLA</option>
+        <option value="overdue" {% if filters.get('sla_status') == 'overdue' %}selected{% endif %}>SLA Breached</option>
+        <option value="due_soon" {% if filters.get('sla_status') == 'due_soon' %}selected{% endif %}>Due Soon (24h)</option>
+        <option value="within_sla" {% if filters.get('sla_status') == 'within_sla' %}selected{% endif %}>Within SLA</option>
+      </select>
+      <select name="sort" class="cx-input">
+        {% for opt, lbl in [('newest','Newest'),('oldest','Oldest'),('priority','Priority'),('updated','Recently updated'),('sla','By SLA deadline')] %}
+        <option value="{{ opt }}" {% if sort_key == opt %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+      <select name="page_size" id="cx-page-size" class="cx-input">
+        {% for ps in available_page_sizes %}
+        <option value="{{ ps }}" {% if page_size == ps %}selected{% endif %}>{{ ps }} per page</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="cx-btn">Apply</button>
+      <button type="button" id="advanced-filters-btn" class="cx-btn secondary">Advanced ▾</button>
+    </div>
+  </form>
+  <div class="cx-filter-chips" id="cx-filter-chips" style="margin-top:8px">
+    {% for key, label in [('status','Status'),('priority','Priority'),('category_id','Category'),('sla_status','SLA'),('building','Building'),('floor','Floor'),('room','Room'),('asset','Asset'),('subcategory','Subcategory'),('department_id','Department'),('assigned_to','Assigned to'),('date_from','From'),('date_to','To'),('updated_from','Updated from'),('updated_to','Updated to'),('due_from','Due from'),('due_to','Due to'),('reopened','Reopened'),('unassigned','Unassigned')] %}
+    {% if filters.get(key) %}
+    <span class="cx-chip" data-filter-label="{{ key }}">{{ label }}: {{ filters[key] }} <a href="{{ url_for('complaints.list_complaints', view=view) }}" class="cx-chip-remove" title="Remove filter">×</a></span>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% if view not in ['overview','reports','settings','board'] %}
+  <div class="cx-results-info" style="margin-top:6px">
+    Showing {{ ((page-1)*page_size + 1) if total else 0 }}–{{ (page-1)*page_size + complaints|length }} of {{ total }} complaints
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{# SECTION: Directory search (reporter mine view) #}
+{% if role != 'maintenance' and view == 'mine' %}
+<section class="cx-card cx-card-pad cx-section">
+  <label for="directory-search"><strong>Search visible complaints</strong></label>
+  <input id="directory-search" class="cx-input" type="search" autocomplete="off" maxlength="120" placeholder="Search by complaint ID, title, description or location…">
+  <div id="directory-search-results" class="cx-search-results" aria-live="polite"><span class="cx-muted">Search results only include complaints available to your account.</span></div>
+</section>
+{% endif %}
+
+{# SECTION: Submission form — now on its own page /complaints/raise #}
+{% if can_submit and (view == 'mine' or not can_assign) and role != 'maintenance' %}
+<div class="cx-card cx-card-pad cx-section" style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+  <div>
+    <strong style="font-size:15px;color:#1a2635">Have an issue to report?</strong>
+    <p style="margin:4px 0 0;font-size:13px;color:#64748b">Submit a new maintenance request with photos and location details.</p>
+  </div>
+  <a href="{{ url_for('complaints.raise_complaint') }}" class="cx-btn" style="white-space:nowrap;flex-shrink:0">
+    + Raise a complaint
+  </a>
+</div>
+{% endif %}
+
+{# SECTION: Complaint list / card area #}
+{% if view in ['table', 'mine', 'available', 'assigned', 'actions', 'detail'] or detail_mode %}
+<section class="cx-card cx-card-pad cx-section">
+  <div class="cx-section-heading">
+    <div>
+      <h2>{% if role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' %}{% if filters.get('status') == 'FINISHED' %}Finished jobs{% elif filters.get('status') == 'IN_PROGRESS' %}In-progress jobs{% else %}My assigned work{% endif %}{% elif detail_mode %}Complaint record{% elif view == 'actions' %}Action items{% elif view == 'mine' %}My complaints{% else %}Complaint list{% endif %}</h2>
+      <span class="cx-muted cx-small">{{ total }} results · Page {{ page }} of {{ pages }}</span>
+    </div>
+    {% if can_assign and not detail_mode %}<div class="cx-view-switch"><a href="{{ url_for('complaints.list_complaints', view='board') }}">Board</a><a href="{{ url_for('complaints.list_complaints', view='table') }}" aria-current="page">List</a></div>{% endif %}
+    {% if detail_mode %}<a class="cx-btn secondary" href="{{ url_for('complaints.list_complaints', view=back_view, status=back_status) }}">← Back to workspace</a>{% endif %}
+  </div>
+
+  {# Maintenance filter for assigned view #}
+  {% if role == 'maintenance' and not detail_mode %}
+  <form method="get" action="{{ url_for('complaints.list_complaints') }}" class="cx-filters cx-card cx-card-pad" style="margin-bottom:12px">
+    <input type="hidden" name="view" value="{{ view }}">
+    <label>Search<input name="q" value="{{ filters.get('q', '') }}" maxlength="120" placeholder="ID or title"></label>
+    <label>Priority<select name="priority"><option value="">All priorities</option>{% for priority in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] %}<option value="{{ priority }}" {% if filters.get('priority', '')|upper == priority %}selected{% endif %}>{{ priority|title }}</option>{% endfor %}</select></label>
+    <button type="submit">Filter</button>
+  </form>
+  {% endif %}
+
+  {% for complaint in complaints %}
+  <article class="complaint cx-card cx-complaint cx-card-pad cx-section">
+    {# Header: title, status/priority badges #}
+    <div class="cx-complaint-title">
+      <div>
+        <h3><a href="{{ url_for('complaints.list_complaints', detail=complaint._id, **{'from': view, 'status': filters.get('status','')}) }}">{{ complaint.complaint_no }} · {{ complaint.title }}</a></h3>
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+          <span class="cx-status {{ complaint.status|lower|replace('_', '-') }}">{{ complaint.status|replace('_', ' ')|title }}</span>
+          <span class="cx-priority {{ (complaint.priority or 'MEDIUM')|lower }}">{{ (complaint.priority or 'MEDIUM')|title }}</span>
+          {% if complaint.sla_overdue %}<span class="cx-overdue">Past SLA</span>{% endif %}
+          {% if complaint.repeat_asset_visible %}<span class="cx-overdue">Repeat asset</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Main two-column body: left = details + actions, right = photos + timeline #}
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;margin-top:14px">
+
+      {# LEFT — complaint details and action forms #}
+      <div>
+        <p class="muted" style="margin:0 0 4px;font-size:13px">
+          <strong>{{ complaint.category_name }}</strong>{% if complaint.subcategory %} · {{ complaint.subcategory }}{% endif %}
+        </p>
+        <p style="margin:0 0 8px;font-size:14px;color:#1a2635">{{ complaint.description }}</p>
+        <p class="muted" style="font-size:12px;margin:0 0 4px">
+          📍 {{ complaint.location_label }}
+          {% if complaint.location_display_details is defined and complaint.location_display_details and complaint.location_display_details.get('latitude') is not none and complaint.location_display_details.get('longitude') is not none %}
+          <span style="color:#94a3b8">({{ complaint.location_display_details.latitude }}, {{ complaint.location_display_details.longitude }})</span>
+          {% endif %}
+        </p>
+        <p class="muted" style="font-size:12px;margin:0 0 12px">
+          {% if role == 'maintenance' and complaint.status == 'OPEN' and not complaint.assignee_id %}
+            <span style="color:#1d4ed8;font-weight:600">Available to claim</span> ·
+          {% else %}
+            Assigned to <strong>{{ complaint.assignee_name }}</strong> ·
+          {% endif %}
+          Priority {{ complaint.requested_priority or 'MEDIUM' }}
+          {% if complaint.due_at %} · Due <strong>{{ complaint.due_at.strftime('%d %b %Y, %H:%M') }}</strong>{% endif %}
+          · Reported {{ complaint.created_at.strftime('%d %b %Y') if complaint.created_at else '—' }}
+          {% if complaint.feedback_due_at and complaint.feedback_open %}
+           · <span style="color:#d97706">Feedback due {{ complaint.feedback_due_at.strftime('%d %b') }}</span>
+          {% endif %}
+        </p>
+
+        {% if complaint.reporter_id == g.current_user._id and complaint.status == 'OPEN' and not complaint.assignee_id %}
+        <form method="post" action="{{ url_for('complaints.withdraw_complaint', complaint_id=complaint._id) }}"
+              onsubmit="return confirm('Delete this complaint? It will be removed from active reports and retained as withdrawn for audit history.');"
+              style="margin-bottom:12px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="cx-btn secondary" style="color:#b91c1c;border-color:#fecaca">
+            Delete complaint
+          </button>
+          <span class="cx-muted cx-small">Available until staff begins processing.</span>
+        </form>
+        {% endif %}
+
+        {# Assignment form for managers #}
+        {% if can_assign and complaint.status in ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'] and (role != 'hod' or complaint.department_id == g.current_user.department_id) %}
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px">
+          <form method="post" action="{{ url_for('complaints.assign_complaint', complaint_id=complaint._id) }}" style="display:grid;gap:8px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end">
+              <label style="font-size:12px;font-weight:650;color:#374151;display:grid;gap:4px">Category
+                <select name="category_id" class="category-select" required style="font-size:13px">
+                  <option value="">Select category</option>
+                  {% for category in categories %}
+                  <option value="{{ category._id }}" data-assignee="{{ category.maintenance_user_id or '' }}"
+                          {% if complaint.category_id == category._id %}selected{% endif %}>{{ category.name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label style="font-size:12px;font-weight:650;color:#374151;display:grid;gap:4px">Priority
+                <select name="priority" style="font-size:13px">
+                  {% for priority in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] %}
+                  <option value="{{ priority }}" {% if (complaint.status == 'OPEN' and priority == (complaint.requested_priority or 'MEDIUM')) or (complaint.status != 'OPEN' and priority == (complaint.priority or 'MEDIUM')) %}selected{% endif %}>{{ priority|title }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label style="font-size:12px;font-weight:650;color:#374151;display:grid;gap:4px">Assign to
+                <select name="assigned_to" class="assignee-select" required style="font-size:13px">
+                  <option value="">Select maintenance</option>
+                  {% for person in maintenance %}
+                  <option value="{{ person._id }}" {% if complaint.assignee_id == person._id %}selected{% endif %}>{{ person.name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <button type="submit" style="height:38px;padding:0 14px;font-size:13px">
+                {{ 'Reassign' if complaint.status != 'OPEN' else 'Assign' }}
+              </button>
+            </div>
+          </form>
+          <details style="margin-top:8px">
+            <summary style="font-size:12px;color:#be123c;cursor:pointer;font-weight:600;list-style:none">▸ Reject this complaint</summary>
+            <form method="post" action="{{ url_for('complaints.reject_complaint', complaint_id=complaint._id) }}" style="display:grid;gap:6px;margin-top:8px">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <textarea name="reason" minlength="8" maxlength="1000" required
+                        placeholder="Reason for rejection (required)" style="min-height:56px;font-size:13px;border:1px solid #fca5a5;border-radius:6px;padding:8px"></textarea>
+              <button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;font-weight:600;width:fit-content">Reject complaint</button>
+            </form>
+          </details>
+        </div>
+        {% endif %}
+
+        {# Maintenance work actions #}
+        {% if role == 'maintenance' and complaint.status == 'OPEN' and not complaint.assignee_id %}
+        <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" style="margin-bottom:10px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="claim">
+          <button type="submit" style="background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Claim and start work</button>
+        </form>
+        {% endif %}
+
+        {% if g.current_user.role == 'maintenance' and complaint.assignee_id == g.current_user._id %}
+          {% if complaint.status == 'ASSIGNED' %}
+          <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" style="margin-bottom:10px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="start">
+            <button type="submit" style="background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Start work</button>
+          </form>
+          {% elif complaint.status == 'ON_HOLD' %}
+          <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" style="margin-bottom:10px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="resume">
+            <button type="submit" style="background:#059669;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Resume work</button>
+          </form>
+          {% elif complaint.status == 'IN_PROGRESS' %}
+          <section class="maintenance-actions" aria-label="Choose a work action" style="margin-bottom:10px">
+            <p style="font-size:12px;font-weight:650;color:#374151;margin:0 0 8px">Choose your next action:</p>
+            <details name="work-action-{{ complaint._id }}" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:6px">
+              <summary>Post progress note</summary>
+              <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" class="cx-actions-form" style="padding:12px;display:grid;gap:8px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="note">
+                <textarea name="note" placeholder="Describe your progress…" maxlength="1000" required style="min-height:70px;font-size:13px;border:1px solid #d1d5db;border-radius:6px;padding:8px"></textarea>
+                <button type="submit" style="background:#1d4ed8;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Post note</button>
+              </form>
+            </details>
+            <details name="work-action-{{ complaint._id }}" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:6px">
+              <summary>Put on hold</summary>
+              <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" class="cx-actions-form" style="padding:12px;display:grid;gap:8px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="hold">
+                <textarea name="note" placeholder="Why is this on hold? (waiting for parts, access needed, etc.)" maxlength="1000" required style="min-height:70px;font-size:13px;border:1px solid #d1d5db;border-radius:6px;padding:8px"></textarea>
+                <button type="submit" style="background:#d97706;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Confirm hold</button>
+              </form>
+            </details>
+            <details name="work-action-{{ complaint._id }}" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+              <summary>Mark resolved</summary>
+              <form method="post" enctype="multipart/form-data" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" class="cx-actions-form" style="padding:12px;display:grid;gap:8px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="resolve">
+                <textarea name="note" placeholder="What was fixed? Describe the work done." maxlength="1000" required style="min-height:70px;font-size:13px;border:1px solid #d1d5db;border-radius:6px;padding:8px"></textarea>
+                <label style="font-size:12px;font-weight:650;color:#374151">
+                  After photo (required)
+                  <input type="file" name="after_photo" accept="image/jpeg,image/png,image/webp" capture="environment" required style="display:block;margin-top:4px">
+                </label>
+                <button type="submit" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Mark resolved</button>
+              </form>
+            </details>
+          </section>
+          {% endif %}
+        {% endif %}
+
+        {# Reporter feedback #}
+        {% if complaint.reporter_id == g.current_user._id and complaint.feedback_open %}
+          {% if complaint.status == 'RESOLVED' %}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px">
+            <p style="margin:0 0 8px;font-size:13px;color:#15803d;font-weight:600;width:100%">Is this complaint resolved to your satisfaction?</p>
+            <form method="post" action="{{ url_for('complaints.complaint_feedback', complaint_id=complaint._id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="close">
+              <button type="submit" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">✓ Yes, it's fixed</button>
+            </form>
+            <form method="post" action="{{ url_for('complaints.complaint_feedback', complaint_id=complaint._id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reopen">
+              <button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">✗ Not fixed — reopen</button>
+            </form>
+          </div>
+          {% elif complaint.status == 'CLOSED' %}
+          <form method="post" action="{{ url_for('complaints.complaint_feedback', complaint_id=complaint._id) }}" style="margin-top:8px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="reopen">
+            <button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">Reopen complaint</button>
+          </form>
+          {% endif %}
+        {% endif %}
+        {% if complaint.reporter_id == g.current_user._id and complaint.feedback_due_at and not complaint.feedback_open %}
+        <p style="font-size:12px;color:#94a3b8;margin-top:8px">The 3-day feedback window has ended.</p>
+        {% endif %}
+      </div>
+
+      {# RIGHT — photos in outlined box + timeline #}
+      <div>
+        {# Photos box #}
+        {% if complaint.photos %}
+        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px;background:#fafbfc">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin-bottom:8px">Photos</div>
+          <div class="cx-photo-grid">
+            {% for photo in complaint.photos %}
+            <a href="{{ url_for('complaints.serve_photo', photo_id=photo._id) }}" target="_blank" rel="noopener" title="{{ photo.stage|title }} photo">
+              <img src="{{ url_for('complaints.serve_photo', photo_id=photo._id) }}"
+                   alt="{{ photo.stage|title }} photo"
+                   style="width:90px;height:76px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;display:block">
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {# Activity timeline #}
+        {% if complaint.updates %}
+        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#fafbfc">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin-bottom:10px">Activity</div>
+          {% for update in complaint.updates %}
+          {% set type_labels = {
+            'OPENED': ('Reported', '#2457a6', '●'),
+            'ASSIGNED': ('Assigned to maintenance', '#059669', '●'),
+            'REASSIGNED': ('Reassigned', '#7c3aed', '●'),
+            'REJECTED': ('Rejected', '#dc2626', '●'),
+            'WORK_STARTED': ('Work started', '#1d4ed8', '▶'),
+            'PROGRESS': ('Progress update', '#374151', '◆'),
+            'WORK_ON_HOLD': ('Put on hold', '#d97706', '⏸'),
+            'WORK_RESUMED': ('Work resumed', '#1d4ed8', '▶'),
+            'RESOLVED': ('Resolved', '#15803d', '✓'),
+            'CLOSED': ('Closed', '#475569', '✓'),
+            'WITHDRAWN': ('Withdrawn', '#64748b', '↩'),
+            'REOPENED': ('Reopened', '#dc2626', '↺'),
+            'AUTO_CLOSED': ('Auto-closed', '#475569', '✓'),
+            'SLA_ESCALATED': ('SLA breached', '#dc2626', '!'),
+            'DUPLICATE_CHECK': ('Duplicate checked', '#64748b', '⊙'),
+            'COMMENT': ('Comment', '#374151', '💬'),
+          } %}
+          {% set lbl = type_labels.get(update.type, (update.type|replace('_',' ')|title, '#64748b', '●')) %}
+          <div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12px">
+            <div style="display:flex;align-items:center;gap:5px">
+              <span style="color:{{ lbl[1] }};font-size:11px">{{ lbl[2] }}</span>
+              <strong style="color:{{ lbl[1] }}">{{ lbl[0] }}</strong>
+              <span style="color:#94a3b8">· {{ update.actor_name }}</span>
+            </div>
+            {% if update.note %}
+            <p style="margin:3px 0 0;color:#374151;font-size:12px;padding-left:14px">{{ update.note }}</p>
+            {% endif %}
+            <span style="color:#94a3b8;font-size:11px;padding-left:14px">
+              {{ update.created_at.strftime('%d %b %Y, %H:%M') if update.created_at else '' }}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {# Comment form — full width, below everything #}
+    {% if role != 'maintenance' and (can_manage or role == 'hod' or complaint.reporter_id == g.current_user._id) %}
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9">
+      <form method="post" action="{{ url_for('complaints.add_comment', complaint_id=complaint._id) }}" style="display:flex;gap:10px;align-items:flex-start">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <textarea name="note" placeholder="Add a comment…" maxlength="1000" required
+                  style="flex:1;min-height:52px;border:1px solid #d1d5db;border-radius:8px;padding:9px 12px;font-size:13px;resize:vertical;font-family:inherit"></textarea>
+        <button type="submit"
+                style="background:#2457a6;color:#fff;border:none;border-radius:8px;padding:0 20px;height:52px;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap;flex-shrink:0">
+          Add comment
+        </button>
+      </form>
+    </div>
+    {% endif %}
+
+  </article>
+  {% else %}
+  <div class="cx-empty"><strong>{% if role == 'maintenance' %}No work assigned to you in this view.{% else %}No complaints to show.{% endif %}</strong></div>
+  {% endfor %}
+
+{# SECTION: Pagination #}
+  {% if not detail_mode and total > page_size %}
+  <div class="cx-pagination-wrap">
+    <span class="cx-results-info">{{ total }} complaints · Page {{ page }} of {{ pages }}</span>
+    <div class="cx-page-controls">
+      {% if previous_url %}<a href="{{ previous_url }}" class="cx-page-btn">←</a>{% else %}<button class="cx-page-btn" disabled>←</button>{% endif %}
+      {% if page > 2 %}<a href="{{ url_for('complaints.list_complaints', **dict(filters.items()|list + [('page','1')])) }}" class="cx-page-btn">1</a>{% endif %}
+      {% if page > 3 %}<span class="cx-page-btn" style="border:none;cursor:default">…</span>{% endif %}
+      {% for p in range([1,page-1]|max, [pages+1,page+2]|min) %}
+      <a href="{{ url_for('complaints.list_complaints', **dict(filters.items()|list + [('page',p|string)])) }}" class="cx-page-btn {{ 'active' if p == page else '' }}">{{ p }}</a>
+      {% endfor %}
+      {% if page < pages - 2 %}<span class="cx-page-btn" style="border:none;cursor:default">…</span>{% endif %}
+      {% if page < pages - 1 %}<a href="{{ url_for('complaints.list_complaints', **dict(filters.items()|list + [('page',pages|string)])) }}" class="cx-page-btn">{{ pages }}</a>{% endif %}
+      {% if next_url %}<a href="{{ next_url }}" class="cx-page-btn">→</a>{% else %}<button class="cx-page-btn" disabled>→</button>{% endif %}
+    </div>
+  </div>
+  {% else %}
+  {% if not detail_mode %}
+  <div class="pagination">
+    {% if previous_url %}<a href="{{ previous_url }}">← Previous</a>{% else %}<span class="muted">First page</span>{% endif %}
+    <span class="muted">{{ total }} complaints · {{ page }}/{{ pages }}</span>
+    {% if next_url %}<a href="{{ next_url }}">Next →</a>{% else %}<span class="muted">Last page</span>{% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{# SECTION: Hidden sla_values_json reference #}
+<script type="application/json" id="sla-values-data">{{ sla_values_json|safe if sla_values_json else '{}' }}</script>
+
+{# SECTION: Inline JavaScript #}
+<script>
+// Location button
+document.getElementById("location-button")?.addEventListener("click", () => {
+  const status = document.getElementById("location-status");
+  if (!navigator.geolocation) {
+    status.textContent = "This browser does not support location.";
+    return;
+  }
+  status.textContent = "Requesting location…";
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      document.getElementById("complaint-latitude").value = position.coords.latitude;
+      document.getElementById("complaint-longitude").value = position.coords.longitude;
+      status.textContent = "Location attached to this complaint.";
+    },
+    () => { status.textContent = "Location was not available; the building/room will still be saved."; },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  );
+});
+
+// Sidebar toggles
+document.getElementById("sidebar-toggle")?.addEventListener("click", () => {
+  document.getElementById("complaint-sidebar").classList.toggle("collapsed");
+});
+document.getElementById("sidebar-toggle-mobile")?.addEventListener("click", () => {
+  document.getElementById("complaint-sidebar").classList.add("open");
+  document.getElementById("sidebar-scrim").classList.remove("cx-hidden");
+});
+document.getElementById("sidebar-scrim")?.addEventListener("click", () => {
+  document.getElementById("complaint-sidebar").classList.remove("open");
+  document.getElementById("sidebar-scrim").classList.add("cx-hidden");
+});
+
+// Advanced filter drawer
+document.getElementById("advanced-filters-btn")?.addEventListener("click", () => {
+  document.getElementById("cx-drawer").classList.add("open");
+  document.getElementById("cx-drawer-overlay").classList.add("open");
+});
+document.getElementById("cx-drawer-close")?.addEventListener("click", () => {
+  document.getElementById("cx-drawer").classList.remove("open");
+  document.getElementById("cx-drawer-overlay").classList.remove("open");
+});
+document.getElementById("cx-drawer-overlay")?.addEventListener("click", () => {
+  document.getElementById("cx-drawer").classList.remove("open");
+  document.getElementById("cx-drawer-overlay").classList.remove("open");
+});
+document.getElementById("cx-drawer-apply")?.addEventListener("click", () => {
+  document.getElementById("cx-drawer-form")?.submit();
+});
+document.getElementById("cx-drawer-reset")?.addEventListener("click", () => {
+  const form = document.getElementById("cx-drawer-form");
+  if (form) {
+    form.querySelectorAll("[data-filter]").forEach((el) => {
+      if (el.type === "checkbox") el.checked = false;
+      else el.value = "";
+    });
+  }
+});
+
+// Saved views bar
+document.querySelectorAll(".cx-saved-view-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const params = JSON.parse(btn.dataset.params || "{}");
+    const url = new URL("{{ url_for('complaints.list_complaints') }}", window.location.origin);
+    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    window.location.assign(url.toString());
+  });
+});
+
+// Directory search
+const directorySearch = document.getElementById("directory-search");
+if (directorySearch) {
+  const searchResults = document.getElementById("directory-search-results");
+  let searchTimer;
+  let searchController;
+  const renderSearchResults = (items, query) => {
+    searchResults.replaceChildren();
+    const heading = document.createElement("span");
+    heading.className = "muted";
+    heading.textContent = query ? "Matching complaints" : "Recent visible complaints";
+    searchResults.appendChild(heading);
+    if (!items.length) {
+      const empty = document.createElement("span");
+      empty.className = "muted";
+      empty.textContent = "No visible matches found. You can continue to report a new issue.";
+      searchResults.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "quick-result";
+      const summary = document.createElement("span");
+      summary.textContent = `${item.complaint_no} · ${item.title} · ${item.category} · ${item.location} · ${item.status.replace(/_/g, " ")}`;
+      const link = document.createElement("a");
+      link.href = "{{ url_for('complaints.list_complaints') }}?q=" + encodeURIComponent(item.complaint_no);
+      link.textContent = "View complaint";
+      row.append(summary, link);
+      searchResults.appendChild(row);
+    });
+  };
+  const searchVisibleComplaints = async () => {
+    const query = directorySearch.value.trim();
+    if (query.length === 1) {
+      if (searchController) searchController.abort();
+      searchResults.textContent = "Enter at least two characters to search.";
+      return;
+    }
+    if (searchController) searchController.abort();
+    searchController = new AbortController();
+    searchResults.textContent = "Searching permitted complaints…";
+    try {
+      const response = await fetch("{{ url_for('complaints.search_directory') }}?q=" + encodeURIComponent(query), {
+        signal: searchController.signal
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Complaint search failed.");
+      renderSearchResults(result.items, query);
+    } catch (error) {
+      if (error.name !== "AbortError") searchResults.textContent = error.message || "Complaint search failed.";
+    }
+  };
+  directorySearch.addEventListener("focus", searchVisibleComplaints);
+  directorySearch.addEventListener("input", () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(searchVisibleComplaints, 250);
+  });
+}
+
+// Complaint submission form with duplicate check
+const complaintForm = document.getElementById("complaint-form");
+if (complaintForm) {
+  const submitButton = document.getElementById("complaint-submit");
+  const warning = document.getElementById("duplicate-warning");
+  const warningMessage = document.getElementById("duplicate-message");
+  const duplicateList = document.getElementById("duplicate-list");
+  const confirmCheckbox = document.getElementById("duplicate-confirm-checkbox");
+  const duplicateReason = document.getElementById("duplicate-reason");
+  const confirmationField = document.getElementById("duplicate-confirmed");
+  duplicateReason.required = false;
+  const csrfToken = complaintForm.querySelector('[name="csrf_token"]').value;
+  const values = () => Object.fromEntries(new FormData(complaintForm).entries());
+  const duplicateSignature = (formValues) => JSON.stringify([
+    formValues.title, formValues.category_id, formValues.subcategory, formValues.description,
+    formValues.building, formValues.floor, formValues.room, formValues.asset
+  ]);
+  const submitComplaint = async () => {
+    submitButton.disabled = true;
+    submitButton.textContent = "Submitting complaint…";
+    try {
+      const response = await fetch(complaintForm.action, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": csrfToken,
+          "Idempotency-Key": complaintForm.querySelector('[name="idempotency_key"]').value
+        },
+        body: new FormData(complaintForm)
+      });
+      if (!response.ok) {
+        throw new Error(`Complaint submission failed (${response.status}). Please try again.`);
+      }
+      window.location.assign(response.url || complaintForm.action);
+    } catch (error) {
+      warning.hidden = false;
+      warningMessage.textContent = error.message || "Complaint submission failed; try again.";
+      submitButton.disabled = false;
+      submitButton.textContent = "Retry submission";
+    }
+  };
+  complaintForm.addEventListener("submit", async (event) => {
+    if (complaintForm.dataset.validated === "true") return;
+    event.preventDefault();
+    const formValues = values();
+    const signature = duplicateSignature(formValues);
+    if (complaintForm.dataset.checkedSignature === signature) {
+      if (!confirmCheckbox.checked || duplicateReason.value.trim().length < 8) {
+        warningMessage.textContent = "Confirm the separate issue and provide a brief explanation.";
+        return;
+      }
+      confirmationField.value = "yes";
+      complaintForm.dataset.validated = "true";
+      submitComplaint();
+      return;
+    }
+    submitButton.disabled = true;
+    submitButton.textContent = "Checking similar complaints…";
+    warning.hidden = true;
+    duplicateReason.required = false;
+    complaintForm.dataset.checkedSignature = "";
+    confirmCheckbox.checked = false;
+    duplicateReason.value = "";
+    confirmationField.value = "";
+    duplicateList.replaceChildren();
+    try {
+      const response = await fetch("{{ url_for('complaints.check_duplicates') }}", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
+        body: JSON.stringify(formValues)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not check for similar complaints.");
+      const hasPossibleMatch = result.matches.length > 0 || result.restricted_match;
+      if (hasPossibleMatch) {
+        complaintForm.dataset.checkedSignature = signature;
+        duplicateReason.required = true;
+        warning.hidden = false;
+        warningMessage.textContent = result.restricted_match && result.matches.length === 0
+          ? "A possible match exists, but its details are not available in your view."
+          : "Review these accessible complaints before continuing. Other restricted results, if any, are not shown.";
+        result.matches.forEach((match) => {
+          const item = document.createElement("li");
+          const summary = document.createElement("span");
+          summary.textContent = `${match.complaint_no} · ${match.title} · ${match.category} · ${match.location} · ${match.status.replace(/_/g, " ")}`;
+          const view = document.createElement("a");
+          view.href = "{{ url_for('complaints.list_complaints') }}?q=" + encodeURIComponent(match.complaint_no);
+          view.textContent = " View Existing Complaint";
+          item.append(summary, view);
+          duplicateList.appendChild(item);
+        });
+        submitButton.textContent = "Confirm separate issue and submit";
+      } else {
+        complaintForm.dataset.validated = "true";
+        await submitComplaint();
+      }
+    } catch (error) {
+      warning.hidden = false;
+      warningMessage.textContent = error.message || "Duplicate check failed; try again.";
+      submitButton.textContent = "Retry duplicate check";
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+}
+
+// Category auto-select assignee
+document.querySelectorAll(".category-select").forEach((categorySelect) => {
+  categorySelect.addEventListener("change", () => {
+    const option = categorySelect.selectedOptions[0];
+    const suggestedAssignee = option?.dataset.assignee;
+    const assigneeSelect = categorySelect.form.querySelector(".assignee-select");
+    if (suggestedAssignee && assigneeSelect.querySelector(`option[value="${suggestedAssignee}"]`)) {
+      assigneeSelect.value = suggestedAssignee;
+    }
+  });
+});
+</script>
+  </main>
+</div>
+</body>
+</html>

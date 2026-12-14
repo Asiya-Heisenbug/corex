@@ -756,7 +756,7 @@
     });
 
     document.addEventListener("click", function (e) {
-      if (!panel.contains(e.target) && e.target !== toggleBtn) {
+      if (!panel.contains(e.target) && !toggleBtn.contains(e.target)) {
         panel.classList.remove("open");
       }
     });

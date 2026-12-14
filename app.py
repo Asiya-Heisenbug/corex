@@ -20,6 +20,7 @@ from modules.notifications.routes import notifications_bp
 from modules.public.routes import public_bp
 from modules.student_latecomers.routes import self_latecomer_bp
 from modules.users.routes import users_bp
+from modules.complaints.routes import complaints_bp
 
 IST = ZoneInfo(Config.CAMPUS_TIMEZONE)
 LATECOMER_EP = "latecomers.list_latecomers"
@@ -195,6 +196,7 @@ def create_app():
     app.register_blueprint(public_bp)
     app.register_blueprint(self_latecomer_bp)
     app.register_blueprint(gate_bp)
+    app.register_blueprint(complaints_bp)
 
     @app.route("/go/latecomers")
     @login_required
@@ -207,7 +209,7 @@ def create_app():
         return redirect(url_for("classrooms.list_classrooms"))
 
     app.add_url_rule("/hall-booking/", endpoint="hall_booking", view_func=_coming_soon("Hall Booking"))
-    app.add_url_rule("/complaints/", endpoint="complaints", view_func=_coming_soon("Complaints"))
+   
 
     return app
 

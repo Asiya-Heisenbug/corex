@@ -1509,6 +1509,21 @@ img { max-width: 100%; vertical-align: middle; }
   top: -4px;
 }
 
+.cx-notif-panel .cx-notif-item {
+  background: var(--cx-surface);
+  color: var(--cx-blue-700);
+}
+
+.cx-notif-panel .cx-notif-title,
+.cx-notif-panel .cx-notif-msg,
+.cx-notif-panel .cx-notif-time {
+  color: var(--cx-blue-700);
+}
+
+.cx-notif-panel .cx-notif-item:hover {
+  background: var(--cx-blue-50);
+}
+
 
 /* ============================================================
    25. DETAIL TWO-COLUMN LAYOUT

@@ -76,11 +76,11 @@ MENU = [
         "roles": (STUDENT,),
         "description": "Download certificates for events you attended.",
     },
-    {
+            {
         "label": "Complaints",
-        "endpoint": "complaints",
+        "endpoint": "complaints.list_complaints",
         "icon": "CM",
-        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, MAINTENANCE),
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, STUDENT, MAINTENANCE),
         "description": "Raise complaints with photos and track their resolution.",
     },
     {
