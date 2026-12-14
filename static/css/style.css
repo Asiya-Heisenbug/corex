@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light;
+  --corex-primary: #1F6F63;
+  --corex-dark-teal: #0F4C45;
+  --corex-deep-teal: #0B3A35;
+  --corex-mint: #D9EFE8;
+  --corex-soft-mint: #EEF8F4;
+  --corex-accent: #A9E5D4;
+  --corex-page: #F3F7F6;
+  --corex-card: #FFFFFF;
+  --corex-text: #14302C;
+  --corex-muted: #64807A;
+  --corex-border: #E1EBE7;
+  --corex-danger: #B33E3E;
+  --corex-warning: #9A6512;
+  --corex-success: #1D7A4E;
+  font-family: "DM Sans", sans-serif;
+}
+
+body {
+  color: var(--corex-text);
+  background-color: var(--corex-page);
+  font-family: "DM Sans", sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: "Manrope", "DM Sans", sans-serif;
+}

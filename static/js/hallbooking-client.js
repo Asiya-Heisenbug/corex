@@ -35,6 +35,8 @@
     // ---------- token handling
     _csrfToken() {
       if (typeof document === "undefined") return "";
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      if (meta && meta.content) return meta.content;
       const item = document.cookie.split("; ").find(v => v.startsWith("hall_csrf="));
       return item ? decodeURIComponent(item.slice("hall_csrf=".length)) : "";
     }
