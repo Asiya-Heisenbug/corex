@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Opening Hall Booking · COREX</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "DM Sans", Arial, sans-serif;
+      color: #14302C;
+      background: #F3F7F6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      place-items: center;
+      background:
+        radial-gradient(circle at 15% 15%, #D9EFE8 0, transparent 35%),
+        #F3F7F6;
+    }
+    main {
+      width: min(100%, 460px);
+      padding: 32px;
+      border: 1px solid #E1EBE7;
+      border-radius: 20px;
+      background: #FFFFFF;
+      box-shadow: 0 18px 48px rgb(15 76 69 / 10%);
+      text-align: center;
+    }
+    .eyebrow {
+      color: #1F6F63;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .12em;
+    }
+    h1 {
+      margin: 12px 0 8px;
+      color: #0F4C45;
+      font-family: Manrope, "DM Sans", Arial, sans-serif;
+      font-size: 25px;
+    }
+    p { margin: 0 0 22px; color: #64807A; line-height: 1.55; }
+    button {
+      width: 100%;
+      min-height: 44px;
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 12px;
+      color: #FFFFFF;
+      background: #1F6F63;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #0F4C45; }
+    .fallback { margin-top: 12px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="eyebrow">COREX · HALL BOOKING</div>
+    <h1>Opening Hall Booking</h1>
+    <p>Your COREX account is being securely connected. You will be taken to the booking workspace.</p>
+    <form id="hall-booking-sso" method="post" action="{{ action_url }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button type="submit">Continue to Hall Booking</button>
+    </form>
+    <p class="fallback">If you are not redirected, select “Continue to Hall Booking”.</p>
+  </main>
+  <script>
+    history.replaceState(null, "", {{ url_for('auth.login')|tojson }});
+    document.getElementById("hall-booking-sso").submit();
+  </script>
+</body>
+</html>

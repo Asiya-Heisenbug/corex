@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hall Management — COREX Super Admin</title>
+<style>
+:root{
+  --bg:#F3F7F6;--surface:#fff;--surface2:#EEF8F4;
+  --navy:#0F4C45;--blue:#1F6F63;--blue-l:#EEF8F4;--blue-b:#D9EFE8;
+  --text:#14302C;--muted:#64807A;--border:#E1EBE7;--border2:#D9EFE8;
+  --green:#1D7A4E;--green-l:#DDF3E7;--amber:#9A6512;--amber-l:#FFF1D9;
+  --red:#B33E3E;--red-l:#FCE4E4;
+  --shadow:0 1px 3px rgba(15,31,61,.07),0 1px 2px rgba(15,31,61,.04);
+  --shadow-md:0 4px 16px rgba(15,31,61,.08);
+  --r:10px;--r-sm:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 'DM Sans',Inter,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:'Manrope','DM Sans',sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue);text-decoration:none}
+
+/* ── Layout ──────────────────────────────────────────────── */
+.shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.sidebar{background:var(--navy);display:flex;flex-direction:column;padding:20px 12px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 24px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:16px}
+.brand-icon{width:36px;height:36px;background:var(--blue);border-radius:8px;display:grid;place-items:center;font-size:18px;flex-shrink:0}
+.brand-text strong{display:block;font-size:14px;font-weight:700;color:#fff}
+.brand-text small{color:#94a3b8;font-size:11px}
+.nav-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#64748b;padding:0 10px;margin:16px 0 6px}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#cbd5e1;font-size:13px;transition:background .14s,color .14s}
+.nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav a.active{background:var(--blue);color:#fff}
+.nav-icon{width:18px;text-align:center;flex-shrink:0;font-size:15px}
+.sidebar-bottom{margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
+.user-pill{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.06)}
+.user-pill .avatar{width:28px;height:28px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+.user-pill .uname{font-size:12px;color:#cbd5e1;font-weight:600}
+.user-pill .urole{font-size:10px;color:#64748b}
+.logout-btn{margin-top:8px;width:100%;padding:7px;border:1px solid rgba(255,255,255,.12);border-radius:7px;background:transparent;color:#94a3b8;cursor:pointer;font-size:12px;transition:background .14s}
+.logout-btn:hover{background:rgba(255,255,255,.07);color:#fff}
+
+/* ── Main ────────────────────────────────────────────────── */
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:10;box-shadow:var(--shadow)}
+.topbar-left{display:flex;align-items:center;gap:14px}
+.page-title h1{font-size:18px;font-weight:700;line-height:1.2}
+.page-title p{font-size:12px;color:var(--muted);margin-top:2px}
+.topbar-actions{display:flex;align-items:center;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r-sm);font-size:13px;font-weight:650;cursor:pointer;border:0;transition:background .14s,transform .1s;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-primary:hover{background:#1e3a6e}
+.btn-secondary{background:var(--blue-l);color:var(--blue);border:1px solid var(--blue-b)}
+.btn-secondary:hover{background:#dbeafe}
+.btn-danger{background:var(--red-l);color:var(--red);border:1px solid #fecdd3}
+.btn-danger:hover{background:#ffe4e6}
+.btn-sm{padding:5px 11px;font-size:12px}
+
+/* ── Page content ────────────────────────────────────────── */
+.page{padding:24px 28px;flex:1}
+/* ── Stats strip ─────────────────────────────────────────── */
+.stats-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow)}
+.stat-label{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}
+.stat-value{font-size:28px;font-weight:750;letter-spacing:-.03em;color:var(--text)}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:3px}
+
+/* ── Toolbar ─────────────────────────────────────────────── */
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.search-wrap{flex:1;min-width:200px;position:relative}
+.search-wrap input{width:100%;padding:8px 12px 8px 34px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:13px;background:var(--surface)}
+.search-wrap::before{content:'🔍';position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none}
+.filter-select{padding:8px 10px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:13px;background:var(--surface);min-width:140px}
+
+/* ── Hall cards grid ─────────────────────────────────────── */
+.halls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.hall-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .15s,transform .15s}
+.hall-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.hall-thumb{height:160px;background:#e2e8f0;position:relative;overflow:hidden}
+.hall-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.hall-thumb-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;background:linear-gradient(135deg,#e0e7ef,#f1f5f9)}
+.hall-status-badge{position:absolute;top:10px;right:10px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.status-active{background:var(--green-l);color:var(--green);border:1px solid #bbf7d0}
+.status-inactive{background:var(--red-l);color:var(--red);border:1px solid #fecdd3}
+.status-maintenance{background:var(--amber-l);color:var(--amber);border:1px solid #fed7aa}
+.hall-body{padding:14px 16px;flex:1;display:flex;flex-direction:column}
+.hall-name{font-size:15px;font-weight:700;line-height:1.3;margin-bottom:3px}
+.hall-meta{font-size:12px;color:var(--muted);margin-bottom:10px}
+.hall-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.tag{padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600;background:#f1f5f9;color:#475569}
+.tag-type{background:var(--blue-l);color:var(--blue)}
+.hall-facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.hall-fact{font-size:12px}
+.hall-fact span{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.hall-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px solid var(--border)}
+
+/* ── Empty state ─────────────────────────────────────────── */
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-state .icon{font-size:48px;margin-bottom:14px;opacity:.4}
+.empty-state strong{display:block;font-size:16px;color:var(--text);margin-bottom:6px}
+
+/* ── Modal ───────────────────────────────────────────────── */
+.modal-overlay{position:fixed;inset:0;background:rgba(15,31,61,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{background:var(--surface);border-radius:var(--r);box-shadow:0 20px 60px rgba(0,0,0,.2);width:min(760px,100%);max-height:90vh;overflow-y:auto;display:flex;flex-direction:column}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);z-index:1}
+.modal-header h2{font-size:17px;font-weight:700}
+.modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:4px 8px;border-radius:6px;line-height:1}
+.modal-close:hover{background:var(--border);color:var(--text)}
+.modal-body{padding:20px 24px;flex:1;overflow-y:auto}
+.modal-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;position:sticky;bottom:0;background:var(--surface)}
+
+/* ── Form ────────────────────────────────────────────────── */
+.form-section{margin-bottom:22px}
+.form-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.form-grid.cols3{grid-template-columns:1fr 1fr 1fr}
+.form-field{display:grid;gap:5px}
+.form-field.full{grid-column:1/-1}
+.form-field label{font-size:12px;font-weight:650;color:#374151}
+.form-field label .req{color:var(--red)}
+.form-field input,.form-field select,.form-field textarea{padding:9px 11px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:14px;background:var(--surface);transition:border-color .15s,box-shadow .15s;width:100%}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(36,87,166,.12);outline:none}
+.form-field textarea{min-height:80px;resize:vertical}
+.form-field .hint{font-size:11px;color:var(--muted)}
+.form-field .error-msg{font-size:11px;color:var(--red);display:none}
+
+/* Facilities checkboxes */
+.facility-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.facility-cb{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:13px;transition:background .12s,border-color .12s}
+.facility-cb:hover{background:var(--blue-l);border-color:var(--blue-b)}
+.facility-cb input{accent-color:var(--blue)}
+.facility-cb.checked{background:var(--blue-l);border-color:var(--blue)}
+
+/* Photo upload zone */
+.photo-zone{border:2px dashed var(--border2);border-radius:var(--r);padding:24px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:var(--surface2)}
+.photo-zone:hover,.photo-zone.drag-over{border-color:var(--blue);background:var(--blue-l)}
+.photo-zone input{display:none}
+.photo-zone-icon{font-size:32px;margin-bottom:8px;opacity:.5}
+.photo-zone-text{font-size:13px;font-weight:600;color:var(--text)}
+.photo-zone-hint{font-size:12px;color:var(--muted);margin-top:4px}
+.photo-previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:12px}
+.photo-preview-item{position:relative;border-radius:6px;overflow:hidden;aspect-ratio:4/3;border:1px solid var(--border)}
+.photo-preview-item img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-preview-remove{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.55);border:none;color:#fff;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+
+/* ── Detail panel ────────────────────────────────────────── */
+.detail-layout{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start}
+.detail-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;box-shadow:var(--shadow)}
+.detail-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+.detail-value{font-size:14px;color:var(--text);margin-bottom:14px}
+.detail-section{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.facility-tags{display:flex;flex-wrap:wrap;gap:5px}
+.facility-tag{padding:4px 10px;border:1px solid var(--blue-b);border-radius:4px;font-size:12px;color:var(--blue);background:var(--blue-l)}
+.photo-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}
+.gallery-item{border-radius:6px;overflow:hidden;aspect-ratio:4/3;border:1px solid var(--border);position:relative;cursor:pointer}
+.gallery-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.gallery-item:hover img{transform:scale(1.05)}
+.gallery-delete{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(190,18,60,.85);border:none;color:#fff;font-size:11px;cursor:pointer;display:none;align-items:center;justify-content:center}
+.gallery-item:hover .gallery-delete{display:flex}
+
+/* ── Booking history table ───────────────────────────────── */
+.bh-table{width:100%;border-collapse:collapse;font-size:13px}
+.bh-table th{font-size:11px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:2px solid var(--border);text-align:left}
+.bh-table td{padding:9px 10px;border-bottom:1px solid var(--border)}
+.bh-table tr:last-child td{border-bottom:none}
+.bh-table tr:hover td{background:var(--surface2)}
+
+/* ── Status change warning ───────────────────────────────── */
+.warning-box{background:#fffbeb;border:1px solid #fed7aa;border-radius:8px;padding:14px;margin:12px 0;font-size:13px;color:#92400e}
+.warning-box strong{display:block;margin-bottom:4px}
+
+/* ── Toast ───────────────────────────────────────────────── */
+.toast-container{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:999}
+.toast{padding:12px 18px;border-radius:8px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.12);animation:slide-in .25s ease;display:flex;align-items:center;gap:8px;min-width:260px}
+.toast-success{background:#f0fdf4;border:1px solid #bbf7d0;color:var(--green)}
+.toast-error{background:var(--red-l);border:1px solid #fecdd3;color:var(--red)}
+.toast-info{background:var(--blue-l);border:1px solid var(--blue-b);color:var(--blue)}
+@keyframes slide-in{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+
+/* ── Loading ─────────────────────────────────────────────── */
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;margin:40px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Responsive ──────────────────────────────────────────── */
+@media(max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .stats-strip{grid-template-columns:1fr 1fr}
+  .halls-grid{grid-template-columns:1fr 1fr}
+  .form-grid{grid-template-columns:1fr}
+  .detail-layout{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .stats-strip{grid-template-columns:1fr}
+  .halls-grid{grid-template-columns:1fr}
+  .page{padding:16px}
+  .topbar{padding:12px 16px}
+}
+</style>
+</head>
+<body>
+
+<div class="shell" id="app-shell" style="display:none">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">🏛</div>
+      <div class="brand-text"><strong>COREX</strong><small>Hall Administration</small></div>
+    </div>
+    <div class="nav-label">Management</div>
+    <nav class="nav">
+      <a href="#" class="active" data-view="halls"><span class="nav-icon">🏢</span> Hall & Rooms</a>
+      <a href="#" data-view="add" id="add-hall-nav"><span class="nav-icon">➕</span> Add New Hall</a>
+    </nav>
+    <div class="nav-label">Booking System</div>
+    <nav class="nav">
+      <a href="/"><span class="nav-icon">📅</span> Booking Portal</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="user-pill">
+        <div class="avatar" id="user-avatar">S</div>
+        <div><div class="uname" id="user-name">Loading…</div><div class="urole" id="user-role">super_admin</div></div>
+      </div>
+      <button class="logout-btn" id="logout-btn">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="page-title">
+          <h1 id="topbar-title">Hall & Room Management</h1>
+          <p id="topbar-sub">Create, edit and maintain halls available for booking</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="add-hall-btn">➕ Add New Hall</button>
+      </div>
+    </div>
+
+    <div class="page" id="page-content">
+      <div class="spinner"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast container ── -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ── Add / Edit Hall Modal ── -->
+<div class="modal-overlay" id="hall-modal" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Add New Hall</h2>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="hall-form" novalidate>
+        <!-- Section 1 -->
+        <div class="form-section">
+          <div class="form-section-title">Basic Information</div>
+          <div class="form-grid">
+            <div class="form-field"><label>Hall Name <span class="req">*</span></label><input name="name" required maxlength="100" placeholder="e.g. Seminar Hall A"></div>
+            <div class="form-field"><label>Hall Code / Room No.</label><input name="hall_code" maxlength="20" placeholder="e.g. SH-A1" style="text-transform:uppercase"></div>
+            <div class="form-field"><label>Block / Building <span class="req">*</span></label>
+              <select name="block_id" required><option value="">Select block…</option></select>
+            </div>
+            <div class="form-field"><label>Hall Type <span class="req">*</span></label>
+              <select name="type" required>
+                <option value="">Select type…</option>
+                <option value="auditorium">Auditorium</option>
+                <option value="seminar_hall">Seminar Hall</option>
+                <option value="conference_hall">Conference Room</option>
+                <option value="meeting_room">Meeting Room</option>
+                <option value="classroom">Classroom</option>
+                <option value="laboratory">Laboratory</option>
+                <option value="multipurpose">Multipurpose Hall</option>
+                <option value="hall">General Hall</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="form-field full"><label>Description / Purpose</label>
+              <textarea name="description" rows="2" placeholder="Brief description of the hall and its intended use…"></textarea>
+            </div>
+          </div>
+        </div>
+        <!-- Section 2 -->
+        <div class="form-section">
+          <div class="form-section-title">Capacity & Physical Details</div>
+          <div class="form-grid cols3">
+            <div class="form-field"><label>Max Seating Capacity <span class="req">*</span></label><input name="capacity" type="number" required min="1" max="50000" placeholder="100"></div>
+            <div class="form-field"><label>Floor Number</label><input name="floor" maxlength="40" placeholder="e.g. 2nd Floor"></div>
+            <div class="form-field"><label>Total Area (sq. ft.)</label><input name="area_sqft" type="number" min="1" placeholder="e.g. 2400"></div>
+            <div class="form-field"><label>Building Name</label><input name="building" maxlength="100" placeholder="e.g. Science Block"></div>
+            <div class="form-field"><label>Seating Arrangement</label>
+              <select name="seating_arrangement">
+                <option value="">Select…</option>
+                <option value="theatre">Theatre</option>
+                <option value="classroom">Classroom</option>
+                <option value="u_shaped">U-Shaped</option>
+                <option value="boardroom">Boardroom</option>
+                <option value="round_table">Round Table</option>
+                <option value="flexible">Flexible</option>
+              </select>
+            </div>
+            <div class="form-field"><label>Buffer Between Bookings (min)</label><input name="buffer_minutes" type="number" min="0" max="120" value="0" placeholder="0"></div>
+          </div>
+        </div>
+        <!-- Section 3: Facilities -->
+        <div class="form-section">
+          <div class="form-section-title">Facilities & Equipment</div>
+          <div class="facility-grid" id="facility-grid">
+            <!-- populated by JS -->
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+            <input id="custom-facility-input" type="text" placeholder="Add custom facility…" style="padding:7px 10px;border:1px solid var(--border2);border-radius:6px;font-size:13px;flex:1">
+            <button type="button" class="btn btn-secondary btn-sm" id="add-facility-btn">Add</button>
+          </div>
+        </div>
+        <div class="form-section">
+          <div class="form-section-title">Hall Images</div>
+          <div class="form-field">
+          <label for="hall-photos-input">Upload multiple photos</label>
+          <input id="hall-photos-input" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+          <span class="hint">JPEG, PNG, or WebP; up to 10 photos per hall, 8 MB each. Existing images are kept.</span>
+          <div id="hall-photo-previews" class="photo-previews"></div>
+          </div>
+        </div>
+        <!-- Section 4: Status & Notes -->
+        <div class="form-section">
+          <div class="form-section-title">Status & Notes</div>
+          <div class="form-grid">
+            <div class="form-field"><label>Availability Status</label>
+              <select name="status">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="maintenance">Under Maintenance</option>
+              </select>
+            <span class="hint" id="status-edit-hint" style="display:none">For existing halls, use the Status action so upcoming bookings are protected.</span>
+            </div>
+            <div class="form-field full"><label>Special Instructions / Restrictions</label>
+              <textarea name="special_instructions" rows="2" placeholder="e.g. Prior approval from Principal required, No food allowed, etc."></textarea>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+      <button class="btn btn-primary" id="modal-save">💾 Save Hall</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Status Change Confirm Modal ── -->
+<div class="modal-overlay" id="status-modal" style="display:none">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header"><h2>Change Hall Status</h2><button class="modal-close" id="status-modal-close">✕</button></div>
+    <div class="modal-body">
+      <div id="status-warning" class="warning-box" style="display:none"></div>
+      <div class="form-field" style="margin-top:12px"><label>New Status</label>
+        <select id="status-select">
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="maintenance">Under Maintenance</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="status-cancel">Cancel</button>
+      <button class="btn btn-primary" id="status-confirm">Confirm Change</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Photo Manager Modal ── -->
+<div class="modal-overlay" id="photo-modal" style="display:none">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header"><h2 id="photo-modal-title">Manage Photos</h2><button class="modal-close" id="photo-modal-close">✕</button></div>
+    <div class="modal-body">
+      <div class="photo-zone" id="photo-drop-zone">
+        <label class="photo-zone-label" for="photo-upload-input" style="cursor:pointer;display:block">
+          <div class="photo-zone-icon">📷</div>
+          <div class="photo-zone-text">Click or drag photos here</div>
+          <div class="photo-zone-hint">JPEG, PNG, WebP · max 8 MB each · up to 10 photos</div>
+          <input type="file" id="photo-upload-input" multiple accept="image/jpeg,image/png,image/webp" style="display:none">
+        </label>
+      </div>
+      <div id="upload-preview" class="photo-previews" style="margin-top:12px"></div>
+      <div id="existing-photos-section" style="margin-top:16px">
+        <div class="detail-section" style="margin-top:0">Existing Photos</div>
+        <div id="existing-photo-grid" class="photo-gallery"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="photo-modal-close2">Done</button>
+      <button class="btn btn-primary" id="upload-submit-btn">📤 Upload Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Hall Detail Modal ── -->
+<div class="modal-overlay" id="detail-modal" style="display:none">
+  <div class="modal" style="max-width:860px">
+    <div class="modal-header"><h2 id="detail-modal-title">Hall Details</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a id="detail-pdf-link" href="#" target="_blank" class="btn btn-secondary btn-sm">📄 View PDF</a>
+        <button class="modal-close" id="detail-modal-close">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="detail-modal-body">
+      <div class="spinner"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const API = "";
+let currentUser = null;
+let allBlocks = [];
+let editingHallId = null;
+let photoManagerHallId = null;
+let statusManagerHallId = null;
+let pendingUploadFiles = [];
+let hallFormPhotos = [];
+let hallFormPreviewUrls = [];
+let customFacilities = [];
+const DEFAULT_FACILITIES = [
+  "Projector","Smart Board","LED Display","Sound System","Microphone",
+  "Wi-Fi","Air Conditioning","Whiteboard","Podium","Stage",
+  "Recording Equipment","Lighting System","Video Conferencing","Power Sockets",
+];
+
+// ── Utilities ─────────────────────────────────────────────
+function toast(msg, type="info") {
+  const c = document.getElementById("toast-container");
+  const el = document.createElement("div");
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .3s"; setTimeout(() => el.remove(), 350); }, 3500);
+}
+
+function csrf() {
+  const item = document.cookie.split("; ").find(v => v.startsWith("hall_csrf="));
+  return item ? decodeURIComponent(item.slice("hall_csrf=".length)) : "";
+}
+
+async function api(method, path, body, isForm=false) {
+  const headers = { "X-CSRF-Token": csrf() };
+  let reqBody;
+  if (body && !isForm) { headers["Content-Type"] = "application/json"; reqBody = JSON.stringify(body); }
+  else if (isForm) reqBody = body;
+  const res = await fetch(API + "/api" + path, { method, headers, credentials: "include", body: reqBody });
+  if (res.status === 204) return {};
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error?.message || `Request failed (${res.status})`);
+  return json.data !== undefined ? json : json;
+}
+
+async function uploadHallPhotos(hallId, files) {
+  const formData = new FormData();
+  files.forEach(file => formData.append("photos", file));
+  const response = await api("POST", `/admin/halls/${hallId}/photos`, formData, true);
+  return response.data || response;
+}
+
+function statusBadge(s) {
+  const map = { active: "status-active", inactive: "status-inactive", maintenance: "status-maintenance" };
+  return `<span class="hall-status-badge ${map[s]||''}">${(s||"active").toUpperCase()}</span>`;
+}
+function typeLabel(t) { return (t||"hall").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()); }
+function cap(n) { return n ? n.toLocaleString() : "—"; }
+
+// ── Auth ──────────────────────────────────────────────────
+async function checkAuth() {
+  try {
+    const me = await api("GET", "/auth/me");
+    currentUser = me.data || me.user || me;
+    if (currentUser.role !== "super_admin") {
+      window.location.replace("/");
+      return false;
+    }
+    document.getElementById("user-name").textContent = currentUser.name || currentUser.email;
+    document.getElementById("user-role").textContent = currentUser.role;
+    document.getElementById("user-avatar").textContent = (currentUser.name||"S")[0].toUpperCase();
+    return true;
+  } catch {
+    window.location.replace("/admin/halls");
+    return false;
+  }
+}
+
+document.getElementById("logout-btn").onclick = async () => {
+  await api("POST", "/auth/logout").catch(()=>{});
+  document.cookie = "hall_access=;path=/api;max-age=0";
+  location.reload();
+};
+
+// ── Main app ──────────────────────────────────────────────
+async function initApp() {
+  document.getElementById("app-shell").style.display = "grid";
+  await loadBlocks();
+  await loadDashboard();
+  renderHallsView();
+  if (location.hash === "#add") {
+    history.replaceState(null, "", location.pathname);
+    openAddModal();
+  }
+}
+
+async function loadBlocks() {
+  const data = await api("GET", "/blocks");
+  allBlocks = Array.isArray(data) ? data : (data.data || []);
+  const sel = document.querySelector('[name="block_id"]');
+  sel.innerHTML = '<option value="">Select block…</option>';
+  allBlocks.forEach(b => { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name; sel.appendChild(o); });
+}
+
+let dashStats = {};
+async function loadDashboard() {
+  try {
+    const d = await api("GET", "/admin/dashboard");
+    dashStats = d.data || d;
+  } catch { dashStats = {}; }
+}
+
+// ── Halls view ────────────────────────────────────────────
+let allHalls = [];
+let filterQ = "", filterBlock = "", filterType = "", filterStatus = "";
+
+async function renderHallsView() {
+  document.getElementById("topbar-title").textContent = "Hall & Room Management";
+  document.getElementById("topbar-sub").textContent = "Manage campus facility inventory";
+  const pc = document.getElementById("page-content");
+  pc.innerHTML = `
+    <div class="stats-strip">
+      <div class="stat-card"><div class="stat-label">Total Halls</div><div class="stat-value" id="st-total">${dashStats.total_halls||"—"}</div></div>
+      <div class="stat-card"><div class="stat-label">Active Halls</div><div class="stat-value" style="color:var(--green)" id="st-active">${dashStats.active_halls||"—"}</div></div>
+      <div class="stat-card"><div class="stat-label">Under Maintenance</div><div class="stat-value" style="color:var(--amber)" id="st-maint">${dashStats.maintenance_halls||"—"}</div></div>
+      <div class="stat-card"><div class="stat-label">Total Seating Capacity</div><div class="stat-value" id="st-cap">${(dashStats.total_active_capacity||0).toLocaleString()}</div><div class="stat-sub">Active halls only</div></div>
+    </div>
+    <div class="toolbar">
+      <div class="search-wrap"><input id="hall-search" type="search" placeholder="Search halls, codes, blocks…" value="${filterQ}"></div>
+      <select class="filter-select" id="filter-block"><option value="">All blocks</option>${allBlocks.map(b=>`<option value="${b.id}" ${filterBlock==b.id?"selected":""}>${b.name}</option>`).join("")}</select>
+      <select class="filter-select" id="filter-type"><option value="">All types</option>${["auditorium","seminar_hall","conference_hall","meeting_room","classroom","laboratory","multipurpose","hall","other"].map(t=>`<option value="${t}" ${filterType==t?"selected":""}>${typeLabel(t)}</option>`).join("")}</select>
+      <select class="filter-select" id="filter-status"><option value="">All statuses</option><option value="active" ${filterStatus=="active"?"selected":""}>Active</option><option value="maintenance" ${filterStatus=="maintenance"?"selected":""}>Maintenance</option><option value="inactive" ${filterStatus=="inactive"?"selected":""}>Inactive</option></select>
+      <span id="hall-count" style="font-size:13px;color:var(--muted);white-space:nowrap"></span>
+    </div>
+    <div class="halls-grid" id="halls-grid"><div class="spinner"></div></div>
+  `;
+  document.getElementById("hall-search").oninput = e => { filterQ = e.target.value; renderCards(); };
+  document.getElementById("filter-block").onchange = e => { filterBlock = e.target.value; renderCards(); };
+  document.getElementById("filter-type").onchange = e => { filterType = e.target.value; renderCards(); };
+  document.getElementById("filter-status").onchange = e => { filterStatus = e.target.value; renderCards(); };
+  try {
+    const res = await api("GET", "/admin/halls");
+    allHalls = Array.isArray(res) ? res : (res.data || []);
+    renderCards();
+  } catch(e) { document.getElementById("halls-grid").innerHTML = `<p style="color:var(--red)">${e.message}</p>`; }
+}
+
+function renderCards() {
+  const q = filterQ.toLowerCase();
+  let halls = allHalls.filter(h => {
+    if (q && !((h.name||"").toLowerCase().includes(q) || (h.hall_code||"").toLowerCase().includes(q) || (h.block_name||"").toLowerCase().includes(q))) return false;
+    if (filterBlock && String(h.block_id) !== String(filterBlock)) return false;
+    if (filterType && h.type !== filterType) return false;
+    if (filterStatus && h.status !== filterStatus) return false;
+    return true;
+  });
+  document.getElementById("hall-count").textContent = `${halls.length} hall${halls.length!==1?"s":""}`;
+  const grid = document.getElementById("halls-grid");
+  if (!halls.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">🏢</div><strong>No halls found</strong><p>Try adjusting your search or filters.</p></div>`;
+    return;
+  }
+  grid.innerHTML = halls.map(h => {
+    const thumb = h.photos && h.photos.length
+      ? `<img src="${h.photos[0]}" alt="${h.name}" loading="lazy">`
+      : `<div class="hall-thumb-placeholder">🏛</div>`;
+    const isSuper = currentUser && currentUser.role === "super_admin";
+    return `
+    <div class="hall-card">
+      <div class="hall-thumb">${thumb}${statusBadge(h.status)}</div>
+      <div class="hall-body">
+        <div class="hall-name">${h.name}</div>
+        <div class="hall-meta">${h.block_name}${h.floor ? " · " + h.floor : ""}${h.hall_code ? " · " + h.hall_code : ""}</div>
+        <div class="hall-tags">
+          <span class="tag tag-type">${typeLabel(h.type)}</span>
+          ${h.facilities && h.facilities.length ? h.facilities.slice(0,3).map(f=>`<span class="tag">${f}</span>`).join("")+(h.facilities.length>3?`<span class="tag">+${h.facilities.length-3} more</span>`:"") : ""}
+        </div>
+        <div class="hall-facts">
+          <div class="hall-fact"><span>Capacity</span>${cap(h.capacity)} seats</div>
+          <div class="hall-fact"><span>Facilities</span>${(h.facilities||[]).length} items</div>
+          ${h.area_sqft ? `<div class="hall-fact"><span>Area</span>${h.area_sqft.toLocaleString()} sq ft</div>` : ""}
+          ${h.seating_arrangement ? `<div class="hall-fact"><span>Seating</span>${typeLabel(h.seating_arrangement)}</div>` : ""}
+        </div>
+        <div class="hall-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openDetail(${h.id})">🔍 Details</button>
+          <a class="btn btn-secondary btn-sm" href="/api/admin/halls/${h.id}/pdf" target="_blank">📄 PDF</a>
+          ${isSuper ? `<button class="btn btn-secondary btn-sm" onclick="openEdit(${h.id})">✏️ Edit</button>` : ""}
+          ${isSuper ? `<button class="btn btn-secondary btn-sm" onclick="openPhotoManager(${h.id})">📷 Photos</button>` : ""}
+          ${isSuper ? `<button class="btn btn-secondary btn-sm" onclick="openStatusModal(${h.id})">⚡ Status</button>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+// ── Add / Edit modal ──────────────────────────────────────
+function buildFacilityGrid(selected=[]) {
+  const all = [...DEFAULT_FACILITIES, ...customFacilities];
+  document.getElementById("facility-grid").innerHTML = all.map(f => `
+    <label class="facility-cb ${selected.includes(f)?"checked":""}">
+      <input type="checkbox" value="${f}" ${selected.includes(f)?"checked":""}> ${f}
+    </label>`).join("");
+  document.querySelectorAll(".facility-cb input").forEach(cb => {
+    cb.onchange = () => cb.closest(".facility-cb").classList.toggle("checked", cb.checked);
+  });
+}
+
+function selectedFacilities() {
+  return [...document.querySelectorAll("#facility-grid input:checked")].map(cb => cb.value);
+}
+
+function openAddModal() {
+  editingHallId = null;
+  document.getElementById("modal-title").textContent = "Add New Hall";
+  const form = document.getElementById("hall-form");
+  form.reset();
+  form.elements.status.disabled = false;
+  document.getElementById("status-edit-hint").style.display = "none";
+  document.getElementById("hall-photos-input").value = "";
+  hallFormPhotos = [];
+  renderHallFormPhotoPreviews();
+  customFacilities = [];
+  buildFacilityGrid([]);
+  document.getElementById("hall-modal").style.display = "flex";
+}
+
+async function openEdit(hallId) {
+  editingHallId = hallId;
+  document.getElementById("modal-title").textContent = "Edit Hall";
+  document.getElementById("hall-modal").style.display = "flex";
+  try {
+    const res = await api("GET", `/admin/halls/${hallId}`);
+    const h = res.data || res;
+    const form = document.getElementById("hall-form");
+    form.reset();
+    form.elements.status.disabled = true;
+    document.getElementById("status-edit-hint").style.display = "block";
+    document.getElementById("hall-photos-input").value = "";
+    hallFormPhotos = [];
+    renderHallFormPhotoPreviews();
+    ["name","hall_code","block_id","type","description","capacity","floor","area_sqft",
+     "building","seating_arrangement","buffer_minutes","status","special_instructions"].forEach(f => {
+      const el = form.elements[f];
+      if (el) el.value = h[f] || "";
+    });
+    buildFacilityGrid(h.facilities || []);
+  } catch(e) { toast(e.message, "error"); closeModal(); }
+}
+
+function closeModal() {
+  document.getElementById("hall-modal").style.display = "none";
+  editingHallId = null;
+  hallFormPhotos = [];
+  renderHallFormPhotoPreviews();
+}
+
+document.getElementById("add-hall-btn").onclick = openAddModal;
+document.getElementById("modal-close").onclick = closeModal;
+document.getElementById("modal-cancel").onclick = closeModal;
+document.getElementById("add-facility-btn").onclick = () => {
+  const inp = document.getElementById("custom-facility-input");
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!customFacilities.includes(val)) customFacilities.push(val);
+  const current = selectedFacilities();
+  current.push(val);
+  buildFacilityGrid([...new Set(current)]);
+  inp.value = "";
+};
+
+document.getElementById("hall-photos-input").onchange = event => {
+  hallFormPhotos = [...event.target.files];
+  renderHallFormPhotoPreviews();
+};
+
+function renderHallFormPhotoPreviews() {
+  hallFormPreviewUrls.forEach(url => URL.revokeObjectURL(url));
+  hallFormPreviewUrls = [];
+  const preview = document.getElementById("hall-photo-previews");
+  if (!preview) return;
+  preview.innerHTML = hallFormPhotos.map(file => {
+    const url = URL.createObjectURL(file);
+    hallFormPreviewUrls.push(url);
+    return `<div class="photo-preview-item"><img src="${url}" alt="Selected hall photo"></div>`;
+  }).join("");
+}
+
+document.getElementById("modal-save").onclick = async () => {
+  const form = document.getElementById("hall-form");
+  const data = Object.fromEntries(new FormData(form).entries());
+  const selectedPhotos = hallFormPhotos.slice();
+  data.facilities = selectedFacilities();
+  if (data.capacity) data.capacity = parseInt(data.capacity);
+  if (data.buffer_minutes) data.buffer_minutes = parseInt(data.buffer_minutes);
+  if (data.area_sqft) data.area_sqft = parseInt(data.area_sqft); else delete data.area_sqft;
+  if (data.block_id) data.block_id = parseInt(data.block_id);
+  if (!data.name || !data.block_id || !data.type || !data.capacity) { toast("Please fill all required fields.", "error"); return; }
+  document.getElementById("modal-save").disabled = true;
+  document.getElementById("modal-save").textContent = "Saving…";
+  try {
+    const creating = !editingHallId;
+    let hallId = editingHallId;
+    if (!creating) {
+      await api("PUT", `/admin/halls/${hallId}`, data);
+    } else {
+      const response = await api("POST", "/admin/halls", data);
+      hallId = (response.data || response).id;
+      editingHallId = hallId;
+      form.elements.status.disabled = true;
+      document.getElementById("status-edit-hint").style.display = "block";
+      document.getElementById("modal-title").textContent = "Finish Hall Setup";
+    }
+    if (selectedPhotos.length) await uploadHallPhotos(hallId, selectedPhotos);
+    toast(creating ? "Hall created successfully!" : "Hall saved successfully!", "success");
+    closeModal();
+    await loadDashboard();
+    await renderHallsView();
+  } catch(e) {
+    toast(e.message, "error");
+  } finally {
+    document.getElementById("modal-save").disabled = false;
+    document.getElementById("modal-save").textContent = "💾 Save Hall";
+  }
+};
+
+// ── Status modal ──────────────────────────────────────────
+function openStatusModal(hallId) {
+  statusManagerHallId = hallId;
+  const hall = allHalls.find(h => h.id === hallId);
+  document.getElementById("status-select").value = hall ? hall.status : "active";
+  document.getElementById("status-warning").style.display = "none";
+  statusConfirmMode = false;
+  document.getElementById("status-confirm").textContent = "Confirm Change";
+  document.getElementById("status-modal").style.display = "flex";
+}
+function closeStatusModal() {
+  document.getElementById("status-modal").style.display = "none";
+  statusConfirmMode = false;
+  document.getElementById("status-confirm").textContent = "Confirm Change";
+}
+document.getElementById("status-modal-close").onclick = closeStatusModal;
+document.getElementById("status-cancel").onclick = closeStatusModal;
+
+let statusConfirmMode = false;
+document.getElementById("status-select").onchange = () => {
+  statusConfirmMode = false;
+  document.getElementById("status-confirm").textContent = "Confirm Change";
+  document.getElementById("status-warning").style.display = "none";
+};
+document.getElementById("status-confirm").onclick = async () => {
+  const newStatus = document.getElementById("status-select").value;
+  try {
+    const res = await api("PUT", `/admin/halls/${statusManagerHallId}/status`, { status: newStatus, confirmed: statusConfirmMode });
+    const d = res.data || res;
+    if (d.warning) {
+      const wb = document.getElementById("status-warning");
+      wb.innerHTML = `<strong>⚠ Warning: ${d.future_bookings} upcoming approved booking(s)</strong><p>${d.message}</p>`;
+      wb.style.display = "block";
+      statusConfirmMode = true;
+      document.getElementById("status-confirm").textContent = "Proceed Anyway";
+      return;
+    }
+    toast(`Hall status changed to ${newStatus}`, "success");
+    document.getElementById("status-modal").style.display = "none";
+    statusConfirmMode = false;
+    document.getElementById("status-confirm").textContent = "Confirm Change";
+    await loadDashboard(); await renderHallsView();
+  } catch(e) { toast(e.message, "error"); }
+};
+
+// ── Photo manager ─────────────────────────────────────────
+async function openPhotoManager(hallId) {
+  photoManagerHallId = hallId;
+  pendingUploadFiles = [];
+  const hall = allHalls.find(h => h.id === hallId);
+  document.getElementById("photo-modal-title").textContent = `Photos — ${hall ? hall.name : ""}`;
+  document.getElementById("upload-preview").innerHTML = "";
+  document.getElementById("photo-modal").style.display = "flex";
+  await refreshExistingPhotos(hallId);
+}
+
+async function refreshExistingPhotos(hallId) {
+  try {
+    const res = await api("GET", `/admin/halls/${hallId}`);
+    const h = res.data || res;
+    const photos = h.photo_filenames || [];
+    const grid = document.getElementById("existing-photo-grid");
+    if (!photos.length) { grid.innerHTML = '<p style="color:var(--muted);font-size:13px">No photos uploaded yet.</p>'; return; }
+    grid.innerHTML = photos.map(fn => `
+      <div class="gallery-item">
+        <img src="/api/admin/hall-photos/${fn}" alt="Hall photo" loading="lazy">
+        <button class="gallery-delete" onclick="deletePhoto(${hallId},'${fn}')">✕</button>
+      </div>`).join("");
+  } catch(e) { toast(e.message, "error"); }
+}
+
+async function deletePhoto(hallId, filename) {
+  if (!confirm("Remove this photo?")) return;
+  try {
+    await api("DELETE", `/admin/halls/${hallId}/photos/${filename}`);
+    toast("Photo removed.", "success");
+    await refreshExistingPhotos(hallId);
+    await renderHallsView();
+  } catch(e) { toast(e.message, "error"); }
+}
+
+document.getElementById("photo-upload-input").onchange = e => {
+  pendingUploadFiles = [...e.target.files];
+  renderUploadPreviews();
+};
+// Drag and drop
+const dropZone = document.getElementById("photo-drop-zone");
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+dropZone.addEventListener("drop", e => {
+  e.preventDefault(); dropZone.classList.remove("drag-over");
+  pendingUploadFiles = [...e.dataTransfer.files].filter(f => f.type.startsWith("image/"));
+  renderUploadPreviews();
+});
+
+function renderUploadPreviews() {
+  const grid = document.getElementById("upload-preview");
+  grid.innerHTML = pendingUploadFiles.map((f, i) => `
+    <div class="photo-preview-item">
+      <img src="${URL.createObjectURL(f)}" alt="${f.name}">
+      <button class="photo-preview-remove" onclick="removePreview(${i})">✕</button>
+    </div>`).join("");
+}
+function removePreview(i) {
+  pendingUploadFiles.splice(i, 1);
+  renderUploadPreviews();
+}
+
+document.getElementById("upload-submit-btn").onclick = async () => {
+  if (!pendingUploadFiles.length) { toast("Select at least one photo to upload.", "error"); return; }
+  const btn = document.getElementById("upload-submit-btn");
+  btn.disabled = true; btn.textContent = "Uploading…";
+  try {
+    const result = await uploadHallPhotos(photoManagerHallId, pendingUploadFiles);
+    toast(`${result.added||0} photo(s) uploaded!`, "success");
+    pendingUploadFiles = [];
+    document.getElementById("upload-preview").innerHTML = "";
+    document.getElementById("photo-upload-input").value = "";
+    await refreshExistingPhotos(photoManagerHallId);
+    await renderHallsView();
+  } catch(e) { toast(e.message, "error"); }
+  finally { btn.disabled = false; btn.textContent = "📤 Upload Selected"; }
+};
+
+document.getElementById("photo-modal-close").onclick = () => { document.getElementById("photo-modal").style.display = "none"; };
+document.getElementById("photo-modal-close2").onclick = () => { document.getElementById("photo-modal").style.display = "none"; };
+
+// ── Detail modal ──────────────────────────────────────────
+async function openDetail(hallId) {
+  document.getElementById("detail-modal").style.display = "flex";
+  document.getElementById("detail-modal-body").innerHTML = '<div class="spinner"></div>';
+  document.getElementById("detail-pdf-link").href = `/api/admin/halls/${hallId}/pdf`;
+  try {
+    const res = await api("GET", `/admin/halls/${hallId}`);
+    const h = res.data || res;
+    document.getElementById("detail-modal-title").textContent = h.name;
+    const stats = h.booking_stats || {};
+    const photoHtml = (h.photo_filenames||[]).length
+      ? `<div class="photo-gallery">${(h.photo_filenames||[]).map(fn=>`<div class="gallery-item"><img src="/api/admin/hall-photos/${fn}" alt="" loading="lazy"></div>`).join("")}</div>`
+      : '<p style="color:var(--muted);font-size:13px">No photos uploaded.</p>';
+    document.getElementById("detail-modal-body").innerHTML = `
+      <div class="detail-layout">
+        <div>
+          <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+            ${statusBadge(h.status)}
+            <span class="tag tag-type">${typeLabel(h.type)}</span>
+            ${h.hall_code?`<span class="tag">Code: ${h.hall_code}</span>`:""}
+          </div>
+          <div class="detail-section">Location</div>
+          <div class="detail-label">Block / Building</div><div class="detail-value">${h.block_name}${h.building?" — "+h.building:""}</div>
+          <div class="detail-label">Floor</div><div class="detail-value">${h.floor||"Ground Floor"}</div>
+          <div class="detail-section">Capacity & Layout</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
+            <div><div class="detail-label">Seating Capacity</div><div class="detail-value">${cap(h.capacity)} persons</div></div>
+            <div><div class="detail-label">Arrangement</div><div class="detail-value">${typeLabel(h.seating_arrangement||"Flexible")}</div></div>
+            <div><div class="detail-label">Total Area</div><div class="detail-value">${h.area_sqft?(h.area_sqft.toLocaleString()+" sq ft"):"—"}</div></div>
+          </div>
+          <div class="detail-label">Buffer Between Bookings</div><div class="detail-value">${h.buffer_minutes||0} minutes</div>
+          ${h.description?`<div class="detail-section">Description</div><div style="font-size:14px;color:var(--text);line-height:1.6;margin-bottom:14px">${h.description}</div>`:""}
+          ${h.special_instructions?`<div class="detail-section">Special Instructions</div><div style="font-size:13px;color:#78350f;background:#fffbeb;border:1px solid #fed7aa;border-radius:8px;padding:12px;margin-bottom:14px">${h.special_instructions}</div>`:""}
+          <div class="detail-section">Facilities (${(h.facilities||[]).length})</div>
+          <div class="facility-tags">${(h.facilities||[]).length?h.facilities.map(f=>`<span class="facility-tag">${f}</span>`).join(""):'<span style="color:var(--muted)">None listed</span>'}</div>
+          <div class="detail-section">Booking Statistics</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+            ${["APPROVED","PENDING_HOD","PENDING_ADMIN","REJECTED_BY_HOD","REJECTED_BY_ADMIN","CANCELLED"].map(s=>`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px;text-align:center"><div style="font-size:18px;font-weight:750">${stats[s]||0}</div><div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${s.replace(/_/g," ")}</div></div>`).join("")}
+          </div>
+        </div>
+        <div>
+          <div class="detail-card">
+            <div class="detail-section" style="margin-top:0">Photos (${(h.photo_filenames||[]).length})</div>
+            ${photoHtml}
+            <div style="margin-top:12px">
+              <a class="btn btn-primary btn-sm" href="/api/admin/halls/${hallId}/pdf" target="_blank" style="width:100%;justify-content:center;display:flex">📄 Download / View PDF</a>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  } catch(e) { document.getElementById("detail-modal-body").innerHTML = `<p style="color:var(--red)">${e.message}</p>`; }
+}
+document.getElementById("detail-modal-close").onclick = () => { document.getElementById("detail-modal").style.display = "none"; };
+
+// ── Nav links ─────────────────────────────────────────────
+document.querySelectorAll(".nav a[data-view]").forEach(a => {
+  a.onclick = e => {
+    e.preventDefault();
+    document.querySelectorAll(".nav a").forEach(x => x.classList.remove("active"));
+    a.classList.add("active");
+    if (a.dataset.view === "add") openAddModal();
+    else renderHallsView();
+  };
+});
+
+// ── Close modals on overlay click ──────────────────────────
+["hall-modal","status-modal","photo-modal","detail-modal"].forEach(id => {
+  document.getElementById(id).addEventListener("click", e => {
+    if (e.target !== document.getElementById(id)) return;
+    if (id === "status-modal") closeStatusModal();
+    else document.getElementById(id).style.display = "none";
+  });
+});
+
+// ── Boot ──────────────────────────────────────────────────
+(async () => {
+  const authed = await checkAuth();
+  if (authed) initApp();
+})();
+</script>
+</body>
+</html>
