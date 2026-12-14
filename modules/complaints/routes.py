@@ -1577,6 +1577,39 @@ def list_complaints():
     )
 
 
+@complaints_bp.route("/notifications/<notification_id>/open", methods=["POST"])
+@roles_required(*ALL_ROLES)
+def open_complaint_notification(notification_id):
+    notification_oid = _as_oid_or_400(notification_id)
+    notification = notifications_collection.find_one({
+        "_id": notification_oid,
+        "recipient_id": g.current_user["_id"],
+        "module": "complaints",
+    })
+    if not notification:
+        abort(404)
+
+    reference_id = notification.get("reference_id")
+    if reference_id is None:
+        target_url = url_for("complaints.list_complaints")
+    else:
+        complaint_oid = _as_oid_or_400(reference_id)
+        complaint = complaints.find_one({"_id": complaint_oid})
+        if not complaint or not _can_view(g.current_user, complaint):
+            abort(404)
+        target_url = url_for("complaints.list_complaints", detail=complaint_oid)
+
+    notifications_collection.update_one(
+        {
+            "_id": notification_oid,
+            "recipient_id": g.current_user["_id"],
+            "module": "complaints",
+        },
+        {"$set": {"is_read": True, "read_at": _utcnow()}},
+    )
+    return redirect(target_url)
+
+
 @complaints_bp.route("/raise", methods=["GET", "POST"])
 @roles_required(*ALL_ROLES)
 def raise_complaint():

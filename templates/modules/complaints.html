@@ -10,7 +10,8 @@
 <style>
 .cx-notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:320px;background:#fff;border:1px solid var(--cx-border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:50;display:none;max-height:400px;overflow-y:auto}
 .cx-notif-panel.open{display:block}
-.cx-notif-item{display:block;padding:10px 14px;border-bottom:1px solid #f1f5f9;text-decoration:none;color:inherit}
+.cx-notif-item{display:block;width:100%;padding:10px 14px;border:0;border-bottom:1px solid #f1f5f9;background:transparent;text-align:left;text-decoration:none;color:inherit;font:inherit;cursor:pointer}
+.cx-notif-form{margin:0}
 .cx-notif-item:hover{background:#f8fafc}
 .cx-notif-title{display:block;font-size:13px;font-weight:650;color:var(--cx-text)}
 .cx-notif-msg{display:block;font-size:12px;color:var(--cx-muted-color);margin-top:2px}
@@ -280,11 +281,14 @@
           <div class="cx-notif-panel" id="notif-panel">
             <div style="padding:12px 14px;border-bottom:1px solid var(--cx-border);font-weight:650;font-size:13px">Notifications</div>
             {% for n in user_notifications %}
-            <a href="{{ n.target_url or url_for('complaints.list_complaints') }}" class="cx-notif-item">
-              <span class="cx-notif-title">{{ n.title }}</span>
-              <span class="cx-notif-msg">{{ n.message }}</span>
-              <span class="cx-notif-time">{{ n.created_at.strftime('%d %b, %H:%M') if n.created_at else '' }}</span>
-            </a>
+            <form method="post" action="{{ url_for('complaints.open_complaint_notification', notification_id=n._id) }}" class="cx-notif-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="cx-notif-item">
+                <span class="cx-notif-title">{{ n.title }}</span>
+                <span class="cx-notif-msg">{{ n.message }}</span>
+                <span class="cx-notif-time">{{ n.created_at.strftime('%d %b, %H:%M') if n.created_at else '' }}</span>
+              </button>
+            </form>
             {% else %}
             <div style="padding:14px;color:var(--cx-muted-color);font-size:13px">No recent notifications.</div>
             {% endfor %}
