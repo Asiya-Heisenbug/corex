@@ -1,9 +1,0 @@
-__pycache__/
-*.pyc
-.env
-data/*.db
-data/*.db-*
-data/hall_photos/
-.pytest_cache/
-venv/
-.venv/
