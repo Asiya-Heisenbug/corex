@@ -36,7 +36,7 @@ MENU = [
     },
     {
         "label": "Hall Booking",
-        "endpoint": "hall_booking",
+        "endpoint": "hall_booking.index",
         "icon": "HB",
         "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, EVENT_COORDINATOR),
         "description": "Request halls, check availability, and track approvals.",
