@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ current_page_title }} · Gate Pass · COREX</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
+  <style>
+    .gp-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .gp-admin-table{width:100%;border-collapse:collapse;font-size:13px}
+    .gp-admin-table th,.gp-admin-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--cx-border,#e6e9ef);vertical-align:top}
+    .gp-admin-table th{color:var(--cx-muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+    .gp-admin-table-wrap{overflow:auto}
+    .gp-admin-form{display:grid;gap:12px}
+    .gp-admin-form label{display:grid;gap:5px}
+    .gp-admin-form input[type=checkbox]{accent-color:#5146c8;height:16px;margin:0;min-height:16px;padding:0;width:16px}
+    .gp-admin-checkbox{align-items:center;display:flex!important;gap:9px!important;min-height:38px}
+    .gp-admin-form input,.gp-admin-form select,.gp-admin-form textarea{max-width:100%}
+    .gp-admin-inline{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+    .gp-admin-inline>*{flex:1}
+    .gp-admin-muted{color:var(--cx-muted);font-size:12px}
+    .gp-admin-badge{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf2ff;font-size:11px}
+    .gp-admin-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .gp-admin-output{min-height:18px;color:var(--cx-muted);font-size:12px}
+    .gp-admin-nav a[aria-current=page]{font-weight:700;background:rgba(255,255,255,.12)}
+    @media(max-width:760px){.gp-admin-grid{grid-template-columns:1fr}.gp-admin-table{min-width:720px}}
+  </style>
+</head>
+<body class="gp-admin-page">
+{% set page_titles = {'overview':'Gate Pass Administration','passes':'All Gate Passes','pending':'Pending Approvals','outside':'Currently Outside','lookup':'Pass Lookup & Verification','activity':'Gate Activity','approvers':'Approver Management','checkpoints':'Gate & Security','settings':'Gate Pass Settings','reports':'Reports & Analytics','workflows':'Approval Workflow','permissions':'Role & Permissions','security':'Security & Verification','policies':'Gate Pass Policies','audit':'Audit Logs','notifications':'System Notifications','system-settings':'System Settings'} %}
+{% set page_descriptions = {'overview':'Monitor approval performance, campus movement, and pass activity.','passes':'Search and inspect gate pass requests visible to your role.','pending':'Track requests waiting for an authorized approver.','outside':'Monitor passes with an exit recorded and no return movement.','lookup':'Find a pass and inspect its validity and movement history.','activity':'Review gate movements and QR verification attempts.','approvers':'Manage existing COREX accounts assigned to approval stages.','checkpoints':'Configure gate locations, geofences, and assigned security accounts.','settings':'Review the operational Gate Pass configuration.','reports':'Explore database-backed Gate Pass metrics and export records.','workflows':'Design and safely publish the ordered approval sequence.','permissions':'Assign scoped Gate Pass capabilities to Campus Admin, Faculty, and HOD roles.','security':'Review QR verification and geofence enforcement.','policies':'Manage versioned Gate Pass policies.','audit':'Inspect administrative changes and their reasons.','notifications':'Control existing Gate Pass notification events.','system-settings':'Review global system configuration.'} %}
+{% set current_page_title = ('Assigned Gate Passes' if role_label == 'Faculty' else 'Department Gate Passes') if section == 'passes' and role_label in ['Faculty','HOD'] else page_titles.get(section, section|replace('-', ' ')|title) %}
+<div class="cx-app">
+  <aside class="cx-sidebar" id="gate-sidebar">
+    <a class="cx-brand" href="{{ url_for('gate.admin_workspace', section=workspace_home_section) }}">
+      <span class="cx-brand-mark">GP</span><span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate Pass Administration</span></span>
+    </a>
+    <span class="cx-nav-label">{{ role_label }}</span>
+    <nav class="cx-nav gp-admin-nav">
+      {% for key,label in sections %}
+      <a href="{{ url_for('gate.admin_workspace', section=key) }}" title="{{ label }}" {% if section == key %}aria-current="page"{% endif %}><span class="gp-admin-nav-icon" aria-hidden="true">{{ {'overview':'OV','passes':'GP','pending':'PQ','outside':'OUT','lookup':'ID','activity':'ACT','approvers':'AP','checkpoints':'GT','settings':'SET','reports':'REP','workflows':'WF','permissions':'ACL','security':'SEC','policies':'POL','audit':'LOG','notifications':'NTF','system-settings':'SYS'}.get(key,'GP') }}</span><span class="cx-nav-text">{{ label }}</span></a>
+      {% endfor %}
+      <a href="{{ url_for('gate.gate_passes_page') }}"><span class="cx-nav-text">Requester workspace</span></a>
+      <a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Gate activity</span></a>
+    </nav>
+    <div class="cx-sidebar-bottom"><span class="cx-role-chip">{{ role_label }}</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button></div>
+  </aside>
+  <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
+  <main class="cx-main">
+    <header class="cx-topbar">
+      <div style="align-items:center;display:flex;gap:12px">
+        <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        <div class="cx-topbar-title"><h1>{{ current_page_title }}</h1><p>{{ page_descriptions.get(section, 'Gate Pass operations and administration.') }}</p></div>
+      </div>
+      <div class="cx-topbar-actions"><span class="gp-admin-role">{{ role_label|upper }}</span><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
+    </header>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
+    <nav class="gp-admin-breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('gate.admin_workspace', section=workspace_home_section) }}">Gate Pass</a><span aria-hidden="true">/</span><span>{{ current_page_title }}</span></nav>
+    <div class="gp-admin-heading">
+      <div class="gp-admin-page-intro"><span class="gp-admin-page-intro-mark" aria-hidden="true">GP</span><div><h2>{{ current_page_title }}</h2><p>{% if is_super_admin %}{{ page_descriptions.get(section, 'System-wide Gate Pass administration.') }}{% elif role_label == 'Faculty' %}Faculty-scoped requests assigned to your account.{% elif role_label == 'HOD' %}Department-scoped requests and approvals.{% else %}Campus-scoped operations. Global configuration remains protected.{% endif %}</p></div></div>
+      {% if section in ['passes','reports'] and can_export_reports %}<a class="cx-btn" href="{{ url_for('gate.admin_reports_csv') }}">Export CSV</a>{% elif section == 'audit' and can_export_reports %}<a class="cx-btn" href="{{ url_for('gate.admin_audit_csv') }}">Export audit CSV</a>{% endif %}
+    </div>
+
+    {% if section in ['passes','pending','outside','reports'] %}
+    <form class="cx-card cx-card-pad gp-filter-panel cx-section" method="get">
+      <div class="gp-filter-main {% if section in ['pending','outside'] %}gp-filter-compact{% endif %}">
+        <label class="gp-filter-search">Search passes<input name="q" value="{{ data.filters.get('q','') }}" placeholder="Pass number, student, register number or destination"></label>
+        {% if section != 'outside' %}        {% if section != 'pending' %}<label>Status<select name="status"><option value="">All statuses</option>{% for status in ['PENDING','APPROVED','OUT','RETURNED','REJECTED','CANCELLED','REVOKED','EXPIRED','OVERDUE'] %}<option value="{{ status }}" {% if data.filters.get('status') == status %}selected{% endif %}>{{ status.replace('_',' ')|title }}</option>{% endfor %}</select></label>{% endif %}{% endif %}
+        <label>{% if section == 'outside' %}Exit from{% else %}Departure from{% endif %}<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label>
+        <label>{% if section == 'outside' %}Exit to{% else %}Departure to{% endif %}<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label>
+        <button type="submit">Apply filters</button>
+      </div>
+      <details class="gp-filter-advanced" {% if data.filters.get('department_id') or data.filters.get('reason_type') or data.filters.get('destination') or data.filters.get('approval_stage') or data.filters.get('assigned_approver') or data.filters.get('waiting_hours') or data.filters.get('submitted_from') or data.filters.get('actual_exit_from') or data.filters.get('actual_return_from') or data.filters.get('overdue') or data.filters.get('sort_by') %}open{% endif %}>
+        <summary>Advanced filters <span>Refine by approval, request, movement, or sorting criteria</span></summary>
+        <div class="gp-filter-grid">
+          {% if data.departments is defined %}<label>Department<select name="department_id"><option value="">All departments</option>{% for department in data.departments %}<option value="{{ department._id }}" {% if data.filters.get('department_id') == department._id|string %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></label>{% endif %}
+          <label>Reason category<select name="reason_type"><option value="">All categories</option>{% for reason in data.settings.reason_types %}<option value="{{ reason }}" {% if data.filters.get('reason_type') == reason %}selected{% endif %}>{{ reason }}</option>{% endfor %}</select></label>
+          <label>Destination contains<input name="destination" value="{{ data.filters.get('destination','') }}" placeholder="Search destination"></label>
+          {% if section != 'outside' %}<label>Approval stage<select name="approval_stage"><option value="">All stages</option>{% for level,label in [('FACULTY','Faculty'),('HOD','HOD'),('CAMPUS_ADMIN','Campus Admin')] %}<option value="{{ level }}" {% if data.filters.get('approval_stage') == level %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <label>Current approver<input name="assigned_approver" value="{{ data.filters.get('assigned_approver','') }}" placeholder="Name, email or account ID"></label>
+          <label>Waiting at least (hours)<input type="number" min="0" max="8760" name="waiting_hours" value="{{ data.filters.get('waiting_hours','') }}"></label>{% endif %}
+          {% if section != 'outside' %}<label>Submitted from<input type="date" name="submitted_from" value="{{ data.filters.get('submitted_from','') }}"></label><label>Submitted to<input type="date" name="submitted_to" value="{{ data.filters.get('submitted_to','') }}"></label>{% endif %}
+          {% if section != 'outside' %}<label>Actual exit from<input type="date" name="actual_exit_from" value="{{ data.filters.get('actual_exit_from','') }}"></label><label>Actual exit to<input type="date" name="actual_exit_to" value="{{ data.filters.get('actual_exit_to','') }}"></label><label>Actual return from<input type="date" name="actual_return_from" value="{{ data.filters.get('actual_return_from','') }}"></label><label>Actual return to<input type="date" name="actual_return_to" value="{{ data.filters.get('actual_return_to','') }}"></label>{% endif %}
+          {% if section == 'outside' %}<label class="gp-filter-checkbox"><input type="checkbox" name="overdue" value="true" {% if data.filters.get('overdue') in ['true','1','yes'] %}checked{% endif %}> Overdue only</label>{% endif %}
+          <label>Sort by<select name="sort_by">{% if section == 'outside' %}{% for key,label in [('actual_exit','Exit time'),('expected_return','Expected return'),('pass_no','Pass number')] %}<option value="{{ key }}" {% if data.filters.get('sort_by') == key %}selected{% endif %}>{{ label }}</option>{% endfor %}{% else %}{% for key,label in [('submitted','Submission time'),('departure','Departure time'),('expected_return','Expected return'),('status','Status'),('pass_no','Pass number')] %}<option value="{{ key }}" {% if data.filters.get('sort_by') == key %}selected{% endif %}>{{ label }}</option>{% endfor %}{% endif %}</select></label>
+          <label>Direction<select name="sort_order"><option value="desc" {% if data.filters.get('sort_order','desc') == 'desc' %}selected{% endif %}>Newest / descending</option><option value="asc" {% if data.filters.get('sort_order') == 'asc' %}selected{% endif %}>Oldest / ascending</option></select></label>
+        </div>
+      </details>
+      <div class="gp-filter-footer"><span>{{ data.result.total if data.result is defined else (data.report.passes.total if data.report.passes.total is not none else 0) }} matching records · filters run against authorized database records</span><a href="{{ url_for('gate.admin_workspace',section=section) }}">Clear all</a></div>
+    </form>
+    {% set active_filter_labels = [('q','Search'),('status','Status'),('from','From'),('to','To'),('department_id','Department'),('reason_type','Reason'),('destination','Destination'),('approval_stage','Stage'),('assigned_approver','Approver'),('waiting_hours','Waiting hours'),('submitted_from','Submitted from'),('submitted_to','Submitted to'),('actual_exit_from','Exit from'),('actual_exit_to','Exit to'),('actual_return_from','Return from'),('actual_return_to','Return to'),('overdue','Overdue'),('sort_by','Sort')] %}
+    {% if data.filters %}
+    <div class="gp-filter-chips" aria-label="Active filters">{% for key,label in active_filter_labels if data.filters.get(key) %}<span class="gp-filter-chip">{{ label }}: {{ data.filters.get(key)|replace('_',' ') }}<a href="{{ data.clear_filter_urls.get(key,url_for('gate.admin_workspace',section=section)) }}" aria-label="Remove {{ label }} filter">×</a></span>{% endfor %}</div>
+    {% endif %}
+    {% endif %}
+
+    {% if section == 'overview' %}
+      {% set stats=data.stats %}
+      <section class="gp-admin-kpis" aria-label="Gate Pass operational metrics">
+        {% for label,key,note,href in [
+          ('Total requests','total','All matching pass records',url_for('gate.admin_workspace',section='passes')),
+          ('Pending approvals','pending','Waiting on an approver',url_for('gate.admin_workspace',section='pending')),
+          ('Approved today','approved_today','Approval decisions recorded today',url_for('gate.admin_workspace',section='passes',status='APPROVED')),
+          ('Currently outside','outside','Exit recorded; no return yet',url_for('gate.admin_workspace',section='outside')),
+          ('Returned today','returns_today','Return movements today',url_for('gate.admin_workspace',section='activity',type='return')),
+          ('Overdue returns','overdue','Outside beyond the configured grace period',url_for('gate.admin_workspace',section='outside',overdue='true'))
+        ] %}
+        <a class="cx-card gp-admin-kpi" href="{{ href }}"><div class="gp-admin-kpi-top"><span class="gp-admin-kpi-label">{{ label }}</span><span class="gp-admin-kpi-icon" aria-hidden="true">{{ loop.index }}</span></div><strong class="gp-admin-kpi-value">{{ stats.get(key,0) }}</strong><span class="gp-admin-kpi-note">{{ note }}</span></a>
+        {% endfor %}
+      </section>
+      <section class="gp-admin-dashboard-grid">
+        <article class="cx-card cx-card-pad"><div class="cx-section-heading"><div><h3>Request trend</h3><p class="gp-admin-muted">Requests created by month · last 180 days</p></div></div>
+          {% if data.analytics.monthly %}{% set peak=data.analytics.monthly|map(attribute='requests')|max %}<div class="gp-admin-bars">{% for row in data.analytics.monthly %}<div class="gp-admin-bar-row"><span class="gp-admin-bar-label">{{ row._id }}</span><span class="gp-admin-bar-track" role="img" aria-label="{{ row.requests }} requests"><span class="gp-admin-bar-fill" style="width:{{ (row.requests*100/peak)|round|int if peak else 0 }}%"></span></span><strong class="gp-admin-bar-value">{{ row.requests }}</strong></div>{% endfor %}</div>{% else %}<div class="gp-admin-empty">No request records in this period.</div>{% endif %}
+        </article>
+        <article class="cx-card cx-card-pad"><div class="cx-section-heading"><div><h3>Approval performance</h3><p class="gp-admin-muted">Based on recorded request and decision timestamps</p></div></div>
+          <div class="gp-admin-stage-list"><div class="gp-admin-stage-row"><span class="gp-admin-bar-label">Average first decision</span><strong>{{ data.analytics.average_approval_hours if data.analytics.average_approval_hours is not none else '—' }}{% if data.analytics.average_approval_hours is not none %} h{% endif %}</strong></div><div class="gp-admin-stage-row"><span class="gp-admin-bar-label">QR verification success</span><strong>{{ stats.verification_success_rate if stats.verification_success_rate is not none else '—' }}{% if stats.verification_success_rate is not none %}%{% endif %}</strong></div><p class="gp-admin-muted">No comparison percentages are shown because a comparable historical baseline is not configured.</p></div>
+        </article>
+      </section>
+      <section class="gp-admin-dashboard-grid">
+        <article class="cx-card cx-card-pad"><div class="cx-section-heading"><div><h3>Approval bottlenecks</h3><p class="gp-admin-muted">Current pending count by configured approval stage; waiting age is the oldest matching request.</p></div><a href="{{ url_for('gate.admin_workspace',section='pending') }}">Review queue</a></div>
+          {% set pending_stages=data.pending_stages|default([]) %}{% set pending_peak=pending_stages|map(attribute='count')|max if pending_stages else 0 %}
+          {% if pending_stages %}<div class="gp-admin-stage-list">{% for row in pending_stages %}<div><div class="gp-admin-stage-row"><span class="gp-admin-bar-label">{{ row.label }}</span><span class="gp-admin-bar-track" role="img" aria-label="{{ row.count }} pending requests"><span class="gp-admin-bar-fill" style="width:{{ (row.count*100/pending_peak)|round|int if pending_peak else 0 }}%"></span></span><strong class="gp-admin-bar-value">{{ row.count }}</strong><span class="gp-admin-stage-wait">{% if row.oldest_waiting_hours is not none %}Oldest waiting {{ row.oldest_waiting_hours }} hours{% else %}No request currently waiting{% endif %}</span></div>{% endfor %}</div>{% else %}<div class="gp-admin-empty">No pending-stage data is available.</div>{% endif %}
+        </article>
+        <article class="cx-card cx-card-pad"><div class="cx-section-heading"><div><h3>Requests by reason</h3><p class="gp-admin-muted">Actual request categories in the selected analytics period.</p></div></div>
+          {% if data.analytics.reasons %}{% set reason_peak=data.analytics.reasons|map(attribute='count')|max %}<div class="gp-admin-bars">{% for row in data.analytics.reasons %}<div class="gp-admin-bar-row"><span class="gp-admin-bar-label">{{ row.label }}</span><span class="gp-admin-bar-track" role="img" aria-label="{{ row.count }} requests"><span class="gp-admin-bar-fill" style="width:{{ (row.count*100/reason_peak)|round|int if reason_peak else 0 }}%"></span></span><strong class="gp-admin-bar-value">{{ row.count }}</strong></div>{% endfor %}</div>{% else %}<div class="gp-admin-empty">No reason data available.</div>{% endif %}
+        </article>
+      </section>
+      <section class="cx-card cx-card-pad cx-section"><div class="cx-section-heading"><h3>Overdue returns</h3><a href="{{ url_for('gate.admin_workspace', section='outside', overdue='true') }}">View all</a></div>
+        <div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Student</th><th>Pass</th><th>Department</th><th>Expected return</th><th>Status</th></tr></thead><tbody>
+        {% for row in data.overdue_passes %}<tr><td>{{ row.student_name }}<br><span class="gp-admin-muted">{{ row.reg_no or '' }}</span></td><td><a href="{{ url_for('gate.pass_detail', pass_id=row.id) }}">{{ row.pass_no }}</a></td><td>{{ row.department }}</td><td>{{ row.to_time_display }}</td><td><span class="gp-admin-badge">{{ row.status }}</span></td></tr>{% else %}<tr><td colspan="5">No overdue students currently outside.</td></tr>{% endfor %}
+        </tbody></table></div>
+      </section>
+      <section class="cx-card cx-card-pad cx-section"><div class="cx-section-heading"><div><h3>Recent gate activity</h3><p class="gp-admin-muted">Latest recorded exit and return movements in your authorized scope.</p></div><a href="{{ url_for('gate.admin_workspace',section='activity') }}">View activity</a></div>
+        {% if data.recent_activity %}<div class="gp-admin-activity-list">{% for row in data.recent_activity %}<div class="gp-admin-activity-row"><div><strong>{{ row.student_name }} · {{ row.type|title }} recorded</strong><p>{{ row.pass_no }} · {{ row.gate or 'Checkpoint not specified' }} · {{ row.security_name }}</p></div><time>{{ row.at_display }}</time></div>{% endfor %}</div>{% else %}<div class="gp-admin-empty">Gate movements will appear here after Security confirms an exit or return.</div>{% endif %}
+      </section>
+    {% elif section in ['passes','pending','outside'] %}
+      {% set result=data.result %}
+      <section class="cx-card cx-card-pad">
+        <div class="cx-section-heading"><div><h3>{{ result.total }} matching requests</h3><p class="gp-admin-muted">A request is not counted as outside until an EXIT movement has been recorded.</p></div></div>
+        <div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Pass / student</th><th>Department</th>{% if section == 'pending' %}<th>Waiting stage / approver</th>{% endif %}<th>Reason & destination</th><th>Departure</th><th>Expected return</th>{% if section == 'pending' %}<th>Waiting</th>{% endif %}<th>Status</th><th>Actions</th></tr></thead><tbody>
+        {% for row in result['items'] %}<tr><td><a href="{{ url_for('gate.pass_detail', pass_id=row.id) }}">{{ row.pass_no }}</a><br>{{ row.student_name }}<br><span class="gp-admin-muted">{{ row.reg_no or '' }}</span></td><td>{{ row.department }}</td>{% if section == 'pending' %}<td>{{ row.approval_stage|replace('_',' ')|title if row.approval_stage else 'Unassigned' }}<br><span class="gp-admin-muted">{{ row.assigned_approver_name or 'Unassigned' }}</span></td>{% endif %}<td>{{ row.reason_type or 'Other' }} · {{ row.destination }}</td><td>{{ row.from_time_display }}</td><td>{{ row.to_time_display }}</td>{% if section == 'pending' %}<td><span class="gp-admin-badge {% if row.delayed %}gp-admin-badge-overdue{% endif %}">{{ (row.waiting_minutes // 60) }}h {{ (row.waiting_minutes % 60) }}m</span>{% if row.delayed %}<br><span class="gp-admin-muted">Over 24 hours</span>{% endif %}</td>{% endif %}<td><span class="gp-admin-badge">{{ row.status }}</span>{% if section != 'pending' and row.status.startswith('PENDING') %}<br><span class="gp-admin-muted">{{ row.approval_stage|replace('_',' ')|title }} · {{ row.assigned_approver_name or 'Unassigned' }}</span>{% endif %}</td><td><a href="{{ url_for('gate.pass_detail', pass_id=row.id) }}">Inspect</a>{% if row.status.startswith('PENDING') and can_manage_approvers %}<details><summary>Reassign</summary><form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_reassign_api', pass_id=row.id) }}" data-method="POST"><label>Approver ID<input name="approver_id" required></label><label>Reason<input name="reason" required maxlength="300"></label><button type="submit">Reassign</button><output class="gp-admin-output"></output></form></details>{% endif %}</td></tr>{% else %}<tr><td colspan="{{ 9 if section == 'pending' else 7 }}">No matching requests.</td></tr>{% endfor %}
+        </tbody></table></div>
+        <div class="gp-admin-actions"><p class="gp-admin-muted">Showing {{ result['items']|length }} of {{ result.total }} records.</p>{% if data.previous_url %}<a class="cx-btn secondary" href="{{ data.previous_url }}">Previous</a>{% endif %}{% if data.next_url %}<a class="cx-btn secondary" href="{{ data.next_url }}">Next</a>{% endif %}</div>
+      </section>
+    {% elif section == 'lookup' %}
+      <form class="cx-card cx-card-pad gp-admin-inline cx-section" method="get"><label>Pass ID, student name or register number<input name="q" value="{{ data.filters.get('q','') }}" minlength="2" required></label><button type="submit">Search</button></form>
+      <section class="cx-card cx-card-pad"><h3>Search results</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Pass</th><th>Student</th><th>Department</th><th>Status</th><th>QR validity</th><th>Movement</th><th>Validity window</th><th></th></tr></thead><tbody>
+      {% for row in data.results %}<tr><td>{{ row.pass_no }}</td><td>{{ row.student_name }}<br>{{ row.reg_no or '' }}</td><td>{{ row.department }}</td><td>{{ row.status }}</td><td>{{ row.token_validity }}</td><td>Exit {{ row.exit_at_display or '—' }}<br>Return {{ row.return_at_display or '—' }}</td><td>{{ row.from_time_display }} – {{ row.to_time_display }}</td><td><a href="{{ url_for('gate.pass_detail', pass_id=row.id) }}">Inspect history</a></td></tr>{% else %}<tr><td colspan="8">Search by a pass number, student name, or register number.</td></tr>{% endfor %}
+      </tbody></table></div></section>
+    {% elif section == 'activity' %}
+      <form class="cx-card cx-card-pad gp-admin-inline cx-section" method="get"><label>Search<input name="q" value="{{ data.filters.get('q','') }}" placeholder="Pass, student or register number"></label><label>Movement<select name="type"><option value="">All movements</option><option value="exit" {% if data.filters.get('type') == 'exit' %}selected{% endif %}>Exit</option><option value="return" {% if data.filters.get('type') == 'return' %}selected{% endif %}>Return</option></select></label><label>Verification result<select name="success"><option value="">All results</option><option value="true" {% if data.filters.get('success') == 'true' %}selected{% endif %}>Success</option><option value="false" {% if data.filters.get('success') == 'false' %}selected{% endif %}>Failed</option></select></label><label>Checkpoint<input name="gate" value="{{ data.filters.get('gate','') }}"></label><label>Security user ID<input name="security_id" value="{{ data.filters.get('security_id','') }}"></label><label>Department<select name="department_id"><option value="">All departments</option>{% for department in data.departments %}<option value="{{ department._id }}" {% if data.filters.get('department_id') == department._id|string %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></label><label>From<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label><label>To<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label><button type="submit">Filter activity</button></form>
+      <section class="cx-card cx-card-pad cx-section"><h3>Recorded gate transactions</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Time</th><th>Student</th><th>Pass</th><th>Movement</th><th>Checkpoint</th><th>Security</th><th>Verification</th></tr></thead><tbody>
+      {% for row in data.activity %}<tr><td>{{ row.at_display }}</td><td>{{ row.student_name }}<br>{{ row.reg_no or '' }}</td><td>{{ row.pass_no }}</td><td>{{ row.type|title }}</td><td>{{ row.gate or '—' }}</td><td>{{ row.security_name }}</td><td>Successful</td></tr>{% else %}<tr><td colspan="7">No gate transactions found.</td></tr>{% endfor %}
+      </tbody></table></div></section>
+      <section class="cx-card cx-card-pad"><h3>QR verification attempts</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Time</th><th>Pass reference</th><th>Security</th><th>Result</th><th>Reason</th></tr></thead><tbody>
+      {% for row in data.verification %}<tr><td>{{ row.at }}</td><td>{{ row.pass_no }}</td><td>{{ row.actor }}</td><td>{{ 'Success' if row.success else 'Failed' }}</td><td>{{ row.reason }}</td></tr>{% else %}<tr><td colspan="5">No verification attempts recorded.</td></tr>{% endfor %}
+      </tbody></table></div></section>
+    {% elif section == 'approvers' %}
+      <section class="cx-card cx-card-pad cx-section"><h3>Assign existing COREX approver</h3><p class="gp-admin-muted">This does not create user accounts. Category assignments are selected by reason type, then fall back to the department-wide assignment.</p>
+        <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_approvers_api') }}" data-method="POST">
+          <div class="gp-admin-grid"><label>Department<select name="department_id" required>{% for department in data.departments %}<option value="{{ department._id }}">{{ department.name }}</option>{% endfor %}</select></label><label>Approver<select name="user_id" required>{% for person in data.approvers if person.active %}<option value="{{ person.id }}">{{ person.name }} · {{ person.role }}{% if person.department %} · {{ person.department }}{% endif %}</option>{% endfor %}</select></label><label>Approval stage<select name="level"><option>FACULTY</option><option>HOD</option><option>CAMPUS_ADMIN</option></select></label><label>Request category<select name="category"><option value="all">All categories</option>{% for reason in data.settings.reason_types %}<option>{{ reason }}</option>{% endfor %}</select></label></div>
+          <label>Change reason<input name="reason" maxlength="300" required></label>
+          <button type="submit">Save approver assignment</button><output class="gp-admin-output"></output>
+        </form>
+      </section>
+      <section class="cx-card cx-card-pad"><h3>Approver directory</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Approver</th><th>Department</th><th>Status</th><th>Pending</th><th>Average decision time</th><th>Assignments</th></tr></thead><tbody>
+      {% for person in data.approvers %}<tr><td>{{ person.name }}<br><span class="gp-admin-muted">{{ person.id }} · {{ person.role }}</span></td><td>{{ person.department }}</td><td>{{ 'Active' if person.active else 'Inactive' }}</td><td>{{ person.pending_count }}</td><td>{{ person.average_approval_hours if person.average_approval_hours is not none else '—' }}{% if person.average_approval_hours is not none %} h{% endif %}</td><td>{% for assignment in person.assignments %}{{ assignment.department }} · {{ assignment.level }} · {{ assignment.category }} <form class="js-admin-form" data-api="{{ url_for('gate.admin_deactivate_approver_api', department_id=assignment.department_id, level=assignment.level) }}" data-method="POST" data-confirm="Deactivate this assignment? Existing approvals will be preserved."><input type="hidden" name="category" value="{{ assignment.category }}"><label>Reason<input name="reason" maxlength="300" required></label><button type="submit">Deactivate</button><output class="gp-admin-output"></output></form>{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td></tr>{% else %}<tr><td colspan="6">No approvers found.</td></tr>{% endfor %}
+      </tbody></table></div></section>
+    {% elif section in ['checkpoints'] %}
+      <section class="cx-card cx-card-pad cx-section"><h3>Add or update checkpoint</h3><form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_checkpoints_api') }}" data-method="POST">
+        <label>Checkpoint ID <span class="gp-admin-muted">Leave blank to create a checkpoint.</span><input name="id"></label>
+        <div class="gp-admin-grid"><label>Gate name<input name="name" maxlength="60" required></label><label>Physical location<input name="location" maxlength="200" placeholder="Building / entrance"></label><label>Latitude<input type="number" step="any" min="-90" max="90" name="latitude" required></label><label>Longitude<input type="number" step="any" min="-180" max="180" name="longitude" required></label><label>Geofence radius (metres)<input type="number" name="radius_m" min="5" max="10000" value="100" required></label><label>Assigned security accounts<select name="security_ids" multiple size="4">{% for person in data.security %}{% if person.active %}<option value="{{ person.id }}">{{ person.name }}</option>{% endif %}{% endfor %}</select></label></div>
+        <label>Change reason<input name="change_reason" maxlength="300" required></label>
+        <label><span><input type="checkbox" name="active" checked> Operational</span></label><button type="submit">Save checkpoint</button><output class="gp-admin-output"></output>
+      </form><p class="gp-admin-muted">Scanner/device online status is not shown because COREX does not currently register scanner health.</p></section>
+      <section class="cx-card cx-card-pad"><h3>Configured checkpoints</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Gate ID</th><th>Name & location</th><th>Coordinates</th><th>Radius</th><th>Security personnel</th><th>Status</th><th></th></tr></thead><tbody>
+      {% for gate in data.checkpoints %}<tr><td>{{ gate.id }}</td><td>{{ gate.name }}<br>{{ gate.location or '—' }}</td><td>{{ gate.latitude }}, {{ gate.longitude }}</td><td>{{ gate.radius_m }} m</td><td>{% for person in gate.assigned_security %}{{ person.name }}{% if not loop.last %}, {% endif %}{% else %}Unassigned{% endfor %}</td><td>{{ 'Active' if gate.active else 'Inactive' }}</td><td><button type="button" class="js-edit-checkpoint" data-checkpoint="{{ gate|tojson|forceescape }}">Edit</button></td></tr>{% else %}<tr><td colspan="7">No checkpoints configured.</td></tr>{% endfor %}
+      </tbody></table></div></section>
+    {% elif section in ['settings','policies','system-settings'] %}
+      <section class="cx-card cx-card-pad"><h3>{{ 'Operational Gate Pass policies' if section != 'system-settings' else 'System configuration' }}</h3>
+      {% if is_super_admin %}
+      <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_policies_api') }}" data-method="PUT" data-confirm="Save these global policy changes and create a new policy version?">
+        <div class="gp-admin-grid"><label>Gate Pass module enabled<span><input type="checkbox" name="module_enabled" {% if data.settings.module_enabled %}checked{% endif %}> Active</span></label><label>Student applications enabled<span><input type="checkbox" name="applications_enabled" {% if data.settings.applications_enabled %}checked{% endif %}> Accept requests</span></label><label>Maximum advance application (days)<input type="number" min="0" max="730" name="max_advance_days" value="{{ data.settings.max_advance_days }}"></label><label>Maximum pass duration (hours)<input type="number" min="1" max="168" name="max_pass_hours" value="{{ data.settings.max_pass_hours }}"></label><label>QR return validity (days)<input type="number" min="1" max="365" name="return_qr_validity_days" value="{{ data.settings.return_qr_validity_days }}"></label><label>GPS accuracy ceiling (metres)<input type="number" min="1" max="5000" name="max_gps_accuracy_m" value="{{ data.settings.max_gps_accuracy_m }}"></label><label>Early exit tolerance (minutes)<input type="number" min="0" max="1440" name="early_exit_minutes" value="{{ data.settings.early_exit_minutes }}"></label><label>Late return grace (minutes)<input type="number" min="0" max="1440" name="grace_minutes" value="{{ data.settings.grace_minutes }}"></label></div>
+        <label>Permitted request categories<textarea name="reason_types" rows="5">{{ data.settings.reason_types|join('\n') }}</textarea></label>
+        <label>Change reason<input name="change_reason" maxlength="300" required placeholder="Required for policy history"></label><button type="submit">Validate and save policies</button><output class="gp-admin-output"></output>
+      </form>
+      {% else %}<p class="gp-admin-muted">Global policies are read-only for Campus Admin. A scoped operational-settings store is not available in the existing data model.</p><dl>{% for key,value in data.settings.items() if key in ['module_enabled','applications_enabled','max_advance_days','max_pass_hours','return_qr_validity_days','max_gps_accuracy_m','early_exit_minutes','grace_minutes','workflow_version','policy_version'] %}<dt>{{ key|replace('_',' ')|title }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
+      <p class="gp-admin-muted">COREX currently has no background scheduler or document-storage integration; reminder timing and supporting-document workflows are not represented as working features.</p>
+      </section>
+      {% if data.policy_history is defined %}<section class="cx-card cx-card-pad cx-section"><h3>Policy version history</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Version</th><th>Changed</th><th>Reason</th><th>Configuration snapshot</th></tr></thead><tbody>{% for item in data.policy_history|reverse %}<tr><td>{{ item.version }}</td><td>{{ item.createdAt }}</td><td>{{ item.reason or '—' }}</td><td><details><summary>View snapshot</summary><pre>{{ item.configuration|tojson(indent=2) }}</pre></details></td></tr>{% else %}<tr><td colspan="4">No saved policy versions.</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+    {% elif section == 'workflows' %}
+      <section class="cx-card cx-card-pad cx-section"
+        data-workflow-editor
+        data-validation-url="{{ url_for('gate.admin_workflows_api') }}"
+        data-publish-url="{{ url_for('gate.admin_workflows_api') }}"
+        data-approvers-url="{{ url_for('gate.admin_workspace',section='approvers') }}"
+        data-version="{{ data.settings.workflow_version }}">
+        <script type="application/json" id="gp-workflow-initial-data">{{ data.settings.approval_workflow|tojson }}</script>
+        <script type="application/json" id="gp-workflow-assignment-data">{{ data.workflow_assignment_summary|tojson }}</script>
+        <div class="cx-section-heading"><div><h3>Approval workflow designer</h3><p class="gp-admin-muted">A visual editor for the ordered approval sequence currently executed by COREX.</p></div><span class="gp-admin-role">PUBLISHED · V{{ data.settings.workflow_version }}</span></div>
+        <div class="gp-workflow-toolbar" role="toolbar" aria-label="Workflow editor actions">
+          <div class="gp-workflow-toolbar-group">
+            <button type="button" data-action="undo" aria-label="Undo last unsaved change" title="Undo">↶ Undo</button>
+            <button type="button" data-action="redo" aria-label="Redo last undone change" title="Redo">↷ Redo</button>
+            <button type="button" data-action="validate">Validate workflow</button>
+          </div>
+          <div class="gp-workflow-toolbar-group">
+            <button type="button" data-action="zoom-out" aria-label="Zoom out">−</button><span class="gp-workflow-zoom" data-workflow-zoom aria-live="polite">100%</span><button type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" data-action="fit">Fit</button><button type="button" data-action="pan" aria-pressed="false">Pan canvas</button>
+            <button type="button" class="gp-primary-button" data-action="publish">Publish changes</button>
+          </div>
+        </div>
+        <div class="gp-workflow-shell">
+          <aside class="gp-workflow-panel" aria-label="Approval stage library">
+            <h3>Stage library</h3><p>Only stages supported by the current approval engine can be added. Click Add for a keyboard-accessible alternative to dragging.</p>
+            <div class="gp-workflow-library" data-workflow-library></div>
+          </aside>
+          <section class="gp-workflow-panel gp-workflow-canvas-panel" aria-label="Approval workflow canvas">
+            <div class="gp-workflow-canvas-head"><strong>Approval sequence</strong><span>Drag a stage to reorder · approve continues · reject ends the request</span></div>
+            <div class="gp-workflow-viewport" data-workflow-viewport tabindex="0" aria-label="Scrollable workflow canvas">
+              <div class="gp-workflow-content" data-workflow-content><div class="gp-workflow-track" data-workflow-flow role="list" aria-label="Configured approval stages"></div>
+                <section class="gp-workflow-lifecycle" aria-label="Post-approval movement lifecycle">
+                  <h4>Post-approval movement lifecycle</h4><p>Approval makes the pass eligible for gate operations; it does not record a movement.</p>
+                  <div class="gp-workflow-lifecycle-track">
+                    {% for label in ['APPROVED','EXIT QR AVAILABLE','SECURITY VERIFICATION','EXIT RECORDED','RETURN QR ACTIVATED','RETURN VERIFICATION','CLOSED'] %}<span class="gp-workflow-lifecycle-step">{{ label }}</span>{% if not loop.last %}<span class="gp-workflow-lifecycle-arrow" aria-hidden="true">→</span>{% endif %}{% endfor %}
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+          <aside class="gp-workflow-panel gp-workflow-config" data-workflow-config aria-live="polite" aria-label="Selected stage configuration"></aside>
+        </div>
+        <div class="gp-workflow-validation" data-workflow-validation role="status" aria-live="polite"></div>
+        <p class="gp-admin-muted" style="font-size:11px;margin:12px 0 0">Publishing applies immediately to future requests and creates a workflow version plus audit record. Existing pending requests retain the approver stages captured at submission.</p>
+        <dialog class="gp-workflow-dialog" data-remove-dialog aria-labelledby="gp-remove-title">
+          <h2 id="gp-remove-title">Remove approval stage?</h2>
+          <p>Remove <strong data-remove-stage-name></strong> from the proposed sequence? Future requests will skip this stage after publication. Requests already in progress keep their captured stages and are not migrated.</p>
+          <div class="gp-workflow-dialog-actions"><button type="button" data-action="cancel-remove">Keep stage</button><button type="button" class="gp-danger-button" data-action="confirm-remove">Remove stage</button></div>
+        </dialog>
+        <dialog class="gp-workflow-dialog" data-publish-dialog aria-labelledby="gp-publish-title">
+          <h2 id="gp-publish-title">Review and publish workflow</h2>
+          <p>This applies the ordered stage list immediately to future requests. Pending requests remain on their existing snapshots; review and reassign them separately if needed.</p>
+          <dl>
+            <dt>Current sequence</dt><dd data-publish-current></dd>
+            <dt>Proposed sequence</dt><dd data-publish-proposed></dd>
+            <dt>Added stages</dt><dd data-publish-added></dd>
+            <dt>Removed stages</dt><dd data-publish-removed></dd>
+            <dt>Existing stages reordered</dt><dd data-publish-reordered></dd>
+          </dl>
+          <form data-publish-form>
+            <label>Reason for this workflow change<input data-publish-reason name="change_reason" maxlength="300" required placeholder="Required for version history and audit"></label>
+            <div class="gp-workflow-dialog-actions"><button type="button" data-action="cancel-publish">Continue editing</button><button type="submit" class="gp-primary-button" data-action="confirm-publish">Publish and apply</button></div>
+          </form>
+        </dialog>
+      </section>
+      <section class="cx-card cx-card-pad gp-workflow-history"><div class="cx-section-heading"><div><h3>Workflow version history</h3><p class="gp-admin-muted">Published versions are retained by the existing settings store; rollback is not exposed.</p></div></div><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Version</th><th>State</th><th>Stage sequence</th><th>Published</th><th>Modified by</th><th>Change reason</th></tr></thead><tbody>{% for item in data.workflow_history|reverse %}<tr><td>v{{ item.version }}</td><td>{{ item.status|title }}</td><td>{% for level in item.steps %}{{ 'FACULTY' if level == 'MENTOR' else level }}{% if not loop.last %} → {% endif %}{% endfor %}</td><td>{{ item.createdAt }}</td><td>{{ item.created_by_name }}{% if item.created_by_id %}<br><span class="gp-admin-muted">{{ item.created_by_id }}</span>{% endif %}</td><td>{{ item.reason or 'Initial published workflow' }}</td></tr>{% else %}<tr><td colspan="6">No workflow versions have been archived yet. The current sequence is version {{ data.settings.workflow_version }}.</td></tr>{% endfor %}</tbody></table></div></section>
+    {% elif section == 'permissions' %}
+      <section class="cx-card cx-card-pad"><h3>Role permissions</h3><p class="gp-admin-muted">Super Admin access stays fixed. Faculty and HOD permissions are limited to requests in their own assignment or department scope. Changes are audited and take effect on subsequent requests.</p>
+        <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_permissions_api') }}" data-method="PUT" data-permissions>
+          <label>Role<select data-permission-role><option value="campus_admin">Campus Admin</option><option value="faculty_staff">Faculty</option><option value="hod">HOD</option></select></label>
+          {% for permission_role,role_label in [('campus_admin','Campus Admin'),('faculty_staff','Faculty'),('hod','HOD')] %}
+          <fieldset class="gp-permission-panel" data-permission-panel="{{ permission_role }}" {% if permission_role != 'campus_admin' %}hidden{% endif %}>
+            <legend>{{ role_label }} permissions</legend>
+            {% for capability,enabled in data.permissions[permission_role].items() %}<label class="gp-permission-option"><input type="checkbox" data-capability="{{ capability }}" {% if enabled %}checked{% endif %} {% if capability == 'manage_operational_settings' %}disabled{% endif %}> <span>{{ capability|replace('_',' ')|title }}{% if capability == 'manage_operational_settings' %} <span class="gp-admin-muted">Unavailable until campus-scoped settings are supported.</span>{% endif %}</span></label>{% endfor %}
+          </fieldset>
+          {% endfor %}
+          <label>Change reason<input name="change_reason" maxlength="300" required></label>
+          <button type="submit">Save delegated permissions</button><output class="gp-admin-output"></output>
+        </form>
+      </section>
+    {% elif section == 'security' %}
+      <section class="cx-card cx-card-pad cx-section"><h3>QR verification controls</h3><p class="gp-admin-muted">Secrets and raw QR tokens are never returned by these interfaces.</p>
+        <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_security_api') }}" data-method="PUT"><div class="gp-admin-grid"><label>QR return validity (days)<input type="number" name="return_qr_validity_days" min="1" max="365" value="{{ data.settings.return_qr_validity_days }}"></label><label>Maximum GPS accuracy (metres)<input type="number" name="max_gps_accuracy_m" min="1" max="5000" value="{{ data.settings.max_gps_accuracy_m }}"></label><label class="gp-admin-checkbox"><input type="checkbox" name="require_gate_geofence" {% if data.settings.require_gate_geofence %}checked{% endif %}> Require active geofence</label></div><label>Reason<input name="change_reason" maxlength="300" required></label><button type="submit">Save verification policy</button><output class="gp-admin-output"></output></form>
+      </section>
+      <form class="cx-card cx-card-pad gp-admin-inline cx-section" method="get">
+        <label>Verification result<select name="success"><option value="">All results</option><option value="true" {% if data.filters.get('success') == 'true' %}selected{% endif %}>Successful</option><option value="false" {% if data.filters.get('success') == 'false' %}selected{% endif %}>Failed</option></select></label>
+        <label>Security account ID<input name="security_id" value="{{ data.filters.get('security_id','') }}" placeholder="Filter by COREX account ID"></label>
+        <label>From<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label>
+        <label>To<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label>
+        <button type="submit">Filter verification attempts</button><a href="{{ url_for('gate.admin_workspace',section='security') }}">Clear filters</a>
+      </form>
+      <section class="cx-card cx-card-pad"><div class="cx-section-heading"><div><h3>Verification attempts</h3><p class="gp-admin-muted">Showing {{ data.verification|length }} of up to 200 latest matching records.</p></div></div><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Time</th><th>Pass reference</th><th>Security user</th><th>Result</th><th>Method</th><th>Reason</th></tr></thead><tbody>{% for row in data.verification %}<tr><td>{{ row.at }}</td><td>{{ row.pass_no }}</td><td>{{ row.actor }}</td><td>{{ 'Success' if row.success else 'Failed' }}</td><td>{{ row.method }}</td><td>{{ row.reason }}</td></tr>{% else %}<tr><td colspan="6">No verification attempts found. Try clearing or adjusting the filters.</td></tr>{% endfor %}</tbody></table></div></section>
+    {% elif section == 'notifications' %}
+      <section class="cx-card cx-card-pad"><h3>COREX notification event controls</h3><p class="gp-admin-muted">These switches gate existing notification calls. Recipient and delivery-channel configuration is not available in the current COREX notification service.</p>
+        <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_notifications_api') }}" data-method="PUT" data-notifications>
+          {% for event,enabled in data.settings.notification_events.items() %}<label><span><input type="checkbox" data-event="{{ event }}" {% if enabled %}checked{% endif %}> {{ event|replace('_',' ')|title }}</span></label>{% endfor %}
+          <label>Change reason<input name="change_reason" maxlength="300" required></label><button type="submit">Save notification events</button><output class="gp-admin-output"></output>
+        </form>
+      </section>
+    {% elif section == 'audit' %}
+      <form class="cx-card cx-card-pad gp-admin-inline cx-section" method="get"><label>Search actor, action, entity<input name="q" value="{{ data.filters.get('q','') }}"></label><label>Actor ID<input name="actor_id" value="{{ data.filters.get('actor_id','') }}"></label><label>Role<select name="role"><option value="">All roles</option>{% for role in ['student','faculty_staff','hod','campus_admin','super_admin','security'] %}<option value="{{ role }}" {% if data.filters.get('role') == role %}selected{% endif %}>{{ role|replace('_',' ')|title }}</option>{% endfor %}</select></label><label>Action<input name="action" value="{{ data.filters.get('action','') }}"></label><label>From<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label><label>To<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label><button type="submit">Search audit</button></form>
+      <section class="cx-card cx-card-pad"><h3>Append-only administrative history</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead><tbody>{% for row in data.audit %}<tr><td>{{ row.at_display }}</td><td>{{ row.actor_name }}<br><span class="gp-admin-muted">{{ row.actor_role }} · {{ row.actor_id }}</span></td><td>{{ row.action }}</td><td>{{ row.collection }}<br>{{ row.target_id }}</td><td><details><summary>Inspect</summary><pre>{{ row.details|tojson(indent=2) }}</pre></details></td></tr>{% else %}<tr><td colspan="5">No audit records match the filters.</td></tr>{% endfor %}</tbody></table></div><p class="gp-admin-muted">Audit records are displayed from the existing append-only audit collection. Existing legacy records may not include a separate reason or before/after fields.</p></section>
+    {% elif section == 'reports' %}
+      <p class="gp-admin-muted">CSV export is available and follows the current request filters and campus scope. PDF generation is not installed in COREX.</p>
+      <section class="cx-kpis"><article class="cx-card cx-kpi"><span class="cx-kpi-top">Requests in filtered page</span><strong class="cx-kpi-value">{{ data.report.passes.total if data.report.passes.total is not none else 'Restricted' }}</strong></article><article class="cx-card cx-kpi"><span class="cx-kpi-top">Currently outside</span><strong class="cx-kpi-value">{{ data.report.outside.total if data.report.outside.total is not none else 'Restricted' }}</strong></article><article class="cx-card cx-kpi"><span class="cx-kpi-top">QR verification attempts</span><strong class="cx-kpi-value">{{ data.report.verification|length }}</strong></article><article class="cx-card cx-kpi"><span class="cx-kpi-top">Average approval time</span><strong class="cx-kpi-value">{{ data.report.analytics.average_approval_hours if data.report.analytics.average_approval_hours is not none else '—' }}</strong></article></section>
+      <section class="cx-card cx-card-pad cx-section"><h3>Department request counts</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Department</th><th>Requests</th></tr></thead><tbody>{% for row in data.report.analytics.departments %}<tr><td>{{ row.label }}</td><td>{{ row.count }}</td></tr>{% else %}<tr><td colspan="2">No data.</td></tr>{% endfor %}</tbody></table></div></section>
+      <section class="cx-card cx-card-pad"><h3>Filtered pass records</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Pass</th><th>Student</th><th>Status</th><th>Departure</th><th>Return</th></tr></thead><tbody>{% for row in data.report.passes['items'] %}<tr><td>{{ row.pass_no }}</td><td>{{ row.student_name }}</td><td>{{ row.status }}</td><td>{{ row.from_time_display }}</td><td>{{ row.to_time_display }}</td></tr>{% else %}<tr><td colspan="5">No matching records.</td></tr>{% endfor %}</tbody></table></div></section>
+    {% endif %}
+    <div id="admin-status" class="gp-admin-output" role="status" aria-live="polite"></div>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+{% if section == 'workflows' %}<script src="{{ url_for('static', filename='js/gate-workflow-editor.js') }}" defer></script>{% endif %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("[data-permission-role]").forEach(function (selector) {
+    var form = selector.closest("form");
+    var syncPanels = function () {
+      form.querySelectorAll("[data-permission-panel]").forEach(function (panel) {
+        panel.hidden = panel.dataset.permissionPanel !== selector.value;
+      });
+    };
+    selector.addEventListener("change", syncPanels);
+    syncPanels();
+  });
+  document.querySelectorAll(".js-edit-checkpoint").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var checkpoint = JSON.parse(button.dataset.checkpoint);
+      var form = document.querySelector('[data-api="{{ url_for("gate.admin_checkpoints_api") }}"]');
+      if (!form) return;
+      ["id", "name", "location", "latitude", "longitude", "radius_m"].forEach(function (key) {
+        form.elements.namedItem(key).value = checkpoint[key] == null ? "" : checkpoint[key];
+      });
+      form.elements.namedItem("active").checked = checkpoint.active;
+      var assigned = new Set((checkpoint.assigned_security || []).map(function (item) { return item.id; }));
+      Array.from(form.elements.namedItem("security_ids").options).forEach(function (option) {
+        option.selected = assigned.has(option.value);
+      });
+      form.scrollIntoView({behavior: "smooth", block: "center"});
+    });
+  });
+  document.querySelectorAll(".js-admin-form").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
+      var output = form.querySelector("output");
+      if (output) output.textContent = "Saving...";
+      var payload = {};
+      if (form.hasAttribute("data-permissions")) {
+        var permissionRole = form.querySelector("[data-permission-role]").value;
+        var permissionPanel = Array.from(form.querySelectorAll("[data-permission-panel]"))
+          .find(function (panel) { return panel.dataset.permissionPanel === permissionRole; });
+        var permissions = {};
+        permissionPanel.querySelectorAll("[data-capability]").forEach(function (field) {
+          permissions[field.dataset.capability] = field.checked;
+        });
+        payload[permissionRole] = permissions;
+        payload.change_reason = (new FormData(form).get("change_reason") || "").toString();
+      } else if (form.hasAttribute("data-notifications")) {
+        var events = {};
+        form.querySelectorAll("[data-event]").forEach(function (field) {
+          events[field.dataset.event] = field.checked;
+        });
+        payload = {
+          notification_events: events,
+          change_reason: (new FormData(form).get("change_reason") || "").toString()
+        };
+      } else {
+        var formData = new FormData(form);
+        formData.forEach(function (value, key) {
+          var field = form.elements.namedItem(key);
+          if (field && field.multiple) {
+            if (!Array.isArray(payload[key])) payload[key] = [];
+            payload[key].push(value);
+          } else if (field && field.type === "checkbox") {
+            payload[key] = field.checked;
+          } else if (field && field.type === "number") {
+            payload[key] = Number(value);
+          } else {
+            payload[key] = value;
+          }
+        });
+        form.querySelectorAll('input[type="checkbox"][name]').forEach(function (field) {
+          payload[field.name] = field.checked;
+        });
+        if (form.elements.namedItem("reason_types")) {
+          payload.reason_types = form.elements.namedItem("reason_types").value.split(/\r?\n/).map(function (item) { return item.trim(); }).filter(Boolean);
+        }
+        if (form.elements.namedItem("security_ids")) {
+          payload.security_ids = Array.from(form.elements.namedItem("security_ids").selectedOptions).map(function (item) { return item.value; });
+        }
+      }
+      try {
+        var response = await fetch(form.dataset.api, {
+          method: form.dataset.method || "POST",
+          headers: {"Content-Type": "application/json", "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content},
+          body: JSON.stringify(payload),
+          credentials: "same-origin"
+        });
+        var result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error && result.error.message || "The request could not be completed.");
+        var savedMessage = "Saved successfully.";
+        if (result.data && typeof result.data.pending_count === "number" && result.data.pending_count > 0) {
+          savedMessage += " " + result.data.pending_count + " pending request(s) still need reassignment.";
+        }
+        if (output) output.textContent = savedMessage;
+        document.getElementById("admin-status").textContent = savedMessage;
+        window.setTimeout(function () { window.location.reload(); }, 600);
+      } catch (error) {
+        if (output) output.textContent = error.message;
+        document.getElementById("admin-status").textContent = error.message;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

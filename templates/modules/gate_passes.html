@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Gate Pass Workspace - COREX</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
+  <style>
+    .gp-intro { align-items:center; display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; }
+    .gp-intro p { color:var(--cx-muted); margin:5px 0 0; }
+    .gp-nav-links,.gp-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .gp-status { background:#edf1f7; border-radius:999px; color:#46556b; display:inline-block; font-size:11px; font-weight:700; padding:5px 9px; white-space:nowrap; }
+    .gp-status.pending-mentor,.gp-status.pending-faculty,.gp-status.pending-hod,.gp-status.pending-admin { background:#fff3dc; color:#885a16; }
+    .gp-status.approved,.gp-status.out,.gp-status.exited,.gp-status.closed { background:#e7f5ef; color:#287653; }
+    .gp-status.rejected,.gp-status.expired,.gp-status.revoked { background:#fbe9e8; color:#9a4545; }
+    .gp-note { background:#f5f8fd; border:1px solid var(--cx-border); border-radius:9px; color:var(--cx-muted); font-size:12px; padding:11px 13px; }
+    .gp-filter { align-items:end; display:grid; gap:10px; grid-template-columns:repeat(4,minmax(120px,1fr)) auto; }
+    .gp-filter label,.gp-action-form label { color:var(--cx-muted); font-size:12px; }
+    .gp-filter input,.gp-filter select,.gp-action-form textarea { box-sizing:border-box; margin-top:5px; width:100%; }
+    .gp-action-form { display:flex; flex-wrap:wrap; gap:6px; min-width:190px; }
+    .gp-action-form textarea { min-height:40px; }
+    .gp-detail-link { font-weight:650; }
+    .gp-date-control { margin-top:5px; position:relative; }
+    .gp-date-control input[type="text"] { box-sizing:border-box; padding-right:46px; width:100%; }
+    .gp-date-picker { cursor:pointer; height:100%; opacity:0; position:absolute; right:0; top:0; width:44px; }
+    .gp-date-icon { align-items:center; background:#f5f8fd; border:1px solid var(--cx-border); border-radius:7px; color:#34445c; display:flex; height:38px; justify-content:center; pointer-events:none; position:absolute; right:0; top:0; width:42px; }
+    .gp-map-search { align-items:center; display:flex; flex-wrap:wrap; gap:8px; margin-top:7px; }
+    .gp-map-search a { color:#4338aa; font-size:12px; font-weight:650; }
+    .gp-map-frame { border:1px solid var(--cx-border); border-radius:9px; height:320px; margin-top:10px; width:100%; }
+    .gp-workspace-page #request-form .cx-form-grid { align-items:start; }
+    .gp-workspace-page #request-form .gp-reason-type { align-self:start; }
+    .gp-student-qr { align-items:center; display:grid; gap:24px; grid-template-columns:minmax(180px,280px) minmax(0,1fr); }
+    .gp-student-qr img { background:#fff; border:1px solid var(--cx-border); border-radius:12px; display:block; max-width:100%; padding:12px; width:280px; }
+    .gp-qr-token-label { color:var(--cx-muted); display:grid; font-size:12px; gap:6px; margin-top:14px; }
+    .gp-qr-token-row { display:flex; flex-wrap:wrap; gap:8px; }
+    .gp-qr-token-row input { flex:1 1 260px; font-family:ui-monospace,Consolas,monospace; font-size:12px; min-width:0; }
+    @media(max-width:760px) { .gp-filter { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:600px) { .gp-student-qr { grid-template-columns:1fr; } }
+    @media(max-width:480px) { .gp-filter { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body class="gp-workspace-page">
+<div class="cx-app">
+  <aside class="cx-sidebar" id="gate-sidebar">
+    <a class="cx-brand" href="{{ url_for('gate.gate_passes_page') }}">
+      <span class="cx-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span>
+      <span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate Pass workspace</span></span>
+    </a>
+    <span class="cx-nav-label">Workspace</span>
+    <nav class="cx-nav" aria-label="Gate pass navigation">
+      {% if g.current_user.get('role') == 'student' %}
+      <a href="{{ url_for('gate.gate_passes_page', view='dashboard') }}" {% if student_view == 'dashboard' %}aria-current="page"{% endif %}><span class="cx-nav-text">Dashboard</span></a>
+      <a href="{{ url_for('gate.gate_passes_page', view='pending') }}" {% if student_view == 'pending' %}aria-current="page"{% endif %}><span class="cx-nav-text">Pending</span></a>
+      <a href="{{ url_for('gate.gate_passes_page', view='approved') }}" {% if student_view == 'approved' %}aria-current="page"{% endif %}><span class="cx-nav-text">Approved</span></a>
+      <a href="{{ url_for('gate.gate_passes_page', view='qr') }}" {% if student_view == 'qr' %}aria-current="page"{% endif %}><span class="cx-nav-text">Pass QR</span></a>
+      {% else %}
+      <a href="{{ url_for('gate.gate_passes_page') }}" aria-current="page"><span class="cx-nav-text">Gate passes</span></a>
+      {% if g.current_user.get('role') == 'security' %}
+      <a href="{{ url_for('gate.scan') }}"><span class="cx-nav-text">Gate scan</span></a>
+      {% endif %}
+      {% if g.current_user.get('role') in ['security', 'super_admin', 'campus_admin'] %}
+      <a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Activity</span></a>
+      {% endif %}
+      {% if admin_console_section %}
+      <a href="{{ url_for('gate.admin_workspace', section=admin_console_section) }}"><span class="cx-nav-text">Admin console</span></a>
+      {% endif %}
+      {% endif %}
+    </nav>
+    <div class="cx-sidebar-bottom">
+      <span class="cx-role-chip">{{ g.current_user.get('role', '')|replace('_', ' ')|title }} workspace</span>
+      <button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button>
+    </div>
+  </aside>
+  <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
+  <main class="cx-main">
+    <header class="cx-topbar">
+      <div style="align-items:center;display:flex;gap:12px">
+        <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        <div class="cx-topbar-title">
+          {% if g.current_user.get('role') == 'student' %}
+          <h1>{% if student_view == 'pending' %}Pending requests{% elif student_view == 'approved' %}Approved passes{% elif student_view == 'qr' %}Your pass QR{% else %}Student dashboard{% endif %}</h1>
+          <p>{% if student_view == 'qr' %}Show your active pass QR to Security at the gate.{% else %}Request and track your campus exit passes.{% endif %}</p>
+          {% else %}
+          <h1>Gate Pass Workspace</h1><p>Request, review, and track campus exit passes.</p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="cx-topbar-actions">
+        <span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}
+    {% endwith %}
+
+    {% if g.current_user.get('role') != 'student' or student_view == 'dashboard' %}
+    <section class="cx-kpis" aria-label="Gate pass summary">
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Total requests</span><strong class="cx-kpi-value">{{ stats.total }}</strong><span class="cx-kpi-note">In your access scope</span></div>
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Awaiting approval</span><strong class="cx-kpi-value">{{ stats.pending }}</strong><span class="cx-kpi-note">Needs an approver</span></div>
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Currently outside</span><strong class="cx-kpi-value">{{ stats.outside }}</strong><span class="cx-kpi-note">{{ stats.overdue }} overdue</span></div>
+      <div class="cx-card cx-kpi"><span class="cx-kpi-top">Returned</span><strong class="cx-kpi-value">{{ stats.returned }}</strong><span class="cx-kpi-note">Completed journeys</span></div>
+    </section>
+    {% endif %}
+
+    {% if g.current_user.get('role') == 'student' and student_view == 'dashboard' %}
+    <section class="cx-card cx-card-pad cx-section" id="request-form">
+      <div class="cx-section-heading"><h2>Request a gate pass</h2><span class="cx-muted cx-small">All times use campus local time</span></div>
+      <div class="gp-note" style="margin-bottom:14px"><strong>{{ student_profile.name }}</strong> · {{ student_profile.reg_no or 'Register number not set' }} · {{ student_profile.department or 'Department not set' }}{% if student_profile.year %} · Year {{ student_profile.year }}{% endif %}{% if student_profile.phone %} · {{ student_profile.phone }}{% endif %}</div>
+      <form class="cx-form" method="post" action="{{ url_for('gate.gate_passes_page') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="cx-form-grid">
+          <label class="gp-reason-type">Reason type<select name="reason_type" required><option value="">Choose a reason</option>{% for reason_type in settings.reason_types %}<option value="{{ reason_type }}">{{ reason_type }}</option>{% endfor %}</select></label>
+          <label>Destination
+            <input id="destination" name="destination" required maxlength="200" placeholder="Search a place in Google Maps or type its name" autocomplete="off">
+            <div class="gp-map-search"><button class="cx-btn secondary" id="destination-search-button" type="button">Search Google Maps</button><a id="destination-open-google-maps" href="https://maps.google.com/" target="_blank" rel="noopener noreferrer">Open Google Maps</a></div>
+            <p class="cx-muted cx-small" id="destination-search-status" aria-live="polite">Choose a Google Maps suggestion to pin the destination. You can also enter a destination manually.</p>
+            <input type="hidden" name="destination_lat" id="destination-lat">
+            <input type="hidden" name="destination_lng" id="destination-lng">
+            <input type="hidden" name="destination_provider" id="destination-provider" value="google_maps">
+            <div class="gp-map-frame" id="destination-map" role="application" aria-label="Google Map for the selected destination" hidden></div>
+            <span class="cx-muted cx-small">Google Maps shares place searches with Google. A restricted Google Maps API key is required for in-page search and pin selection.</span>
+          </label>
+          <label>Departure date
+            <div class="gp-date-control">
+              <input id="departure-date" name="departure_date" type="text" inputmode="numeric" placeholder="DD/MM/YYYY (e.g. 13/12/2026)" pattern="\d{1,2}/\d{1,2}/\d{4}" value="{{ form_defaults.departure_date }}" required>
+              <span class="gp-date-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
+              <input class="gp-date-picker" type="date" aria-label="Choose departure date" data-date-picker-for="departure-date">
+            </div>
+          </label>
+          <label>Departure time<input id="departure-time" name="departure_time" type="time" value="{{ form_defaults.departure_time }}" required></label>
+          <label>Return date
+            <div class="gp-date-control">
+              <input id="return-date" name="return_date" type="text" inputmode="numeric" placeholder="DD/MM/YYYY (e.g. 13/12/2026)" pattern="\d{1,2}/\d{1,2}/\d{4}" value="{{ form_defaults.return_date }}" required>
+              <span class="gp-date-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
+              <input class="gp-date-picker" type="date" aria-label="Choose return date" data-date-picker-for="return-date">
+            </div>
+          </label>
+          <label>Expected return time<input id="return-time" name="return_time" type="time" value="{{ form_defaults.return_time }}" required></label>
+        </div>
+        <label>Reason details<textarea name="reason" required maxlength="500" rows="3" placeholder="Briefly explain why you need to leave"></textarea></label>
+        <div class="gp-intro"><p class="gp-note">Your pass remains pending until every configured approver has approved it. Only one active request can be held at a time.</p><button type="submit">Review request</button></div>
+      </form>
+    </section>
+    <dialog id="gate-request-confirm" class="cx-card cx-card-pad" style="border:1px solid var(--cx-border);border-radius:14px;max-width:480px;width:calc(100% - 32px)">
+      <h2 style="margin-top:0">Confirm gate pass request</h2>
+      <div id="gate-request-summary" class="gp-note"></div>
+      <div class="gp-actions" style="justify-content:flex-end;margin-top:16px"><button class="cx-btn secondary" type="button" id="gate-request-edit">Edit request</button><button class="cx-btn" type="button" id="gate-request-submit">Submit request</button></div>
+    </dialog>
+    <script>
+    (() => {
+      const form = document.querySelector('#request-form form');
+      const dialog = document.getElementById('gate-request-confirm');
+      const summary = document.getElementById('gate-request-summary');
+      if (!form || !dialog || !summary) return;
+      const departureDate = document.getElementById('departure-date');
+      const departureTime = document.getElementById('departure-time');
+      const returnDate = document.getElementById('return-date');
+      const returnTime = document.getElementById('return-time');
+      const returnDatePicker = form.querySelector('[data-date-picker-for="return-date"]');
+      const destination = document.getElementById('destination');
+      const destinationLat = document.getElementById('destination-lat');
+      const destinationLng = document.getElementById('destination-lng');
+      const mapFrame = document.getElementById('destination-map');
+      const mapProvider = document.getElementById('destination-provider');
+      const mapStatus = document.getElementById('destination-search-status');
+      const mapSearchButton = document.getElementById('destination-search-button');
+      const googleMapsLink = document.getElementById('destination-open-google-maps');
+      const mapsApiKey = {{ google_maps_api_key|tojson }};
+      let googleMap = null;
+      let mapMarker = null;
+      let autocomplete = null;
+      let returnDateEdited = false;
+      let returnTimeEdited = false;
+      const toIsoDate = (value) => {
+        const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+        return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : '';
+      };
+      const toDisplayDate = (value) => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+        return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+      };
+      form.querySelectorAll('[data-date-picker-for]').forEach((picker) => {
+        const textInput = document.getElementById(picker.dataset.datePickerFor);
+        picker.value = toIsoDate(textInput.value);
+        picker.addEventListener('change', () => {
+          textInput.value = toDisplayDate(picker.value);
+          textInput.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        textInput.addEventListener('input', () => { picker.value = toIsoDate(textInput.value); });
+      });
+      returnDate.addEventListener('input', () => { returnDateEdited = true; });
+      returnTime.addEventListener('input', () => { returnTimeEdited = true; });
+      const syncReturnDefaults = () => {
+        const departureIso = toIsoDate(departureDate.value);
+        if (!returnDateEdited) {
+          returnDate.value = departureDate.value;
+          returnDatePicker.value = toIsoDate(returnDate.value);
+        }
+        if (!returnTimeEdited && departureIso && departureTime.value) {
+          const departure = new Date(`${departureIso}T${departureTime.value}:00`);
+          departure.setHours(departure.getHours() + 1);
+          const localDate = `${departure.getFullYear()}-${String(departure.getMonth() + 1).padStart(2, '0')}-${String(departure.getDate()).padStart(2, '0')}`;
+          returnTime.value = `${String(departure.getHours()).padStart(2, '0')}:${String(departure.getMinutes()).padStart(2, '0')}`;
+          if (!returnDateEdited) {
+            returnDate.value = toDisplayDate(localDate);
+            returnDatePicker.value = localDate;
+          }
+        }
+      };
+      departureDate.addEventListener('input', syncReturnDefaults);
+      departureTime.addEventListener('input', syncReturnDefaults);
+      const updateGoogleMapsLink = () => {
+        const query = destination.value.trim();
+        googleMapsLink.href = query
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+          : 'https://maps.google.com/';
+      };
+      const setDestinationPin = (location, placeName) => {
+        const lat = typeof location.lat === 'function' ? location.lat() : location.lat;
+        const lng = typeof location.lng === 'function' ? location.lng() : location.lng;
+        destinationLat.value = String(lat);
+        destinationLng.value = String(lng);
+        mapProvider.value = 'google_maps';
+        mapFrame.hidden = false;
+        if (!googleMap) {
+          googleMap = new google.maps.Map(mapFrame, {
+            center: { lat, lng },
+            zoom: 16,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: true,
+          });
+          mapMarker = new google.maps.Marker({ map: googleMap, draggable: true });
+          mapMarker.addListener('dragend', (event) => {
+            destinationLat.value = String(event.latLng.lat());
+            destinationLng.value = String(event.latLng.lng());
+            mapStatus.textContent = 'Google Maps pin updated.';
+          });
+          googleMap.addListener('click', (event) => {
+            mapMarker.setPosition(event.latLng);
+            destinationLat.value = String(event.latLng.lat());
+            destinationLng.value = String(event.latLng.lng());
+            mapStatus.textContent = 'Google Maps pin updated.';
+          });
+        }
+        googleMap.setCenter({ lat, lng });
+        mapMarker.setPosition({ lat, lng });
+        google.maps.event.trigger(googleMap, 'resize');
+        if (placeName) destination.value = placeName.slice(0, 200);
+        mapStatus.textContent = 'Destination pinned. Drag the marker or click the map to adjust it.';
+        updateGoogleMapsLink();
+      };
+      const initializeGoogleMaps = () => {
+        if (!mapsApiKey) {
+          mapStatus.textContent = 'In-page Google Maps search needs a restricted API key. Use Open Google Maps or enter the destination manually.';
+          return;
+        }
+        window.initCorexGatePassMap = () => {
+          autocomplete = new google.maps.places.Autocomplete(destination, {
+            fields: ['formatted_address', 'geometry', 'name'],
+          });
+          autocomplete.addListener('place_changed', () => {
+            const place = autocomplete.getPlace();
+            if (!place.geometry?.location) {
+              mapStatus.textContent = 'Choose a Google Maps suggestion that includes a location pin.';
+              return;
+            }
+            setDestinationPin(
+              place.geometry.location,
+              place.formatted_address || place.name || destination.value
+            );
+          });
+          mapSearchButton.disabled = false;
+          mapStatus.textContent = 'Search a place and choose a Google Maps suggestion to pin it.';
+        };
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(mapsApiKey)}&libraries=places&callback=initCorexGatePassMap`;
+        script.async = true;
+        script.onerror = () => {
+          mapSearchButton.disabled = true;
+          mapStatus.textContent = 'Google Maps could not load. Check the API key and Maps JavaScript/Places API access, or enter the destination manually.';
+        };
+        document.head.appendChild(script);
+      };
+      initializeGoogleMaps();
+      destination.addEventListener('input', () => {
+        destinationLat.value = '';
+        destinationLng.value = '';
+        mapProvider.value = 'google_maps';
+        if (mapMarker) mapMarker.setMap(null);
+        mapMarker = null;
+        googleMap = null;
+        mapFrame.replaceChildren();
+        mapFrame.hidden = true;
+        mapStatus.textContent = mapsApiKey
+          ? 'Choose a Google Maps suggestion to pin this destination.'
+          : 'Google Maps search is not configured. You can still enter the destination manually.';
+        updateGoogleMapsLink();
+      });
+      mapSearchButton.addEventListener('click', () => {
+        if (!mapsApiKey) {
+          updateGoogleMapsLink();
+          window.open(googleMapsLink.href, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        destination.focus();
+      });
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const values = new FormData(form);
+        const reasonType = values.get('reason_type');
+        const destination = values.get('destination');
+        summary.textContent = `${reasonType} · ${destination} · Depart ${values.get('departure_date')} ${values.get('departure_time')} · Return ${values.get('return_date')} ${values.get('return_time')}`;
+        dialog.showModal();
+      });
+      document.getElementById('gate-request-edit').addEventListener('click', () => dialog.close());
+      document.getElementById('gate-request-submit').addEventListener('click', (event) => {
+        event.currentTarget.disabled = true;
+        event.currentTarget.textContent = 'Submitting…';
+        form.submit();
+      });
+    })();
+    </script>
+    {% endif %}
+
+    {% if g.current_user.get('role') == 'student' and (student_view == 'qr' or (student_view == 'dashboard' and qr_pass)) %}
+    <section class="cx-card cx-card-pad cx-section">
+      <div class="cx-section-heading"><h2>Your active pass QR</h2><span class="cx-muted cx-small">Security scans this code at the gate</span></div>
+      {% if qr_pass %}
+      <div class="gp-student-qr">
+        <div>
+          {% if qr_pass.status == 'APPROVED' and qr_pass.token_validity == 'Valid' %}
+          <img src="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='exit') }}" alt="Exit QR code for pass {{ qr_pass.pass_no }}">
+          <p class="cx-muted cx-small">Show this exit code to Security when leaving campus. It becomes scannable at {{ qr_pass.qr_active_from_display }}.</p>
+          {% if qr_token_value %}<label class="gp-qr-token-label">QR token for manual scanner entry<span class="gp-qr-token-row"><input id="student-exit-qr-token" type="text" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" onclick="document.getElementById('student-exit-qr-token').select()">Select token</button></span><span>Copy the selected token and paste it into the scanner if the camera cannot read the QR.</span></label>{% endif %}
+          <a class="cx-btn secondary" href="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='exit') }}" download="{{ qr_pass.pass_no }}-exit.svg">Download exit QR</a>
+          {% elif qr_pass.status == 'OUT' and qr_pass.token_validity == 'Exit recorded' %}
+          <img src="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='return') }}" alt="Return QR code for pass {{ qr_pass.pass_no }}">
+          <p class="cx-muted cx-small">Show this return code to Security when coming back to campus.</p>
+          {% if qr_token_value %}<label class="gp-qr-token-label">Return QR token for manual scanner entry<span class="gp-qr-token-row"><input id="student-return-qr-token" type="text" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" onclick="document.getElementById('student-return-qr-token').select()">Select token</button></span><span>Copy the selected token and paste it into the scanner if the camera cannot read the QR.</span></label>{% endif %}
+          <a class="cx-btn secondary" href="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='return') }}" download="{{ qr_pass.pass_no }}-return.svg">Download return QR</a>
+          {% else %}
+          <p class="gp-note">The QR for this pass is {{ qr_pass.token_validity|lower }}. Open the pass details for more information.</p>
+          {% endif %}
+        </div>
+        <div>
+          <h3>{{ qr_pass.pass_no }}</h3>
+          <p><span class="gp-status {{ qr_pass.status|lower|replace('_','-') }}">{{ qr_pass.status|replace('_',' ')|title }}</span></p>
+          <p><strong>Destination:</strong> {{ qr_pass.destination }}</p>
+          <p><strong>Departure:</strong> {{ qr_pass.from_time_display or '-' }}</p>
+          <p><strong>Expected return:</strong> {{ qr_pass.to_time_display or '-' }}</p>
+          <a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=qr_pass.id) }}">Pass details</a>
+        </div>
+      </div>
+      {% else %}
+      {% if pending_pass %}
+      <p class="gp-note"><strong>{{ pending_pass.pass_no }} is {{ pending_pass.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}.</strong> The QR token is issued after the final approval. You can follow the request in Pending.</p>
+      <a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=pending_pass.id) }}">View pending request</a>
+      {% else %}
+      <p class="cx-empty"><strong>No active pass QR</strong> An exit QR appears here after your request is approved.</p>
+      <div class="gp-actions"><a class="cx-btn secondary" href="{{ url_for('gate.gate_passes_page', view='pending') }}">View pending requests</a><a class="cx-btn secondary" href="{{ url_for('gate.gate_passes_page', view='approved') }}">View approved passes</a></div>
+      {% endif %}
+      {% endif %}
+    </section>
+    {% else %}
+    <section class="cx-card cx-card-pad cx-section">
+      <div class="gp-intro">
+        <div><h2 style="font-size:18px;margin:0">{% if student_view == 'pending' %}Pending requests{% elif student_view == 'approved' %}Approved passes{% elif g.current_user.get('role') == 'student' %}Your gate passes{% else %}Gate passes{% endif %}</h2><p>{% if g.current_user.get('role') == 'hod' %}Requests in your department.{% elif g.current_user.get('role') == 'faculty_staff' %}Requests assigned to you.{% elif g.current_user.get('role') in ['super_admin', 'campus_admin'] %}Campus-wide requests and decisions.{% else %}Your requests and approval progress.{% endif %}</p></div>
+        <div class="gp-actions">{% if g.current_user.get('role') == 'security' %}<a class="cx-btn secondary" href="{{ url_for('gate.scan') }}">Open security scan</a>{% endif %}{% if admin_console_section %}<a class="cx-btn secondary" href="{{ url_for('gate.admin_workspace', section=admin_console_section) }}">Admin console</a>{% endif %}</div>
+      </div>
+      {% if g.current_user.get('role') != 'student' %}
+      <form class="gp-filter" method="get" action="{{ url_for('gate.gate_passes_page') }}" style="margin-top:18px">
+        <label>Search<input type="search" name="q" value="{{ filters.get('q','') }}" placeholder="Pass, student, reason"></label>
+        <label>Status<select name="status"><option value="">All statuses</option>{% for key,label in [('PENDING','Pending'),('APPROVED','Approved'),('OUT','Currently outside'),('ACTIVE','All active'),('COMPLETED','Completed / returned'),('REJECTED','Rejected'),('EXPIRED','Expired'),('CANCELLED','Cancelled'),('REVOKED','Revoked')] %}<option value="{{ key }}" {% if filters.get('status') == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label>From<input type="date" name="from" value="{{ filters.get('from','') }}"></label>
+        <label>To<input type="date" name="to" value="{{ filters.get('to','') }}"></label>
+        {% if departments %}<label>Department<select name="department_id"><option value="">All departments</option>{% for department in departments %}<option value="{{ department._id }}" {% if filters.get('department_id') == department._id|string %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></label>{% endif %}
+        <button type="submit">Filter</button>
+      </form>
+      {% endif %}
+      <div class="cx-table-wrap" style="margin-top:16px">
+        <table class="cx-table">
+          <thead><tr>{% if g.current_user.get('role') != 'student' %}<th>Student</th>{% endif %}<th>Pass / status</th><th>Reason</th><th>Destination</th><th>Departure</th><th>Expected return</th><th>Actions</th></tr></thead>
+          <tbody>
+          {% for pass_record in passes %}
+            <tr>
+              {% if g.current_user.get('role') != 'student' %}<td><strong>{{ pass_record.student_name }}</strong><br><span class="cx-muted cx-small">{{ pass_record.reg_no or pass_record.department or '' }}</span></td>{% endif %}
+              <td><a class="gp-detail-link" href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">{{ pass_record.pass_no }}</a><br><span class="gp-status {{ pass_record.status|lower|replace('_','-') }}">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>{% if pass_record.overdue %}<br><span class="cx-small" style="color:#9a4545">Overdue {{ pass_record.minutes_overdue }} min</span>{% endif %}</td>
+              <td>{{ pass_record.reason_type or 'Other' }}<br><span class="cx-muted cx-small">{{ pass_record.reason }}</span></td>
+              <td>{{ pass_record.destination }}</td>
+              <td>{{ pass_record.from_time_display or '-' }}</td>
+              <td>{{ pass_record.to_time_display or '-' }}</td>
+              <td>
+                <div class="gp-actions">
+                  {% if g.current_user.get('role') == 'student' and pass_record.can_cancel %}
+                  <form method="post" action="{{ url_for('gate.cancel', pass_id=pass_record.id) }}" onsubmit="return confirm('Delete this request? It will be cancelled and kept in the audit history.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-btn secondary" type="submit">Delete request</button></form>
+                  {% endif %}
+                  {% if pass_record.can_show_qr and g.current_user.get('role') == 'student' %}<a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">View QR</a>{% endif %}
+                  <a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">Details</a>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td class="cx-empty" colspan="{{ 6 if g.current_user.get('role') == 'student' else 7 }}"><strong>{% if student_view == 'pending' %}No pending requests{% elif student_view == 'approved' %}No approved passes{% else %}No gate passes found{% endif %}</strong>{% if g.current_user.get('role') == 'student' and student_view == 'dashboard' %}Submit a request above to get started.{% elif g.current_user.get('role') != 'student' %}Try changing your filters or check back later.{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="gp-intro" style="margin-top:12px">
+        <p class="cx-muted cx-small" style="margin:0">Showing {{ page_data.offset + 1 if total else 0 }}–{{ page_data.offset + passes|length }} of {{ total }} matching requests.</p>
+        <div class="gp-actions">{% if page_data.previous_url %}<a class="cx-btn secondary" href="{{ page_data.previous_url }}">Previous</a>{% endif %}{% if page_data.next_url %}<a class="cx-btn secondary" href="{{ page_data.next_url }}">Next</a>{% endif %}</div>
+      </div>
+    </section>
+    {% endif %}
+  </main>
+</div>
+<script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+</body>
+</html>
