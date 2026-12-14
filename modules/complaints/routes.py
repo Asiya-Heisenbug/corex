@@ -2024,7 +2024,11 @@ def update_work(complaint_id):
         "complaint_id": complaint_oid,
         "actor_id": g.current_user["_id"],
         "type": update_type,
-        "note": note or ("Claimed and started work." if action == "claim" else None),
+        "note": note or {
+            "claim": "Claimed and started work.",
+            "start": "Started work.",
+            "resume": "Resumed work.",
+        }[action],
         "created_at": now,
     }
     try:
