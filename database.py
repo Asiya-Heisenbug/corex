@@ -27,7 +27,15 @@ notifications = db["notifications"]
 audit_logs = db["audit_logs"]
 login_attempts = db["login_attempts"]
 temp_passwords = db["temp_passwords"]
-
+campus_settings = db["campus_settings"]
+gate_pass_settings = db["gate_pass_settings"]
+gate_pass_approver_assignments = db["gate_pass_approver_assignments"]
+geofences = db["geofences"]
+gate_verification_attempts = db["gate_verification_attempts"]
+gate_pass_settings = db["gate_pass_settings"]
+gate_pass_approver_assignments = db["gate_pass_approver_assignments"]
+geofences = db["geofences"]
+gate_verification_attempts = db["gate_verification_attempts"]
 
 def to_oid(value):
     if value is None or isinstance(value, ObjectId):

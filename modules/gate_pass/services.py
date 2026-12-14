@@ -122,8 +122,16 @@ def _is_active(user):
 
 def _profile(user):
     value = _value(user, "studentProfile", "student_profile", default={})
-    return value if isinstance(value, dict) else {}
-
+    if not isinstance(value, dict):
+        value = {}
+    merged = dict(value)
+    if not merged.get("roll_no") and user.get("roll_no"):
+        merged["roll_no"] = user["roll_no"]
+    if not merged.get("name") and user.get("name"):
+        merged["name"] = user["name"]
+    if not merged.get("department") and user.get("department_id"):
+        merged["department"] = user["department_id"]
+    return merged
 
 def _settings():
     stored = gate_pass_settings.find_one({"_id": "gatepass"}) or {}
@@ -1985,7 +1993,7 @@ def record_movement(user, body):
         "scannedBy": user["_id"],
         "at": now,
         "method": method,
-        "insideFence": position["inside"],
+        "insideFence": position["inside"] is True,
     }
     if gate_name:
         movement["gate"] = gate_name

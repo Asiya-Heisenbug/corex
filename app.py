@@ -1,6 +1,7 @@
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
-from flask import Flask, abort, g, redirect, render_template, request, url_for
+import secrets
+from flask import Flask, abort, g, redirect, render_template, request, session, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from database import audit_logs, events, event_registrations, hall_bookings, latecomers
@@ -13,6 +14,7 @@ from services.permissions import (
 from modules.auth.routes import auth_bp
 from modules.classrooms.routes import classrooms_bp
 from modules.events.routes import events_bp
+from modules.gate_pass.routes import gate_bp
 from modules.latecomers.routes import latecomers_bp
 from modules.notifications.routes import notifications_bp
 from modules.public.routes import public_bp
@@ -43,6 +45,12 @@ def _coming_soon(title):
     def view():
         return render_template("coming_soon.html", title=title)
     return view
+
+
+def _csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    return session["csrf_token"]
 
 
 def _dashboard_context(user, endpoints):
@@ -146,10 +154,11 @@ def create_app():
     def inject_navigation():
         user = getattr(g, "current_user", None)
         if not user:
-            return {"nav_items": [], "unread_count": 0}
+            return {"nav_items": [], "unread_count": 0, "csrf_token": _csrf_token}
         return {
             "nav_items": menu_for(user["role"]),
             "unread_count": unread_count(user["_id"]),
+            "csrf_token": _csrf_token,
         }
 
     @app.template_filter("local_date")
@@ -185,6 +194,7 @@ def create_app():
     app.register_blueprint(notifications_bp)
     app.register_blueprint(public_bp)
     app.register_blueprint(self_latecomer_bp)
+    app.register_blueprint(gate_bp)
 
     @app.route("/go/latecomers")
     @login_required
@@ -197,7 +207,6 @@ def create_app():
         return redirect(url_for("classrooms.list_classrooms"))
 
     app.add_url_rule("/hall-booking/", endpoint="hall_booking", view_func=_coming_soon("Hall Booking"))
-    app.add_url_rule("/gate-pass/", endpoint="gate_pass", view_func=_coming_soon("Gate Pass"))
     app.add_url_rule("/complaints/", endpoint="complaints", view_func=_coming_soon("Complaints"))
 
     return app
