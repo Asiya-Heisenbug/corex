@@ -8,12 +8,12 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
 <style>
-.cx-notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:320px;background:#fff;border:1px solid var(--cx-border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:50;display:none;max-height:400px;overflow-y:auto}
+.cx-notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:320px;background:#FFFFFF;border:1px solid #E4E4E7;border-radius:16px;box-shadow:0 16px 38px rgba(10,10,10,.10);z-index:50;display:none;max-height:400px;overflow-y:auto}
 .cx-notif-panel.open{display:block}
-.cx-notif-item{display:block;width:100%;padding:10px 14px;border:0;border-bottom:1px solid #f1f5f9;background:transparent;text-align:left;text-decoration:none;color:inherit;font:inherit;cursor:pointer}
+.cx-notif-item{display:block;width:100%;padding:11px 15px;border:0;border-bottom:1px solid #F0F0F2;background:transparent;text-align:left;text-decoration:none;color:inherit;font:inherit;cursor:pointer}
 .cx-notif-form{margin:0}
-.cx-notif-item:hover{background:#f8fafc}
-.cx-notif-title{display:block;font-size:13px;font-weight:650;color:var(--cx-text)}
+.cx-notif-item:hover{background:#FAFAFA}
+.cx-notif-title{display:block;font-size:13px;font-weight:600;color:var(--cx-text)}
 .cx-notif-msg{display:block;font-size:12px;color:var(--cx-muted-color);margin-top:2px}
 .cx-notif-time{display:block;font-size:11px;color:var(--cx-muted-color);margin-top:3px}
 .cx-quick-filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
@@ -23,51 +23,52 @@
 .cx-filter-main-search input{width:100%}
 .cx-metric-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:12px;font-size:13px}
 .cx-metric-label{color:var(--cx-muted-color);font-size:12px;grid-column:1;grid-row:1}
-.cx-metric-value{font-weight:650;font-size:13px;grid-column:2;grid-row:1;text-align:right;white-space:nowrap}
+.cx-metric-value{font-weight:600;font-size:13px;grid-column:2;grid-row:1;text-align:right;white-space:nowrap}
 .cx-metric-row .cx-progress-bar{grid-column:1/-1;grid-row:2;margin-top:2px}
 .cx-stat-bar-wrap{margin:8px 0 14px}
-.cx-stat-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:1px}
+.cx-stat-bar{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:2px;background:#F4F4F5}
 .cx-stat-bar-seg{min-width:2px}
-.cx-stat-bar-open{background:#3b82f6}
-.cx-stat-bar-active{background:#f59e0b}
-.cx-stat-bar-resolved{background:#22c55e}
+.cx-stat-bar-open{background:#0A0A0A}
+.cx-stat-bar-active{background:#52525B}
+.cx-stat-bar-resolved{background:#A1A1AA}
 .cx-progress-section{margin-bottom:16px}
 .cx-progress-section h3{font-size:14px;margin:0 0 14px}
-#advanced-filters-btn.has-filters{border-color:#2457a6;color:#2457a6}
+#advanced-filters-btn.has-filters{border-color:#0A0A0A;color:#0A0A0A}
 .cx-flash-fade{opacity:0;transition:opacity .4s}
-.cx-topbar{background:#fff;border-bottom:1px solid var(--cx-border);border-radius:10px;padding:12px 20px;margin-bottom:20px}
-.cx-drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:none}
+.cx-topbar{background:rgba(255,255,255,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #E4E4E7;border-radius:18px;padding:12px 20px;margin-bottom:20px}
+.cx-drawer-overlay{position:fixed;inset:0;background:rgba(10,10,10,.40);backdrop-filter:blur(4px);z-index:40;display:none}
 .cx-drawer-overlay.open{display:block}
-.cx-drawer{position:fixed;top:0;right:-420px;width:400px;max-width:95vw;height:100vh;background:#fff;border-left:1px solid var(--cx-border);z-index:45;transition:right .25s ease;overflow-y:auto;display:flex;flex-direction:column}
+.cx-drawer{position:fixed;top:0;right:-420px;width:400px;max-width:95vw;height:100vh;background:#FFFFFF;border-left:1px solid #E4E4E7;z-index:45;transition:right .25s ease;overflow-y:auto;display:flex;flex-direction:column}
 .cx-drawer.open{right:0}
-.cx-drawer-header{padding:16px 20px;border-bottom:1px solid var(--cx-border);display:flex;align-items:center;justify-content:space-between}
-.cx-drawer-body{padding:16px 20px;flex:1;overflow-y:auto}
-.cx-drawer-footer{padding:14px 20px;border-top:1px solid var(--cx-border);display:flex;gap:10px;justify-content:flex-end}
+.cx-drawer-header{padding:18px 20px;border-bottom:1px solid #E4E4E7;display:flex;align-items:center;justify-content:space-between}
+.cx-drawer-body{padding:18px 20px;flex:1;overflow-y:auto}
+.cx-drawer-footer{padding:14px 20px;border-top:1px solid #E4E4E7;display:flex;gap:10px;justify-content:flex-end}
 .cx-drawer-section{margin-bottom:20px}
 .cx-drawer-section label{display:grid;gap:4px;font-size:13px;margin-bottom:10px}
-.cx-drawer-section input,.cx-drawer-section select{font-size:13px;border:1px solid var(--cx-border);border-radius:6px;padding:6px 10px}
-.cx-drawer-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--cx-muted-color);margin-bottom:12px;padding-bottom:4px;border-bottom:1px solid var(--cx-border)}
+.cx-drawer-section input,.cx-drawer-section select{font-size:13px;border:1px solid #E4E4E7;background:#FAFAFA;border-radius:10px;padding:7px 11px}
+.cx-drawer-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--cx-muted-color);margin-bottom:12px;padding-bottom:4px;border-bottom:1px solid #E4E4E7}
 .cx-saved-views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;padding:0}
-.cx-saved-view-btn{font-size:12px;padding:5px 12px;border:1px solid var(--cx-border);border-radius:999px;background:#fff;cursor:pointer;transition:all .15s}
-.cx-saved-view-btn:hover{background:var(--cx-blue-50,#eff6ff);border-color:#93c5fd}
+.cx-saved-view-btn{font-size:12px;padding:6px 14px;border:1px solid #E4E4E7;border-radius:999px;background:#FFFFFF;color:#0A0A0A;cursor:pointer;transition:all .15s}
+.cx-saved-view-btn:hover{background:#0A0A0A;border-color:#0A0A0A;color:#FFFFFF}
 .cx-pagination-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}
-.cx-page-controls{display:flex;gap:4px}
-.cx-page-btn{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 8px;border:1px solid var(--cx-border);border-radius:6px;font-size:13px;text-decoration:none;color:var(--cx-text);background:#fff}
-.cx-page-btn.active{background:var(--cx-blue-600,#2563eb);color:#fff;border-color:var(--cx-blue-600,#2563eb)}
-.cx-page-btn:disabled{opacity:.45;cursor:default}
+.cx-page-controls{display:flex;gap:5px}
+.cx-page-btn{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 10px;border:1px solid #E4E4E7;border-radius:999px;font-size:13px;text-decoration:none;color:#0A0A0A;background:#FFFFFF}
+.cx-page-btn.active{background:#0A0A0A;color:#FFFFFF;border-color:#0A0A0A}
+.cx-page-btn:disabled{opacity:.4;cursor:default}
 .cx-results-info{font-size:12px;color:var(--cx-muted-color)}
-.cx-timeline-item{padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+.cx-timeline-item{padding:8px 0;border-bottom:1px solid #F0F0F2;font-size:13px}
 .cx-timeline-item:last-child{border-bottom:none}
 .cx-filter-chips{display:flex;flex-wrap:wrap;gap:6px}
-.cx-chip{font-size:12px;background:#f1f5f9;border-radius:999px;padding:3px 10px;display:flex;align-items:center;gap:5px}
+.cx-chip{font-size:12px;background:#F4F4F5;border:1px solid #E4E4E7;color:#0A0A0A;border-radius:999px;padding:3px 11px;display:flex;align-items:center;gap:5px}
 .cx-chip-remove{text-decoration:none;color:var(--cx-muted-color);font-size:14px;line-height:1}
-.cx-notif-btn{background:none;border:1px solid var(--cx-border);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:16px;line-height:1}
-.cx-notif-badge{position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 5px;min-width:16px;text-align:center}
+.cx-notif-btn{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:999px;padding:7px 11px;cursor:pointer;font-size:16px;line-height:1}
+.cx-notif-badge{position:absolute;top:-4px;right:-4px;background:#09090B;color:#FFFFFF;border-radius:999px;font-size:10px;font-weight:700;padding:1px 5px;min-width:16px;text-align:center}
 .cx-photo-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .cx-photo-grid a{display:block}
-.cx-photo-grid img{width:100px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--cx-border)}
+.cx-photo-grid img{width:100px;height:80px;object-fit:cover;border-radius:10px;border:1px solid #E4E4E7}
 #photo-preview-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 </style>
+<script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
 <body>
 <div class="cx-app">
@@ -266,7 +267,7 @@
           <p>{% if role == 'maintenance' %}Claim new requests or continue work assigned to you.{% elif can_assign %}Monitor, triage, and resolve campus complaints.{% else %}Report issues and track the complaints you can access.{% endif %}</p>
         </div>
       </div>
-      <div class="cx-topbar-actions">
+      <div class="cx-topbar-actions"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
         {% if can_assign %}
         <div style="position:relative">
           <input id="cx-global-search" type="search" class="cx-input" placeholder="Search complaints…" value="{{ filters.get('q','') }}" style="width:220px;padding-left:34px">
@@ -398,7 +399,7 @@
       {% for series in analytics.trend_series %}<polyline class="cx-trend-line {{ series.class }}" points="{{ series.points }}"></polyline>{% endfor %}
       {% for label in analytics.trend_labels %}<text x="{{ label.index * 600 / (analytics.trend_days - 1) }}" y="188" fill="#687891" font-size="10" text-anchor="middle">{{ label.label }}</text>{% endfor %}
     </svg>
-    <div class="cx-legend">{% for series in analytics.trend_series %}<span><i class="{{ series.class }}" style="background:{% if series.class == 'open' %}#4a78cc{% elif series.class == 'assigned' %}#45a189{% elif series.class == 'in-progress' %}#e0a443{% else %}#8c75c7{% endif %}"></i>{{ series.label }}</span>{% endfor %}</div>
+    <div class="cx-legend">{% for series in analytics.trend_series %}<span><i class="{{ series.class }}" style="background:{% if series.class == 'open' %}#0A0A0A{% elif series.class == 'assigned' %}#18181B{% elif series.class == 'in-progress' %}#71717A{% else %}#A1A1AA{% endif %}"></i>{{ series.label }}</span>{% endfor %}</div>
     {% else %}<div class="cx-chart-empty">No activity in this period.</div>{% endif %}
   </article>
   <article class="cx-card cx-chart-card">
@@ -722,8 +723,8 @@
 {% if can_submit and (view == 'mine' or not can_assign) and role != 'maintenance' %}
 <div class="cx-card cx-card-pad cx-section" style="display:flex;align-items:center;justify-content:space-between;gap:16px">
   <div>
-    <strong style="font-size:15px;color:#1a2635">Have an issue to report?</strong>
-    <p style="margin:4px 0 0;font-size:13px;color:#64748b">Submit a new maintenance request with photos and location details.</p>
+    <strong style="font-size:15px;color:#0A0A0A">Have an issue to report?</strong>
+    <p style="margin:4px 0 0;font-size:13px;color:#71717A">Submit a new maintenance request with photos and location details.</p>
   </div>
   <a href="{{ url_for('complaints.raise_complaint') }}" class="cx-btn" style="white-space:nowrap;flex-shrink:0">
     + Raise a complaint
@@ -776,16 +777,16 @@
         <p class="muted" style="margin:0 0 4px;font-size:13px">
           <strong>{{ complaint.category_name }}</strong>{% if complaint.subcategory %} · {{ complaint.subcategory }}{% endif %}
         </p>
-        <p style="margin:0 0 8px;font-size:14px;color:#1a2635">{{ complaint.description }}</p>
+        <p style="margin:0 0 8px;font-size:14px;color:#0A0A0A">{{ complaint.description }}</p>
         <p class="muted" style="font-size:12px;margin:0 0 4px">
           📍 {{ complaint.location_label }}
           {% if complaint.location_display_details is defined and complaint.location_display_details and complaint.location_display_details.get('latitude') is not none and complaint.location_display_details.get('longitude') is not none %}
-          <span style="color:#94a3b8">({{ complaint.location_display_details.latitude }}, {{ complaint.location_display_details.longitude }})</span>
+          <span style="color:#A1A1AA">({{ complaint.location_display_details.latitude }}, {{ complaint.location_display_details.longitude }})</span>
           {% endif %}
         </p>
         <p class="muted" style="font-size:12px;margin:0 0 12px">
           {% if role == 'maintenance' and complaint.status == 'OPEN' and not complaint.assignee_id %}
-            <span style="color:#1d4ed8;font-weight:600">Available to claim</span> ·
+            <span style="color:var(--ink,#09090B);font-weight:600">Available to claim</span> ·
           {% else %}
             Assigned to <strong>{{ complaint.assignee_name }}</strong> ·
           {% endif %}
@@ -811,7 +812,7 @@
 
         {# Assignment form for managers #}
         {% if can_assign and complaint.status in ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'] and (role != 'hod' or complaint.department_id == g.current_user.department_id) %}
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:12px">
+        <div style="background:#FAFAFA;border:1px solid #E4E4E7;border-radius:8px;padding:12px;margin-bottom:12px">
           <form method="post" action="{{ url_for('complaints.assign_complaint', complaint_id=complaint._id) }}" style="display:grid;gap:8px">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end">
@@ -850,7 +851,7 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <textarea name="reason" minlength="8" maxlength="1000" required
                         placeholder="Reason for rejection (required)" style="min-height:56px;font-size:13px;border:1px solid #fca5a5;border-radius:6px;padding:8px"></textarea>
-              <button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;font-weight:600;width:fit-content">Reject complaint</button>
+              <button type="submit" style="background:#B91C1C;color:#FFFFFF;border:none;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;font-weight:600;width:fit-content">Reject complaint</button>
             </form>
           </details>
         </div>
@@ -861,7 +862,7 @@
         <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" style="margin-bottom:10px">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="claim">
-          <button type="submit" style="background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Claim and start work</button>
+          <button type="submit" style="background:#0A0A0A;color:#FFFFFF;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Claim and start work</button>
         </form>
         {% endif %}
 
@@ -870,36 +871,36 @@
           <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" style="margin-bottom:10px">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="start">
-            <button type="submit" style="background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Start work</button>
+            <button type="submit" style="background:#0A0A0A;color:#FFFFFF;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Start work</button>
           </form>
           {% elif complaint.status == 'ON_HOLD' %}
           <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" style="margin-bottom:10px">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="resume">
-            <button type="submit" style="background:#059669;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Resume work</button>
+            <button type="submit" style="background:#0A0A0A;color:#FFFFFF;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:650;cursor:pointer">Resume work</button>
           </form>
           {% elif complaint.status == 'IN_PROGRESS' %}
           <section class="maintenance-actions" aria-label="Choose a work action" style="margin-bottom:10px">
             <p style="font-size:12px;font-weight:650;color:#374151;margin:0 0 8px">Choose your next action:</p>
-            <details name="work-action-{{ complaint._id }}" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:6px">
+            <details name="work-action-{{ complaint._id }}" style="border:1px solid #E4E4E7;border-radius:8px;overflow:hidden;margin-bottom:6px">
               <summary>Post progress note</summary>
               <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" class="cx-actions-form" style="padding:12px;display:grid;gap:8px">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="note">
                 <textarea name="note" placeholder="Describe your progress…" maxlength="1000" required style="min-height:70px;font-size:13px;border:1px solid #d1d5db;border-radius:6px;padding:8px"></textarea>
-                <button type="submit" style="background:#1d4ed8;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Post note</button>
+                <button type="submit" style="background:#0A0A0A;color:#FFFFFF;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Post note</button>
               </form>
             </details>
-            <details name="work-action-{{ complaint._id }}" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:6px">
+            <details name="work-action-{{ complaint._id }}" style="border:1px solid #E4E4E7;border-radius:8px;overflow:hidden;margin-bottom:6px">
               <summary>Put on hold</summary>
               <form method="post" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" class="cx-actions-form" style="padding:12px;display:grid;gap:8px">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="hold">
                 <textarea name="note" placeholder="Why is this on hold? (waiting for parts, access needed, etc.)" maxlength="1000" required style="min-height:70px;font-size:13px;border:1px solid #d1d5db;border-radius:6px;padding:8px"></textarea>
-                <button type="submit" style="background:#d97706;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Confirm hold</button>
+                <button type="submit" style="background:#B45309;color:#FFFFFF;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Confirm hold</button>
               </form>
             </details>
-            <details name="work-action-{{ complaint._id }}" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
+            <details name="work-action-{{ complaint._id }}" style="border:1px solid #E4E4E7;border-radius:8px;overflow:hidden">
               <summary>Mark resolved</summary>
               <form method="post" enctype="multipart/form-data" action="{{ url_for('complaints.update_work', complaint_id=complaint._id) }}" class="cx-actions-form" style="padding:12px;display:grid;gap:8px">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -909,7 +910,7 @@
                   After photo (required)
                   <input type="file" name="after_photo" accept="image/jpeg,image/png,image/webp" capture="environment" required style="display:block;margin-top:4px">
                 </label>
-                <button type="submit" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Mark resolved</button>
+                <button type="submit" style="background:#0A0A0A;color:#FFFFFF;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer;width:fit-content">Mark resolved</button>
               </form>
             </details>
           </section>
@@ -924,24 +925,24 @@
             <form method="post" action="{{ url_for('complaints.complaint_feedback', complaint_id=complaint._id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="close">
-              <button type="submit" style="background:#15803d;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">✓ Yes, it's fixed</button>
+              <button type="submit" style="background:#0A0A0A;color:#FFFFFF;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">✓ Yes, it's fixed</button>
             </form>
             <form method="post" action="{{ url_for('complaints.complaint_feedback', complaint_id=complaint._id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="action" value="reopen">
-              <button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">✗ Not fixed — reopen</button>
+              <button type="submit" style="background:#B91C1C;color:#FFFFFF;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">✗ Not fixed — reopen</button>
             </form>
           </div>
           {% elif complaint.status == 'CLOSED' %}
           <form method="post" action="{{ url_for('complaints.complaint_feedback', complaint_id=complaint._id) }}" style="margin-top:8px">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="reopen">
-            <button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">Reopen complaint</button>
+            <button type="submit" style="background:#B91C1C;color:#FFFFFF;border:none;border-radius:6px;padding:8px 16px;font-size:13px;font-weight:650;cursor:pointer">Reopen complaint</button>
           </form>
           {% endif %}
         {% endif %}
         {% if complaint.reporter_id == g.current_user._id and complaint.feedback_due_at and not complaint.feedback_open %}
-        <p style="font-size:12px;color:#94a3b8;margin-top:8px">The 3-day feedback window has ended.</p>
+        <p style="font-size:12px;color:#A1A1AA;margin-top:8px">The 3-day feedback window has ended.</p>
         {% endif %}
       </div>
 
@@ -949,14 +950,14 @@
       <div>
         {# Photos box #}
         {% if complaint.photos %}
-        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:12px;background:#fafbfc">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin-bottom:8px">Photos</div>
+        <div style="border:1px solid #E4E4E7;border-radius:10px;padding:12px;margin-bottom:12px;background:#FAFAFA">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#A1A1AA;margin-bottom:8px">Photos</div>
           <div class="cx-photo-grid">
             {% for photo in complaint.photos %}
             <a href="{{ url_for('complaints.serve_photo', photo_id=photo._id) }}" target="_blank" rel="noopener" title="{{ photo.stage|title }} photo">
               <img src="{{ url_for('complaints.serve_photo', photo_id=photo._id) }}"
                    alt="{{ photo.stage|title }} photo"
-                   style="width:90px;height:76px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;display:block">
+                   style="width:90px;height:76px;object-fit:cover;border-radius:6px;border:1px solid #E4E4E7;display:block">
             </a>
             {% endfor %}
           </div>
@@ -965,38 +966,38 @@
 
         {# Activity timeline #}
         {% if complaint.updates %}
-        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#fafbfc">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin-bottom:10px">Activity</div>
+        <div style="border:1px solid #E4E4E7;border-radius:10px;padding:12px;background:#FAFAFA">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#A1A1AA;margin-bottom:10px">Activity</div>
           {% for update in complaint.updates %}
           {% set type_labels = {
-            'OPENED': ('Reported', '#2457a6', '●'),
+            'OPENED': ('Reported', '#18181B', '●'),
             'ASSIGNED': ('Assigned to maintenance', '#059669', '●'),
-            'REASSIGNED': ('Reassigned', '#7c3aed', '●'),
+            'REASSIGNED': ('Reassigned', '#52525B', '●'),
             'REJECTED': ('Rejected', '#dc2626', '●'),
-            'WORK_STARTED': ('Work started', '#1d4ed8', '▶'),
+            'WORK_STARTED': ('Work started', '#18181B', '▶'),
             'PROGRESS': ('Progress update', '#374151', '◆'),
             'WORK_ON_HOLD': ('Put on hold', '#d97706', '⏸'),
-            'WORK_RESUMED': ('Work resumed', '#1d4ed8', '▶'),
+            'WORK_RESUMED': ('Work resumed', '#18181B', '▶'),
             'RESOLVED': ('Resolved', '#15803d', '✓'),
-            'CLOSED': ('Closed', '#475569', '✓'),
-            'WITHDRAWN': ('Withdrawn', '#64748b', '↩'),
+            'CLOSED': ('Closed', '#52525B', '✓'),
+            'WITHDRAWN': ('Withdrawn', '#71717A', '↩'),
             'REOPENED': ('Reopened', '#dc2626', '↺'),
-            'AUTO_CLOSED': ('Auto-closed', '#475569', '✓'),
+            'AUTO_CLOSED': ('Auto-closed', '#52525B', '✓'),
             'SLA_ESCALATED': ('SLA breached', '#dc2626', '!'),
-            'DUPLICATE_CHECK': ('Duplicate checked', '#64748b', '⊙'),
+            'DUPLICATE_CHECK': ('Duplicate checked', '#71717A', '⊙'),
             'COMMENT': ('Comment', '#374151', '💬'),
           } %}
-          {% set lbl = type_labels.get(update.type, (update.type|replace('_',' ')|title, '#64748b', '●')) %}
-          <div style="padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12px">
+          {% set lbl = type_labels.get(update.type, (update.type|replace('_',' ')|title, '#71717A', '●')) %}
+          <div style="padding:6px 0;border-bottom:1px solid #F4F4F5;font-size:12px">
             <div style="display:flex;align-items:center;gap:5px">
               <span style="color:{{ lbl[1] }};font-size:11px">{{ lbl[2] }}</span>
               <strong style="color:{{ lbl[1] }}">{{ lbl[0] }}</strong>
-              <span style="color:#94a3b8">· {{ update.actor_name }}</span>
+              <span style="color:#A1A1AA">· {{ update.actor_name }}</span>
             </div>
             {% if update.note %}
             <p style="margin:3px 0 0;color:#374151;font-size:12px;padding-left:14px">{{ update.note }}</p>
             {% endif %}
-            <span style="color:#94a3b8;font-size:11px;padding-left:14px">
+            <span style="color:#A1A1AA;font-size:11px;padding-left:14px">
               {{ update.created_at.strftime('%d %b %Y, %H:%M') if update.created_at else '' }}
             </span>
           </div>
@@ -1008,13 +1009,13 @@
 
     {# Comment form — full width, below everything #}
     {% if role != 'maintenance' and (can_manage or role == 'hod' or complaint.reporter_id == g.current_user._id) %}
-    <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9">
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid #F4F4F5">
       <form method="post" action="{{ url_for('complaints.add_comment', complaint_id=complaint._id) }}" style="display:flex;gap:10px;align-items:flex-start">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <textarea name="note" placeholder="Add a comment…" maxlength="1000" required
                   style="flex:1;min-height:52px;border:1px solid #d1d5db;border-radius:8px;padding:9px 12px;font-size:13px;resize:vertical;font-family:inherit"></textarea>
         <button type="submit"
-                style="background:#2457a6;color:#fff;border:none;border-radius:8px;padding:0 20px;height:52px;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap;flex-shrink:0">
+                style="background:#0A0A0A;color:#FFFFFF;border:none;border-radius:8px;padding:0 20px;height:52px;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap;flex-shrink:0">
           Add comment
         </button>
       </form>
@@ -1305,5 +1306,6 @@ document.querySelectorAll(".category-select").forEach((categorySelect) => {
 </script>
   </main>
 </div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

@@ -5,67 +5,89 @@
 {% block page_heading %}Welcome, {{ user.get('name') or user.get('email') }}{% endblock %}
 
 {% block content %}
+<div class="bento-shell">
 
-<div class="stats-grid">
-    {% for s in stats %}
-    <div class="stat-card">
-        <p class="stat-label">{{ s.label }}</p>
-        <h2>{{ s.value }}</h2>
-    </div>
-    {% endfor %}
-</div>
-
-<div class="two-col">
-
-    <section class="management-card">
-        <div class="section-heading">
-            <h2>Upcoming events</h2>
-            <a class="link-button" href="{{ url_for('events.list_events') }}">View all →</a>
+    <section class="bento-hero">
+        <div>
+            <p class="bento-hero-eyebrow">{{ user.get('role')|replace('_', ' ')|title }} workspace</p>
+            <h2>{{ role_meta.headline }}</h2>
+            <p>{{ role_meta.subtitle }}</p>
         </div>
-        {% for e in upcoming %}
-        <a class="event-item" href="{{ e.url }}">
-            <div class="event-date"><strong>{{ e.day }}</strong><span>{{ e.month }}</span></div>
-            <div class="event-details"><strong>{{ e.title }}</strong><span>{{ e.where }}</span></div>
-        </a>
-        {% else %}
-        <div class="empty-state">No upcoming approved events.</div>
-        {% endfor %}
+        <div class="bento-hero-actions">
+            <a class="bento-hero-btn" href="{{ role_meta.primary_cta.url }}">{{ role_meta.primary_cta.label }} <span>↗</span></a>
+            <a class="bento-hero-btn ghost" href="{{ role_meta.secondary_cta.url }}">{{ role_meta.secondary_cta.label }}</a>
+        </div>
     </section>
 
-    <section class="management-card">
-        <div class="section-heading">
-            <h2>Your recent activity</h2>
-        </div>
-        {% for a in activity %}
-        <div class="activity-item">
-            <span class="timeline-dot"></span>
-            <div>
-                <strong>{{ a.text }}</strong>
-                <small>{{ a.time }}</small>
+    <div class="stats-grid">
+        {% for s in stats %}
+        <div class="stat-card">
+            <div class="stat-top">
+                <p class="stat-label">{{ s.label }}</p>
+                <span class="stat-idx">0{{ loop.index }}</span>
             </div>
+            <h2>{{ s.value }}</h2>
         </div>
-        {% else %}
-        <div class="empty-state">No activity yet.</div>
         {% endfor %}
+    </div>
+
+    <div class="two-col">
+
+        <section class="management-card" style="margin-bottom:0">
+            <div class="section-heading">
+                <h2>Upcoming events <span>Approved</span></h2>
+                <a class="link-button" href="{{ url_for('events.list_events') }}">View all →</a>
+            </div>
+            {% for e in upcoming %}
+            <a class="event-item" href="{{ e.url }}">
+                <div class="event-date"><strong>{{ e.day }}</strong><span>{{ e.month }}</span></div>
+                <div class="event-details"><strong>{{ e.title }}</strong><span>{{ e.where }}</span></div>
+                <span class="event-arrow" aria-hidden="true">↗</span>
+            </a>
+            {% else %}
+            <div class="empty-state">No upcoming approved events.</div>
+            {% endfor %}
+        </section>
+
+        <section class="management-card" style="margin-bottom:0">
+            <div class="section-heading">
+                <h2>Recent activity</h2>
+                <span class="hint">Live feed</span>
+            </div>
+            {% for a in activity %}
+            <div class="activity-item">
+                <span class="timeline-dot"></span>
+                <div>
+                    <strong>{{ a.text }}</strong>
+                    <small>{{ a.time }}</small>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">No activity yet.</div>
+            {% endfor %}
+        </section>
+
+    </div>
+
+    <section class="management-card" style="margin-bottom:0">
+        <div class="section-heading">
+            <h2>Quick modules</h2>
+            <span class="muted">Assigned to your role</span>
+        </div>
+        <div class="operations-grid">
+            {% for m in modules %}
+            <a class="operation-item" href="{{ url_for(m.endpoint) }}">
+                <span class="operation-item-left">
+                    <span class="operation-icon">{{ m.icon }}</span>
+                    <span>{{ m.label }}</span>
+                </span>
+                <span class="operation-arrow" aria-hidden="true">↗</span>
+            </a>
+            {% else %}
+            <div class="empty-state">No modules are assigned to your role yet.</div>
+            {% endfor %}
+        </div>
     </section>
 
 </div>
-
-<section class="management-card">
-    <div class="section-heading">
-        <h2>Modules</h2>
-        <span class="muted">Only the modules your role can use</span>
-    </div>
-    <div class="operations-grid">
-        {% for m in modules %}
-        <a class="operation-item" href="{{ url_for(m.endpoint) }}">
-            <span class="operation-icon">{{ m.icon }}</span>
-            <span>{{ m.label }}</span>
-        </a>
-        {% else %}
-        <div class="empty-state">No modules are assigned to your role yet.</div>
-        {% endfor %}
-    </div>
-</section>
-
 {% endblock %}

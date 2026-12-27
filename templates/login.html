@@ -3,27 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>COREX | Log in</title>
+    <title>COREX | Sign in</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('corex-theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="auth-page">
 
-    <div class="welcome-background"></div>
-    <div class="welcome-overlay"></div>
+    <section class="auth-visual" aria-label="SDNB Vaishnav College">
+        <div class="auth-visual-bg"></div>
+        <div class="auth-visual-overlay"></div>
 
-    <header class="intro-top">
-        <span>SDNB VAISHNAV COLLEGE FOR WOMEN</span>
-        <span>CHENNAI · CHROMPET</span>
-    </header>
+        <div class="auth-visual-top">
+            <a class="auth-visual-brand" href="{{ url_for('index') }}">
+                <span class="brand-mark-box sm">CX</span>
+                <span>COREX.</span>
+            </a>
+            <span class="auth-visual-tag">Chennai · Chromepet</span>
+        </div>
+
+        <div class="auth-visual-bottom">
+            <h2>A calmer, sharper way to run campus.</h2>
+            <p>Access events, hall reservations, gate passes, classroom schedules, and campus requests from one minimalist workspace.</p>
+            <div class="auth-visual-foot">
+                <span>SDNB Vaishnav College</span>
+                <span>Est. 1968</span>
+            </div>
+        </div>
+    </section>
 
     <main class="auth-main">
-        <form method="post" action="" class="login-card" autocomplete="off">
-            <p class="section-label">SIGN IN</p>
-            <h2>Welcome back</h2>
-            <p class="login-sub">Use the email and password your administrator gave you.</p>
+        <div class="auth-theme-bar">
+            <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme">
+                <span class="theme-toggle-thumb" aria-hidden="true"></span>
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                </svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+            </button>
+        </div>
+
+        <form method="post" action="" class="login-card" id="loginForm" autocomplete="off">
+            <div class="login-card-head">
+                <p class="section-label">Sign in</p>
+                <h2>Welcome back</h2>
+                <p class="login-sub">Enter the email and password provided by your administrator.</p>
+            </div>
 
             {% with messages = get_flashed_messages() %}
               {% for message in messages %}
@@ -32,26 +73,37 @@
             {% endwith %}
 
             <div class="field">
-                <label for="email">Email</label>
-                <input autocomplete="off" id="email" type="email" name="email" required autofocus>
+                <label for="email">Email address</label>
+                <input autocomplete="off" id="email" type="email" name="email" placeholder="you@sdnbvc.edu.in" required autofocus>
             </div>
 
             <div class="field">
                 <label for="password">Password</label>
-                <input autocomplete="off" id="password" type="password" name="password" required>
+                <input autocomplete="off" id="password" type="password" name="password" placeholder="••••••••" required>
             </div>
 
-            <button class="login-submit" type="submit">Log in</button>
+            <button class="login-submit" type="submit">Continue to workspace →</button>
 
-            <p class="login-back"><a href="{{ url_for('index') }}">← Back to welcome page</a></p>
+            <div class="login-divider"></div>
+
+            <div class="login-back">
+                <a href="{{ url_for('index') }}">← Back to home</a>
+                <span class="mono" style="font-size:11px">COREX © 2026</span>
+            </div>
         </form>
     </main>
 
-    <footer class="intro-bottom">
-        <span>ESTABLISHED 1968</span>
-        <span>A NEW WAY TO EXPERIENCE CAMPUS</span>
-        <span>COREX © 2026</span>
-    </footer>
+    <!-- Cute Luxury Sign-In Loading Overlay -->
+    <div class="cute-loader" id="cuteLoader" role="status" aria-live="polite" aria-hidden="true">
+        <div class="cute-loader-card">
+            <div class="cute-mascot">CX<span>.</span></div>
+            <div class="cute-loader-title" id="cuteLoaderTitle">Signing you in</div>
+            <div class="cute-loader-sub" id="cuteLoaderSub">Preparing your role workspace…</div>
+            <div class="cute-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="cute-bar" aria-hidden="true"><span></span></div>
+        </div>
+    </div>
 
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

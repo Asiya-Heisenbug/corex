@@ -11,23 +11,24 @@
   <style>
     .gp-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
     .gp-admin-table{width:100%;border-collapse:collapse;font-size:13px}
-    .gp-admin-table th,.gp-admin-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--cx-border,#e6e9ef);vertical-align:top}
-    .gp-admin-table th{color:var(--cx-muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+    .gp-admin-table th,.gp-admin-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--cx-border,#E4E4E7);vertical-align:top}
+    .gp-admin-table th{color:var(--cx-muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
     .gp-admin-table-wrap{overflow:auto}
     .gp-admin-form{display:grid;gap:12px}
     .gp-admin-form label{display:grid;gap:5px}
-    .gp-admin-form input[type=checkbox]{accent-color:#5146c8;height:16px;margin:0;min-height:16px;padding:0;width:16px}
+    .gp-admin-form input[type=checkbox]{accent-color:#0A0A0A;height:16px;margin:0;min-height:16px;padding:0;width:16px}
     .gp-admin-checkbox{align-items:center;display:flex!important;gap:9px!important;min-height:38px}
     .gp-admin-form input,.gp-admin-form select,.gp-admin-form textarea{max-width:100%}
     .gp-admin-inline{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
     .gp-admin-inline>*{flex:1}
     .gp-admin-muted{color:var(--cx-muted);font-size:12px}
-    .gp-admin-badge{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf2ff;font-size:11px}
+    .gp-admin-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#F4F4F5;border:1px solid #E4E4E7;color:#0A0A0A;font-size:11px;font-weight:600}
     .gp-admin-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     .gp-admin-output{min-height:18px;color:var(--cx-muted);font-size:12px}
-    .gp-admin-nav a[aria-current=page]{font-weight:700;background:rgba(255,255,255,.12)}
+    .gp-admin-nav a[aria-current=page]{font-weight:600;background:#0A0A0A;color:#FFFFFF}
     @media(max-width:760px){.gp-admin-grid{grid-template-columns:1fr}.gp-admin-table{min-width:720px}}
   </style>
+<script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
 <body class="gp-admin-page">
 {% set page_titles = {'overview':'Gate Pass Administration','passes':'All Gate Passes','pending':'Pending Approvals','outside':'Currently Outside','lookup':'Pass Lookup & Verification','activity':'Gate Activity','approvers':'Approver Management','checkpoints':'Gate & Security','settings':'Gate Pass Settings','reports':'Reports & Analytics','workflows':'Approval Workflow','permissions':'Role & Permissions','security':'Security & Verification','policies':'Gate Pass Policies','audit':'Audit Logs','notifications':'System Notifications','system-settings':'System Settings'} %}
@@ -55,7 +56,7 @@
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
         <div class="cx-topbar-title"><h1>{{ current_page_title }}</h1><p>{{ page_descriptions.get(section, 'Gate Pass operations and administration.') }}</p></div>
       </div>
-      <div class="cx-topbar-actions"><span class="gp-admin-role">{{ role_label|upper }}</span><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
+      <div class="cx-topbar-actions"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button><span class="gp-admin-role">{{ role_label|upper }}</span><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
     </header>
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
     <nav class="gp-admin-breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('gate.admin_workspace', section=workspace_home_section) }}">Gate Pass</a><span aria-hidden="true">/</span><span>{{ current_page_title }}</span></nav>
@@ -407,5 +408,6 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

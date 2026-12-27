@@ -204,8 +204,8 @@
   function toast(msg, ok) {
     var t = document.getElementById("toast");
     t.textContent = msg;
-    t.style.background = ok === false ? "#FCE8E8" : "#E0F3E8";
-    t.style.color = ok === false ? "#B33E3E" : "#28734C";
+    t.style.background = ok === false ? "#FEF2F2" : "#ECFDF5";
+    t.style.color = ok === false ? "#B91C1C" : "#047857";
     t.style.display = "block";
     clearTimeout(toast.timer);
     toast.timer = setTimeout(function () { t.style.display = "none"; }, 4000);

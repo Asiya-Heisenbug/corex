@@ -1,10 +1,13 @@
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 import secrets
-from flask import Flask, abort, g, redirect, render_template, request, session, url_for
+from flask import Flask, abort, g, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
-from database import audit_logs, events, event_registrations, hall_bookings, latecomers
+from database import (
+    audit_logs, complaints, event_attendance, event_registrations, event_volunteers,
+    events, gate_passes, hall_bookings, latecomers, notifications, users,
+)
 from services.navigation import menu_for
 from services.notifications import unread_count
 from services.permissions import (
@@ -59,35 +62,106 @@ def _dashboard_context(user, endpoints):
     now = datetime.now(timezone.utc)
     today = datetime.now(IST).date()
     day_start, day_end = _day_bounds(today)
+    role = user.get("role", STUDENT)
     stats = []
 
-    if LATECOMER_EP in endpoints and user["role"] in RECORDER_ROLES:
-        scope = {"department_id": user["department_id"]} if user["role"] == HOD and user.get("department_id") else {}
+    my_event_ids = [r["event_id"] for r in event_registrations.find({"user_id": user["_id"]}, {"event_id": 1})]
+    my_upcoming = (
+        events.count_documents({"_id": {"$in": my_event_ids}, "status": "approved", "end_at": {"$gt": now}})
+        if my_event_ids else 0
+    )
+
+    if role == STUDENT:
+        stats.append({"label": "My upcoming events", "value": my_upcoming})
+        stats.append({"label": "Events attended", "value": event_attendance.count_documents({"user_id": user["_id"]})})
+        stats.append({"label": "Unread updates", "value": notifications.count_documents({"user_id": user["_id"], "is_read": False})})
+        if "gate.gate_passes_page" in endpoints:
+            stats.append({"label": "My gate passes", "value": gate_passes.count_documents({"student_id": user["_id"]})})
+        role_meta = {
+            "headline": "Your campus hub, organized.",
+            "subtitle": "View upcoming events, announcements, attendance, and campus updates.",
+            "primary_cta": {"label": "Explore events", "url": url_for("events.list_events")},
+            "secondary_cta": {"label": "My certificates", "url": url_for("events.my_certificates")},
+        }
+
+    elif role == EVENT_COORDINATOR:
+        my_created_ids = [e["_id"] for e in events.find({"created_by": user["_id"]}, {"_id": 1})]
+        stats.append({"label": "Approved events", "value": events.count_documents({"created_by": user["_id"], "status": "approved"})})
+        stats.append({"label": "Pending approvals", "value": events.count_documents({"created_by": user["_id"], "status": "pending"})})
+        reg_count = event_registrations.count_documents({"event_id": {"$in": my_created_ids}}) if my_created_ids else 0
+        vol_count = event_volunteers.count_documents({"event_id": {"$in": my_created_ids}}) if my_created_ids else 0
+        stats.append({"label": "Registrations", "value": reg_count})
+        stats.append({"label": "Volunteers", "value": vol_count})
+        role_meta = {
+            "headline": "Event creation & live coordination.",
+            "subtitle": "Create events, manage registrations, volunteers, and attendance.",
+            "primary_cta": {"label": "Manage events", "url": url_for("events.list_events")},
+            "secondary_cta": {"label": "Book a hall", "url": url_for("hall_booking.index")},
+        }
+
+    elif role in (FACULTY_STAFF, HOD):
+        scope = {"department_id": user["department_id"]} if role == HOD and user.get("department_id") else {}
+        stats.append({"label": "Pending gate passes", "value": gate_passes.count_documents({"status": {"$regex": "^PENDING"}})})
+        stats.append({
+            "label": "Room bookings today",
+            "value": hall_bookings.count_documents({"status": {"$ne": "cancelled"}, "start_at": {"$gte": day_start, "$lt": day_end}}),
+        })
         stats.append({
             "label": "Latecomers today",
             "value": latecomers.count_documents({**scope, "arrival_at": {"$gte": day_start, "$lt": day_end}}),
-            "icon": "users-round",
         })
+        stats.append({"label": "Upcoming events", "value": events.count_documents({"status": "approved", "end_at": {"$gt": now}})})
+        role_meta = {
+            "headline": "Faculty operations & student oversight.",
+            "subtitle": "Manage assigned responsibilities, approvals, and student-related activities.",
+            "primary_cta": {"label": "Gate passes", "url": url_for("gate.gate_passes_page")},
+            "secondary_cta": {"label": "Classrooms", "url": url_for("classrooms.list_classrooms")},
+        }
 
-    if CLASSROOM_EP in endpoints and user["role"] in STAFF_STAT_ROLES:
+    elif role == CAMPUS_ADMIN:
+        stats.append({"label": "Pending events", "value": events.count_documents({"status": "pending"})})
+        stats.append({"label": "Open complaints", "value": complaints.count_documents({"status": {"$nin": ["resolved", "closed", "withdrawn", "rejected"]}})})
+        stats.append({"label": "Latecomers today", "value": latecomers.count_documents({"arrival_at": {"$gte": day_start, "$lt": day_end}})})
         stats.append({
             "label": "Room bookings today",
-            "value": hall_bookings.count_documents({
-                "status": {"$ne": "cancelled"},
-                "start_at": {"$gte": day_start, "$lt": day_end},
-            }),
-            "icon": "calendar-check",
+            "value": hall_bookings.count_documents({"status": {"$ne": "cancelled"}, "start_at": {"$gte": day_start, "$lt": day_end}}),
         })
+        role_meta = {
+            "headline": "Campus operations & approvals.",
+            "subtitle": "Oversee campus operations, approvals, and live operational reports.",
+            "primary_cta": {"label": "Gate passes", "url": url_for("gate.gate_passes_page")},
+            "secondary_cta": {"label": "Complaints", "url": url_for("complaints.list_complaints")},
+        }
 
-    my_event_ids = [r["event_id"] for r in event_registrations.find({"user_id": user["_id"]}, {"event_id": 1})]
-    my_upcoming = 0
-    if my_event_ids:
-        my_upcoming = events.count_documents({
-            "_id": {"$in": my_event_ids},
-            "status": "approved",
-            "end_at": {"$gt": now},
+    elif role == SUPER_ADMIN:
+        stats.append({"label": "Active users", "value": users.count_documents({"is_active": True})})
+        stats.append({"label": "Pending events", "value": events.count_documents({"status": "pending"})})
+        stats.append({"label": "Open complaints", "value": complaints.count_documents({"status": {"$nin": ["resolved", "closed", "withdrawn", "rejected"]}})})
+        stats.append({
+            "label": "Room bookings today",
+            "value": hall_bookings.count_documents({"status": {"$ne": "cancelled"}, "start_at": {"$gte": day_start, "$lt": day_end}}),
         })
-    stats.append({"label": "My upcoming events", "value": my_upcoming, "icon": "badge-star"})
+        role_meta = {
+            "headline": "Platform control & governance.",
+            "subtitle": "Manage the entire platform, role permissions, users, and configurations.",
+            "primary_cta": {"label": "User management", "url": url_for("users.list_users")},
+            "secondary_cta": {"label": "Permissions", "url": url_for("public.permission_matrix")},
+        }
+
+    else:
+        if LATECOMER_EP in endpoints and role in RECORDER_ROLES:
+            stats.append({"label": "Latecomers today", "value": latecomers.count_documents({"arrival_at": {"$gte": day_start, "$lt": day_end}})})
+        if "complaints.list_complaints" in endpoints:
+            stats.append({"label": "Open complaints", "value": complaints.count_documents({"status": {"$nin": ["resolved", "closed", "withdrawn", "rejected"]}})})
+        stats.append({"label": "Upcoming events", "value": events.count_documents({"status": "approved", "end_at": {"$gt": now}})})
+        primary_url = url_for("gate.scan") if role == SECURITY else (url_for("complaints.list_complaints") if "complaints.list_complaints" in endpoints else url_for("notifications.list_notifications"))
+        primary_lbl = "Open gate scan" if role == SECURITY else ("Open complaints" if "complaints.list_complaints" in endpoints else "Notifications")
+        role_meta = {
+            "headline": "Your operational workspace.",
+            "subtitle": "Access only the tools and queues assigned to your role.",
+            "primary_cta": {"label": primary_lbl, "url": primary_url},
+            "secondary_cta": {"label": "Notifications", "url": url_for("notifications.list_notifications")},
+        }
 
     upcoming = []
     for e in events.find({"status": "approved", "end_at": {"$gt": now}}).sort("start_at", 1).limit(4):
@@ -108,7 +182,7 @@ def _dashboard_context(user, endpoints):
         for a in audit_logs.find({"actor_id": user["_id"]}).sort("created_at", -1).limit(5)
     ]
 
-    return {"stats": stats, "upcoming": upcoming, "activity": activity}
+    return {"stats": stats, "upcoming": upcoming, "activity": activity, "role_meta": role_meta}
 
 
 def _public_calendar():
@@ -210,7 +284,11 @@ def create_app():
     def classrooms_redirect():
         return redirect(url_for("classrooms.list_classrooms"))
 
-   
+    @app.route("/favicon.ico")
+    def favicon():
+        return send_from_directory(
+            app.static_folder, "favicon.svg", mimetype="image/svg+xml"
+        )
 
     return app
 

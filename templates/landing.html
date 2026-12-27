@@ -4,81 +4,262 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>COREX | SDNB</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('corex-theme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body class="landing-page">
 
-<section class="welcome-screen">
-    <div class="welcome-background"></div>
-    <div class="welcome-overlay"></div>
+<div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
 
-    <header class="intro-top">
-        <span>SDNB VAISHNAV COLLEGE FOR WOMEN</span>
-        <span>CHENNAI · INDIA</span>
-    </header>
+<header class="landing-nav">
+    <a class="landing-brand" href="{{ url_for('index') }}">
+        <span class="brand-mark-box sm">CX</span>
+        <span>COREX.</span>
+    </a>
 
-    <main class="welcome-content">
-        <p class="intro-eyebrow">AN INSTITUTION OF EXCELLENCE</p>
+    <nav class="landing-nav-links" aria-label="Primary">
+        <a href="#services">Services</a>
+        <a href="#workflow">How it works</a>
+    </nav>
 
-        <h1 class="welcome-title">
-            WELCOME TO
-            <span class="college-name">SDNB</span>
+    <div class="landing-nav-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme">
+            <span class="theme-toggle-thumb" aria-hidden="true"></span>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+        </button>
+        {% if logged_in %}
+            <a class="primary-button" href="{{ url_for('dashboard') }}">Open dashboard ↗</a>
+        {% else %}
+            <a class="primary-button" href="{{ url_for('auth.login') }}">Sign in ↗</a>
+        {% endif %}
+    </div>
+</header>
+
+<section class="hero-shell">
+    <div>
+        <div class="hero-meta-strip">
+            <span class="hero-meta-dot" aria-hidden="true"></span>
+            <span>SDNB Vaishnav College for Women</span>
+        </div>
+
+        <h1 class="hero-title hero-mask-title">
+            <span class="mask-line"><span>Campus operations,</span></span>
+            <span class="mask-line"><span class="hero-accent">reimagined.</span></span>
         </h1>
 
-        <p class="welcome-subtitle">
-            Where knowledge meets opportunity.<br>
-            Where every journey begins.
+        <p class="hero-subtitle">
+            One unified operating system for events, hall bookings, gate passes, classrooms, and campus services — built for clarity, accountability, and speed.
         </p>
 
         <div class="welcome-actions">
             {% if logged_in %}
-                <a class="enter-button" href="{{ url_for('dashboard') }}"><span>OPEN DASHBOARD</span><span>↗</span></a>
+                <a class="enter-button" href="{{ url_for('dashboard') }}"><span>Open dashboard</span><span>↗</span></a>
             {% else %}
-                <a class="enter-button" href="{{ url_for('auth.login') }}"><span>SIGN IN</span><span>↗</span></a>
+                <a class="enter-button" href="{{ url_for('auth.login') }}"><span>Sign in to COREX</span><span>↗</span></a>
             {% endif %}
-            <a class="ghost-button" href="{{ url_for('public.explore') }}">EXPLORE EVENTS →</a>
+            <a class="ghost-button" href="#services">View services ↓</a>
         </div>
-    </main>
 
-    <footer class="intro-bottom">
-        <span>ESTABLISHED 1968</span>
-        <span>A NEW WAY TO EXPERIENCE CAMPUS</span>
-        <span>COREX © 2026</span>
-    </footer>
-</section>
-
-<section id="calendar" class="calendar-section">
-    <div class="calendar-wrap">
-        <p class="section-label">PUBLIC CALENDAR</p>
-        <h2>Upcoming college events</h2>
-        <p class="calendar-sub">Approved events open to the campus.</p>
-
-        {% for e in calendar %}
-        <div class="event-row">
-            <div>
-                <strong>{{ e.title }}</strong>
-                <div class="meta">{{ e.venue }}</div>
-            </div>
-            <div class="when">
-                <strong>{{ e.date }}</strong>
-                <div class="meta">{{ e.time }}</div>
-            </div>
+        <div class="quick-access-strip" aria-label="Quick access">
+            <a class="quick-chip" href="{{ url_for('hall_booking.index') if logged_in else url_for('auth.login', next=url_for('hall_booking.index')) }}">
+                <span>Hall Booking</span><span class="qc-arrow">↗</span>
+            </a>
+            <a class="quick-chip" href="{{ url_for('gate.gate_passes_page') if logged_in else url_for('auth.login', next=url_for('gate.gate_passes_page')) }}">
+                <span>Gate Pass</span><span class="qc-arrow">↗</span>
+            </a>
+            <a class="quick-chip" href="{{ url_for('complaints.list_complaints') if logged_in else url_for('auth.login', next=url_for('complaints.list_complaints')) }}">
+                <span>Complaints</span><span class="qc-arrow">↗</span>
+            </a>
+            <a class="quick-chip" href="{{ url_for('events.list_events') if logged_in else url_for('auth.login', next=url_for('events.list_events')) }}">
+                <span>Events</span><span class="qc-arrow">↗</span>
+            </a>
         </div>
-        {% else %}
-        <div class="event-row"><span class="muted">No upcoming approved events right now.</span></div>
-        {% endfor %}
+    </div>
 
-        <p class="calendar-foot">
-            <a class="link-strong" href="{{ url_for('public.explore') }}">Explore all events →</a>
-            {% if logged_in %}
-                · <a class="link-strong" href="{{ url_for('events.list_events') }}">Go to College Events →</a>
-            {% endif %}
-        </p>
+    <div class="hero-media">
+        <div class="hero-frame hero-frame-clean">
+            <img src="{{ url_for('static', filename='images/sdnb-campus.jpg') }}" alt="SDNB Vaishnav College Campus">
+        </div>
     </div>
 </section>
 
+<!-- Kinetic hairline marquee -->
+<div class="ticker-band" aria-hidden="true">
+    <div class="ticker-track">
+        <span>College Events</span><span class="tk-sep">·</span>
+        <span>Hall Booking</span><span class="tk-sep">·</span>
+        <span>Gate Pass &amp; QR</span><span class="tk-sep">·</span>
+        <span>Classrooms</span><span class="tk-sep">·</span>
+        <span>Complaints &amp; Maintenance</span><span class="tk-sep">·</span>
+        <span>Verified Certificates</span><span class="tk-sep">·</span>
+        <span>Real-Time Approvals</span><span class="tk-sep">·</span>
+        <span>College Events</span><span class="tk-sep">·</span>
+        <span>Hall Booking</span><span class="tk-sep">·</span>
+        <span>Gate Pass &amp; QR</span><span class="tk-sep">·</span>
+        <span>Classrooms</span><span class="tk-sep">·</span>
+        <span>Complaints &amp; Maintenance</span><span class="tk-sep">·</span>
+        <span>Verified Certificates</span><span class="tk-sep">·</span>
+        <span>Real-Time Approvals</span><span class="tk-sep">·</span>
+    </div>
+</div>
+
+<!-- Flagship Platform Services Bento Showcase -->
+<section id="services" class="services-section">
+    <div class="services-wrap">
+        <div class="services-head" data-reveal>
+            <div>
+                <p class="section-label">Core Platform</p>
+                <h2>Everything your campus runs on.</h2>
+            </div>
+            <p class="services-lead">Purpose-built modules for students, faculty, HODs, administrators, and campus security — connected inside one workspace.</p>
+        </div>
+
+        <div class="services-bento">
+            <a class="svc-card svc-wide" data-reveal href="{{ url_for('events.list_events') if logged_in else url_for('auth.login', next=url_for('events.list_events')) }}">
+                <div class="svc-top">
+                    <span class="svc-num">01</span>
+                    <span class="svc-arrow">↗</span>
+                </div>
+                <div class="svc-icon-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+                </div>
+                <h3>College Events &amp; Check-in</h3>
+                <p>Propose events, manage approvals, handle team registrations, scan attendance via QR, and issue verifiable certificates automatically.</p>
+            </a>
+
+            <a class="svc-card" data-reveal href="{{ url_for('hall_booking.index') if logged_in else url_for('auth.login', next=url_for('hall_booking.index')) }}">
+                <div class="svc-top">
+                    <span class="svc-num">02</span>
+                    <span class="svc-arrow">↗</span>
+                </div>
+                <div class="svc-icon-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"></path></svg>
+                </div>
+                <h3>Hall Booking</h3>
+                <p>Check live auditorium availability, inspect seat layouts, and reserve sessions without scheduling conflicts.</p>
+            </a>
+
+            <a class="svc-card" data-reveal href="{{ url_for('gate.gate_passes_page') if logged_in else url_for('auth.login', next=url_for('gate.gate_passes_page')) }}">
+                <div class="svc-top">
+                    <span class="svc-num">03</span>
+                    <span class="svc-arrow">↗</span>
+                </div>
+                <div class="svc-icon-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM19 19h2v2h-2zM17 17h2v2h-2z"></path></svg>
+                </div>
+                <h3>Gate Pass &amp; QR Security</h3>
+                <p>Multi-stage digital approvals paired with live QR exit/return scanning and movement logs.</p>
+            </a>
+
+            <a class="svc-card svc-wide" data-reveal href="{{ url_for('complaints.list_complaints') if logged_in else url_for('auth.login', next=url_for('complaints.list_complaints')) }}">
+                <div class="svc-top">
+                    <span class="svc-num">04</span>
+                    <span class="svc-arrow">↗</span>
+                </div>
+                <div class="svc-icon-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </div>
+                <h3>Complaints &amp; Maintenance</h3>
+                <p>Raise issues with photos, prevent duplicates, route tickets to maintenance teams, and track resolution status in real time.</p>
+            </a>
+
+            <a class="svc-card" data-reveal href="{{ url_for('classrooms.list_classrooms') if logged_in else url_for('auth.login', next=url_for('classrooms.list_classrooms')) }}">
+                <div class="svc-top">
+                    <span class="svc-num">05</span>
+                    <span class="svc-arrow">↗</span>
+                </div>
+                <div class="svc-icon-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                </div>
+                <h3>Classrooms</h3>
+                <p>Discover free classrooms across blocks and coordinate department schedules effortlessly.</p>
+            </a>
+
+            <a class="svc-card" data-reveal href="{{ url_for('events.my_certificates') if logged_in else url_for('auth.login', next=url_for('events.my_certificates')) }}">
+                <div class="svc-top">
+                    <span class="svc-num">06</span>
+                    <span class="svc-arrow">↗</span>
+                </div>
+                <div class="svc-icon-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"></path></svg>
+                </div>
+                <h3>Digital Certificates</h3>
+                <p>Access earned participation certificates anytime with instant authenticity verification.</p>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Minimal 3-step Workflow Section -->
+<section id="workflow" class="workflow-section">
+    <div class="services-wrap">
+        <div class="services-head" data-reveal>
+            <div>
+                <p class="section-label">How It Works</p>
+                <h2>Built for zero friction.</h2>
+            </div>
+        </div>
+
+        <div class="workflow-grid">
+            <div class="wf-step" data-reveal>
+                <span class="wf-num">01</span>
+                <h3>Sign in once</h3>
+                <p>Use your institutional credentials. COREX automatically adapts your navigation to your exact role.</p>
+            </div>
+            <div class="wf-step" data-reveal>
+                <span class="wf-num">02</span>
+                <h3>Submit or approve</h3>
+                <p>Request halls, gate passes, events, or maintenance tickets — approvals flow straight to the right person.</p>
+            </div>
+            <div class="wf-step" data-reveal>
+                <span class="wf-num">03</span>
+                <h3>Track in real time</h3>
+                <p>Every movement, booking, update, and QR scan stays transparent with instant notifications.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Closing CTA -->
+<section class="closing-cta">
+    <div class="closing-cta-card" data-reveal>
+        <div>
+            <p class="closing-eyebrow">SDNB Vaishnav College · Chennai</p>
+            <h2>Step into your workspace.</h2>
+        </div>
+        {% if logged_in %}
+            <a class="closing-btn" href="{{ url_for('dashboard') }}">Open dashboard ↗</a>
+        {% else %}
+            <a class="closing-btn" href="{{ url_for('auth.login') }}">Sign in to COREX ↗</a>
+        {% endif %}
+    </div>
+</section>
+
+<footer class="landing-footer">
+    <span>SDNB Vaishnav College for Women · Chromepet, Chennai</span>
+    <span>COREX © 2026</span>
+</footer>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>
