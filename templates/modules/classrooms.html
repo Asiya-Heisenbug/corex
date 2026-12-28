@@ -144,6 +144,7 @@
 <section class="management-card">
   <div class="section-heading">
     <h2>{% if can_edit %}All rooms{% else %}Rooms{% endif %} <span id="roomCount"></span></h2>
+    <a class="secondary-button" href="{{ url_for('complaints.list_complaints') }}">Report facility issue</a>
   </div>
 
   <div class="filter-bar" id="buildingTabs">
@@ -175,7 +176,7 @@
       <thead>
         <tr>
           <th>Room</th><th>Building</th><th>Floor</th>
-          {% if can_edit %}<th>Type</th><th>Seats</th><th>Facilities</th><th>Status</th>{% else %}<th>Status</th>{% endif %}
+          <th>Type</th><th>Seats</th><th>Equipment &amp; Facilities</th><th>Status</th>
           <th>Booking</th>
           {% if can_edit %}<th>Actions</th>{% endif %}
         </tr>
@@ -213,6 +214,9 @@
               </select>
             </td>
           {% else %}
+            <td class="c-type">{{ r.room_type }}</td>
+            <td class="c-cap">{{ r.capacity }}</td>
+            <td class="c-fac">{{ (r.facilities or [])|join(', ') or '-' }}</td>
             <td>
               <span class="status-badge {{ 'status-approved' if r.availability_status == 'available' else 'status-pending' }}">{{ r.availability_status|capitalize }}</span>
             </td>

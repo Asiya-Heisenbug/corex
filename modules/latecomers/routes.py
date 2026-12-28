@@ -4,13 +4,14 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for, Response
 from config import Config
-from database import departments, latecomers, to_oid
+from database import departments, latecomers, users, to_oid
 from services.audit import log_action
+from services.notifications import create_notification
 from services.permissions import CAMPUS_ADMIN, FACULTY_STAFF, HOD, MAINTENANCE, SECURITY, STUDENT, SUPER_ADMIN, roles_required
 
 latecomers_bp = Blueprint("latecomers", __name__, url_prefix="/latecomers")
 RECORDERS = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, SECURITY)
-VIEWERS = RECORDERS + (STUDENT, MAINTENANCE)
+VIEWERS = RECORDERS + (STUDENT,)
 CAMPUS_TZ = ZoneInfo(Config.CAMPUS_TIMEZONE)
 REPEAT_THRESHOLD = 3
 DATE_FORMAT = "%d/%m/%Y"
@@ -184,6 +185,20 @@ def list_latecomers():
     department_list = list(departments.find({}).sort("name", 1))
     dept_names = {d["_id"]: d["name"] for d in department_list}
     now_campus = datetime.now(CAMPUS_TZ)
+
+    # Monthly department-wise statistics
+    month_start = now_campus.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    dept_pipeline = [
+        {"$match": {**_scope(user), "arrival_at": {"$gte": month_start}}},
+        {"$group": {"_id": "$department_id", "count": {"$sum": 1}}},
+        {"$sort": {"count": -1}},
+    ]
+    dept_stats = [
+        {"department": dept_names.get(row["_id"], "-"), "count": row["count"]}
+        for row in latecomers.aggregate(dept_pipeline)
+    ]
+    monthly_total = sum(d["count"] for d in dept_stats)
+
     return render_template(
         "modules/latecomers.html",
         records=records,
@@ -192,10 +207,14 @@ def list_latecomers():
         threshold=REPEAT_THRESHOLD,
         dept_names=dept_names,
         department_list=department_list,
+        dept_stats=dept_stats,
+        monthly_total=monthly_total,
+        month_label=now_campus.strftime("%B %Y"),
         selected_day=day.strftime(DATE_FORMAT),
         today_label=day.strftime("%d %b %Y"),
         now_time=now_campus.strftime("%H:%M"),
         can_record=user["role"] in RECORDERS,
+        can_verify=user["role"] in (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF),
         is_hod=_is_hod(user),
         my_department_name=dept_names.get(user.get("department_id"), "-"),
         filters=request.args,
@@ -213,6 +232,35 @@ def create_latecomer():
     result = latecomers.insert_one(record)
     log_action(user["_id"], "record_latecomer", "latecomers", "latecomers", result.inserted_id)
     times_late = latecomers.count_documents({"student_id": record["student_id"], **_scope(user)})
+    if times_late >= REPEAT_THRESHOLD:
+        try:
+            stu = users.find_one({"roll_no": record["student_id"], "role": STUDENT, "is_active": True}, {"_id": 1})
+            if stu:
+                create_notification(
+                    stu["_id"],
+                    "Repeated late arrival notice",
+                    f"You have {times_late} recorded late arrivals. Please report on time.",
+                    "latecomers",
+                    result.inserted_id,
+                    url_for("student_latecomers.my_record"),
+                )
+            for adm in users.find({
+                "is_active": True,
+                "$or": [
+                    {"role": CAMPUS_ADMIN},
+                    {"role": HOD, "department_id": record["department_id"]},
+                ],
+            }, {"_id": 1}):
+                create_notification(
+                    adm["_id"],
+                    "Repeated latecomer alert",
+                    f"{record['student_id']} ({record.get('student_name') or '-'}) has {times_late} late arrivals.",
+                    "latecomers",
+                    result.inserted_id,
+                    url_for("latecomers.list_latecomers"),
+                )
+        except Exception:
+            pass
     dept_names = {d["_id"]: d["name"] for d in departments.find({}, {"name": 1})}
     return _reply(
         f"{record['student_id']} recorded.",
@@ -293,3 +341,23 @@ def return_id_card(record_id):
     )
     log_action(g.current_user["_id"], "return_id_card", "latecomers", "latecomers", record["_id"])
     return _reply("ID card marked as returned.", id_card="returned")
+
+
+@latecomers_bp.route("/<record_id>/verify", methods=["POST"])
+@roles_required(SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF)
+def verify_record(record_id):
+    record = _find_scoped(record_id)
+    now = _utcnow()
+    user = g.current_user
+    latecomers.update_one(
+        {"_id": record["_id"]},
+        {"$set": {
+            "verified_by": user["_id"],
+            "verified_by_name": user.get("name") or user.get("email"),
+            "verified_at": now,
+            "updated_at": now,
+        }},
+    )
+    log_action(user["_id"], "verify_latecomer", "latecomers", "latecomers", record["_id"])
+    flash(f"Latecomer record {record['student_id']} verified.")
+    return redirect(url_for("latecomers.list_latecomers"))

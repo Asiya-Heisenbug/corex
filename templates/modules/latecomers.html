@@ -103,8 +103,8 @@
     <table>
       <thead>
         <tr>
-          <th>Roll number</th><th>Name</th><th>Department</th><th>Time</th><th>Remarks</th><th>ID card</th>
-          {% if can_record %}<th class="noprint">Action</th>{% endif %}
+          <th>Roll number</th><th>Name</th><th>Department</th><th>Time</th><th>Remarks</th><th>ID card</th><th>Verification</th>
+          {% if can_record or can_verify %}<th class="noprint">Action</th>{% endif %}
         </tr>
       </thead>
       <tbody id="recBody">
@@ -127,20 +127,54 @@
             {% elif state == 'collected' %}Collected, not returned
             {% else %}Not collected{% endif %}
           </td>
-          {% if can_record %}
-          <td class="noprint c-action">
-            {% if state == 'none' %}
-              <button type="button" class="secondary-button js-card" data-url="{{ url_for('latecomers.collect_id_card', record_id=r._id) }}">Mark collected</button>
-            {% elif state == 'collected' %}
-              <button type="button" class="secondary-button js-card" data-url="{{ url_for('latecomers.return_id_card', record_id=r._id) }}">Mark returned</button>
+          <td>
+            {% if r.verified_at %}
+              <span class="status-badge status-approved">Verified by {{ r.verified_by_name or 'Staff' }}</span>
             {% else %}
-              Done
+              <span class="status-badge status-pending">Pending</span>
             {% endif %}
+          </td>
+          {% if can_record or can_verify %}
+          <td class="noprint c-action">
+            <div class="table-actions">
+            {% if can_record %}
+              {% if state == 'none' %}
+                <button type="button" class="secondary-button js-card" data-url="{{ url_for('latecomers.collect_id_card', record_id=r._id) }}">Mark collected</button>
+              {% elif state == 'collected' %}
+                <button type="button" class="secondary-button js-card" data-url="{{ url_for('latecomers.return_id_card', record_id=r._id) }}">Mark returned</button>
+              {% endif %}
+            {% endif %}
+            {% if can_verify and not r.verified_at %}
+              <form method="post" action="{{ url_for('latecomers.verify_record', record_id=r._id) }}">
+                <button type="submit" class="primary-button">Verify</button>
+              </form>
+            {% endif %}
+            </div>
           </td>
           {% endif %}
         </tr>
         {% endfor %}
-        <tr id="emptyRec" {% if records %}hidden{% endif %}><td colspan="{{ 7 if can_record else 6 }}"><div class="empty-state"><p>No records for this day.</p></div></td></tr>
+        <tr id="emptyRec" {% if records %}hidden{% endif %}><td colspan="{{ 8 if (can_record or can_verify) else 7 }}"><div class="empty-state"><p>No records for this day.</p></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<br>
+
+<div class="management-card">
+  <div class="section-heading">
+    <h2>{{ month_label }} — Department-wise Statistics</h2>
+    <span class="status-badge">Total: {{ monthly_total }}</span>
+  </div>
+  <div class="table-container">
+    <table>
+      <thead><tr><th>Department</th><th>Late arrivals this month</th></tr></thead>
+      <tbody>
+        {% for d in dept_stats %}
+        <tr><td><strong>{{ d.department }}</strong></td><td class="tabular">{{ d.count }}</td></tr>
+        {% else %}
+        <tr><td colspan="2"><div class="empty-state">No monthly records yet.</div></td></tr>
+        {% endfor %}
       </tbody>
     </table>
   </div>

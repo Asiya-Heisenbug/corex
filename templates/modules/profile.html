@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Profile & Settings{% endblock %}
+
+{% block page_heading %}Profile &amp; Account Settings{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div class="two-col">
+
+  <section class="management-card">
+    <div class="section-heading">
+      <h2>Personal profile &amp; preferences</h2>
+      <span class="status-badge">{{ user.get('role')|replace('_', ' ')|title }}</span>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
+      {% if user.get('avatar_url') %}
+        <img src="{{ user.get('avatar_url') }}" alt="Avatar" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--border)">
+      {% else %}
+        <span class="avatar" style="width:56px;height:56px;font-size:20px">{{ (user.get('name') or user.get('email') or 'U')[0]|upper }}</span>
+      {% endif %}
+      <div>
+        <strong style="font-size:16px">{{ user.get('name') or user.get('email') }}</strong>
+        <div class="hint">{{ dept_name }}{% if user.get('roll_no') %} · {{ user.get('roll_no') }}{% endif %}</div>
+      </div>
+    </div>
+
+    <form method="post" action="{{ url_for('profile.update_profile') }}" enctype="multipart/form-data">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="pfName">Full name</label>
+          <input id="pfName" name="name" value="{{ user.get('name', '') }}" maxlength="80" required>
+        </div>
+        <div class="form-group">
+          <label>Institutional email</label>
+          <input value="{{ user.get('email', '') }}" disabled>
+        </div>
+        <div class="form-group">
+          <label for="pfPhone">Phone number</label>
+          <input id="pfPhone" name="phone" value="{{ user.get('phone', '') }}" placeholder="+91 98765 43210" maxlength="24">
+        </div>
+        <div class="form-group">
+          <label for="pfAlt">Alternate email</label>
+          <input id="pfAlt" type="email" name="alt_email" value="{{ user.get('alt_email', '') }}" placeholder="personal@example.com" maxlength="120">
+        </div>
+        <div class="form-group full-width">
+          <label for="pfAvatar">Profile picture (from gallery or device)</label>
+          <input id="pfAvatar" type="file" name="avatar_file" accept="image/*">
+        </div>
+        <div class="form-group full-width">
+          <label for="pfBio">Short bio</label>
+          <textarea id="pfBio" name="bio" rows="2" maxlength="240" placeholder="Department, club, or academic focus">{{ user.get('bio', '') }}</textarea>
+        </div>
+
+        <div class="form-group full-width">
+          <label>Notification preferences</label>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:4px">
+            <label style="font-weight:500"><input type="checkbox" name="pref_events" value="1" {% if prefs.get('events') %}checked{% endif %}> Event updates</label>
+            <label style="font-weight:500"><input type="checkbox" name="pref_announcements" value="1" {% if prefs.get('announcements') %}checked{% endif %}> Announcements</label>
+            <label style="font-weight:500"><input type="checkbox" name="pref_deadlines" value="1" {% if prefs.get('deadlines') %}checked{% endif %}> Deadlines</label>
+            <label style="font-weight:500"><input type="checkbox" name="pref_connect" value="1" {% if prefs.get('connect') %}checked{% endif %}> Campus Connect</label>
+          </div>
+        </div>
+
+        <div class="form-group full-width">
+          <label>Privacy settings</label>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:4px">
+            <label style="font-weight:500"><input type="checkbox" name="priv_directory" value="1" {% if privacy.get('show_in_directory') %}checked{% endif %}> Show profile in campus directory</label>
+            <label style="font-weight:500"><input type="checkbox" name="priv_email" value="1" {% if privacy.get('show_email') %}checked{% endif %}> Show email to peers</label>
+            <label style="font-weight:500"><input type="checkbox" name="priv_attendance" value="1" {% if privacy.get('show_attendance') %}checked{% endif %}> Show event participation</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="primary-button" type="submit">Save settings</button>
+      </div>
+    </form>
+  </section>
+
+  <div>
+    {% if can_change_password %}
+    <section class="management-card">
+      <div class="section-heading">
+        <h2>Change password</h2>
+        <span class="hint">Last changed: {{ password_changed }}</span>
+      </div>
+      <form method="post" action="{{ url_for('profile.change_password') }}">
+        <div class="form-group" style="margin-bottom:12px">
+          <label for="curPw">Current password</label>
+          <input id="curPw" type="password" name="current_password" required>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label for="newPw">New password</label>
+          <input id="newPw" type="password" name="new_password" minlength="6" required>
+        </div>
+        <div class="form-group" style="margin-bottom:14px">
+          <label for="confPw">Confirm new password</label>
+          <input id="confPw" type="password" name="confirm_password" minlength="6" required>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit">Update password</button>
+        </div>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="management-card">
+      <div class="section-heading">
+        <h2>Login &amp; security history</h2>
+      </div>
+      {% for item in login_history %}
+      <div class="activity-item">
+        <span class="timeline-dot"></span>
+        <div>
+          <strong>{{ item.action }}</strong>
+          <small>{{ item.when }}</small>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state">No recent login activity recorded.</div>
+      {% endfor %}
+    </section>
+  </div>
+
+</div>
+
+<div class="two-col">
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>Feedback &amp; technical support</h2></div>
+    <form method="post" action="{{ url_for('profile.submit_feedback') }}">
+      <div class="form-group">
+        <label for="fbMsg">Feedback or suggestions</label>
+        <textarea id="fbMsg" name="feedback_message" rows="3" maxlength="800" placeholder="Share ideas to improve COREX..." required></textarea>
+      </div>
+      <div class="form-actions" style="justify-content:space-between">
+        <a class="secondary-button" href="{{ url_for('complaints.list_complaints') }}">Report a technical issue</a>
+        <button class="primary-button" type="submit">Send feedback</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>About COREX &amp; Help Centre</h2></div>
+    <p style="margin-bottom:10px"><strong>COREX Campus OS</strong> · SDNB Vaishnav College for Women, Chennai.</p>
+    <p class="hint" style="margin-bottom:12px">Need help with events, hall bookings, gate passes, or classrooms? Contact your department coordinator or campus administrator.</p>
+    <div class="table-actions">
+      {% if can_view_permissions %}
+      <a class="secondary-button" href="{{ url_for('public.permission_matrix') }}">Role permissions</a>
+      {% endif %}
+      <a class="secondary-button" href="{{ url_for('calendar.index') }}">Academic calendar</a>
+    </div>
+  </section>
+</div>
+
+{% endblock %}

@@ -31,9 +31,72 @@
         {% endfor %}
     </div>
 
+    {% if admin_panel %}
     <div class="two-col">
+        <section class="management-card">
+            <div class="section-heading">
+                <h2>{% if admin_panel.is_super %}Platform &amp; Campus Overview{% else %}Campus Operations Overview{% endif %}</h2>
+                <a class="link-button" href="{{ url_for('reports.index') }}">Reports &amp; Export →</a>
+            </div>
+            <div class="table-container" style="margin-bottom:16px">
+                <table>
+                    <tbody>
+                        <tr><td>Active Students</td><td class="tabular"><strong>{{ admin_panel.total_students }}</strong></td></tr>
+                        <tr><td>Active Faculty &amp; HODs</td><td class="tabular"><strong>{{ admin_panel.total_faculty }}</strong></td></tr>
+                        <tr><td>Departments</td><td class="tabular"><strong>{{ admin_panel.total_depts }}</strong></td></tr>
+                        <tr><td>Pending Leave Applications</td><td class="tabular"><strong>{{ admin_panel.pending_leaves }}</strong></td></tr>
+                        {% if admin_panel.is_super %}
+                        <tr><td>Active Campuses</td><td class="tabular"><strong>{{ admin_panel.total_campuses }}</strong></td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-actions">
+                <a class="secondary-button" href="{{ url_for('leave.index') }}">Leave approvals</a>
+                <a class="secondary-button" href="{{ url_for('attendance.index') }}">Attendance</a>
+                {% if admin_panel.is_super %}
+                <a class="secondary-button" href="{{ url_for('users.list_users') }}">User &amp; Role Management</a>
+                <a class="secondary-button" href="{{ url_for('public.permission_matrix') }}">Access Control</a>
+                {% endif %}
+            </div>
+        </section>
 
-        <section class="management-card" style="margin-bottom:0">
+        <section class="management-card">
+            <div class="section-heading">
+                <h2>{% if admin_panel.is_super %}System Audit &amp; Activity{% else %}Pending Event Approvals{% endif %}</h2>
+                <a class="link-button" href="{{ url_for('events.list_events', status='pending') }}">View queue →</a>
+            </div>
+            {% if admin_panel.is_super %}
+                {% for a in admin_panel.recent_audit %}
+                <div class="activity-item">
+                    <span class="timeline-dot"></span>
+                    <div>
+                        <strong>{{ a.action }} <span class="hint">({{ a.module }})</span></strong>
+                        <small>{{ a.when }}</small>
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state">No recent system audit logs.</div>
+                {% endfor %}
+            {% else %}
+                {% for e in admin_panel.pending_events %}
+                <a class="event-item" href="{{ e.url }}">
+                    <div class="event-details">
+                        <strong>{{ e.title }}</strong>
+                        <span>{{ e.organizer }} · {{ e.when }}</span>
+                    </div>
+                    <span class="status-badge status-pending">Pending</span>
+                </a>
+                {% else %}
+                <div class="empty-state">No events awaiting approval.</div>
+                {% endfor %}
+            {% endif %}
+        </section>
+    </div>
+    {% endif %}
+
+    <div class="two-col">
+        <section class="management-card">
             <div class="section-heading">
                 <h2>Upcoming events <span>Approved</span></h2>
                 <a class="link-button" href="{{ url_for('events.list_events') }}">View all →</a>
@@ -49,10 +112,9 @@
             {% endfor %}
         </section>
 
-        <section class="management-card" style="margin-bottom:0">
+        <section class="management-card">
             <div class="section-heading">
-                <h2>Recent activity</h2>
-                <span class="hint">Live feed</span>
+                <h2>Recent activity <span>Live feed</span></h2>
             </div>
             {% for a in activity %}
             <div class="activity-item">
@@ -66,10 +128,95 @@
             <div class="empty-state">No activity yet.</div>
             {% endfor %}
         </section>
-
     </div>
 
-    <section class="management-card" style="margin-bottom:0">
+    {% if student_panel %}
+    <div class="two-col">
+        <section class="management-card">
+            <div class="section-heading">
+                <h2>My registered events <span>Status</span></h2>
+                <a class="link-button" href="{{ url_for('events.list_events') }}">Browse →</a>
+            </div>
+            {% for r in student_panel.registered %}
+            <a class="event-item" href="{{ r.url }}">
+                <div class="event-details">
+                    <strong>{{ r.title }}</strong>
+                    <span>{{ r.venue }} · {{ r.when }}</span>
+                </div>
+                <span class="status-badge status-approved">{{ r.status }}</span>
+            </a>
+            {% else %}
+            <div class="empty-state">You haven't registered for any events yet.</div>
+            {% endfor %}
+        </section>
+
+        <section class="management-card">
+            <div class="section-heading">
+                <h2>Participation history <span>Certificates</span></h2>
+                <a class="link-button" href="{{ url_for('events.my_certificates') }}">Certificates →</a>
+            </div>
+            {% for h in student_panel.history %}
+            <a class="event-item" href="{{ h.url }}">
+                <div class="event-details">
+                    <strong>{{ h.title }}</strong>
+                    <span>Attended {{ h.when }}</span>
+                </div>
+                <span class="status-badge {% if h.cert_ready %}status-approved{% endif %}">{% if h.cert_ready %}Certificate{% else %}Attended{% endif %}</span>
+            </a>
+            {% else %}
+            <div class="empty-state">No past event attendance recorded yet.</div>
+            {% endfor %}
+        </section>
+    </div>
+
+    <div class="two-col">
+        <section class="management-card">
+            <div class="section-heading">
+                <h2>Announcements &amp; saved</h2>
+                <a class="link-button" href="{{ url_for('connect_placeholder') }}">Campus Connect →</a>
+            </div>
+            {% for a in student_panel.announcements %}
+            <a class="activity-item" href="{{ a.url }}">
+                <span class="timeline-dot"></span>
+                <div>
+                    <strong>{{ a.title }}</strong>
+                    <small>{{ a.author }} · {{ a.when }}</small>
+                </div>
+            </a>
+            {% else %}
+            <div class="empty-state">No announcements yet.</div>
+            {% endfor %}
+            {% if student_panel.saved %}
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)">
+                <p class="hint" style="margin-bottom:8px">Saved posts</p>
+                {% for s in student_panel.saved %}
+                <a class="link-button" style="display:block;margin-bottom:4px" href="{{ s.url }}">{{ s.title }} <span class="hint">({{ s.channel }})</span></a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="management-card">
+            <div class="section-heading">
+                <h2>Calendar &amp; deadlines</h2>
+                <a class="link-button" href="{{ url_for('calendar.index') }}">Full calendar →</a>
+            </div>
+            {% for d in student_panel.deadlines %}
+            <div class="activity-item">
+                <span class="timeline-dot"></span>
+                <div>
+                    <strong>{{ d.title }}</strong>
+                    <small>{{ d.when }} · {{ d.category }}</small>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">No upcoming deadlines or holidays.</div>
+            {% endfor %}
+        </section>
+    </div>
+    {% endif %}
+
+    <section class="management-card">
         <div class="section-heading">
             <h2>Quick modules</h2>
             <span class="muted">Assigned to your role</span>

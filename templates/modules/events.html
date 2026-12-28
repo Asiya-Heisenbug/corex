@@ -22,6 +22,14 @@
           <label>Event title</label>
           <input name="title" required>
         </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category" required>
+            {% for c in categories %}
+            <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
         {% if not is_hod %}
         <div class="form-group">
           <label>Department</label>
@@ -42,6 +50,10 @@
         <div class="form-group">
           <label>End time</label>
           <input type="time" name="end_time" id="evEnd" required>
+        </div>
+        <div class="form-group">
+          <label>Registration deadline (optional)</label>
+          <input type="datetime-local" name="registration_deadline">
         </div>
         <div class="form-group">
           <label>Expected attendees</label>
@@ -108,6 +120,12 @@
         <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s|capitalize }}</option>
       {% endfor %}
     </select>
+    <select name="category">
+      <option value="">All categories</option>
+      {% for c in categories %}
+        <option value="{{ c }}" {% if c == category_filter %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
     <button class="secondary-button" type="submit">Filter</button>
   </form>
 
@@ -121,6 +139,7 @@
         <tr>
           <td>
             <strong>{{ e.title }}</strong>
+            <span class="status-badge" style="margin-top:4px">{{ e.category }}</span>
             {% if e.tag %}<br><span class="status-badge status-approved">{{ e.tag }}</span>{% endif %}
           </td>
           <td>{{ e.department }}</td>

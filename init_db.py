@@ -3,9 +3,11 @@ from datetime import datetime, timezone
 from bcrypt import gensalt, hashpw
 from pymongo.errors import DuplicateKeyError, OperationFailure
 from database import (
-    audit_logs, classrooms, complaints, departments, event_attendance,
-    event_registrations, event_volunteers, events, gate_passes, gate_scans, hall_bookings,
-    latecomers, login_attempts, notifications, temp_passwords, users,
+    academic_calendar, attendance_corrections, attendance_records, attendance_sessions,
+    audit_logs, campuses, classrooms, complaints, connect_comments, connect_posts,
+    departments, event_attendance, event_registrations, event_volunteers, event_waitlist,
+    events, gate_passes, gate_scans, hall_bookings, latecomers, leave_requests,
+    login_attempts, notifications, saved_posts, temp_passwords, users,
 )
 from services.attendance_codes import generate_attendance_code
 
@@ -78,6 +80,18 @@ def create_indexes():
     _safe_index(event_attendance, [("event_id", 1), ("user_id", 1)], unique=True)
     _safe_index(event_volunteers, [("event_id", 1), ("user_id", 1)], unique=True)
     _safe_index(event_volunteers, "user_id")
+    _safe_index(event_waitlist, [("event_id", 1), ("user_id", 1)], unique=True)
+    _safe_index(event_waitlist, [("event_id", 1), ("created_at", 1)])
+    _safe_index(academic_calendar, [("start_at", 1), ("category", 1)])
+    _safe_index(connect_posts, [("channel", 1), ("is_pinned", -1), ("created_at", -1)])
+    _safe_index(connect_comments, [("post_id", 1), ("created_at", 1)])
+    _safe_index(saved_posts, [("user_id", 1), ("post_id", 1)], unique=True)
+    _safe_index(leave_requests, [("applicant_id", 1), ("created_at", -1)])
+    _safe_index(leave_requests, [("status", 1), ("department_id", 1)])
+    _safe_index(attendance_sessions, [("date", -1), ("department_id", 1)])
+    _safe_index(attendance_records, [("session_id", 1), ("user_id", 1)], unique=True)
+    _safe_index(attendance_records, [("user_id", 1), ("date", -1)])
+    _safe_index(attendance_corrections, [("status", 1), ("created_at", -1)])
     _safe_index(complaints, [("department_id", 1), ("status", 1)])
     _safe_index(gate_passes, [("student_id", 1), ("status", 1)])
     _safe_index(gate_scans, [("gate_pass_id", 1), ("scanned_at", -1)])

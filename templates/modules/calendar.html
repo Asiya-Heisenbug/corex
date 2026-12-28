@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Academic & Holiday Calendar{% endblock %}
+
+{% block page_heading %}Academic & Campus Calendar{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% if can_manage %}
+<section class="management-card">
+  <details>
+    <summary>Add holiday, exam, or deadline</summary>
+    <form method="post" action="{{ url_for('calendar.add_entry') }}" style="margin-top:16px">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="calTitle">Title</label>
+          <input id="calTitle" name="title" placeholder="e.g. Republic Day Holiday / Semester Exam" required>
+        </div>
+        <div class="form-group">
+          <label for="calCat">Category</label>
+          <select id="calCat" name="category" required>
+            {% for val, lbl in categories %}
+            <option value="{{ val }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="calDate">Date</label>
+          <input id="calDate" type="date" name="date" required>
+        </div>
+        <div class="form-group">
+          <label for="calDesc">Note (optional)</label>
+          <input id="calDesc" name="description" maxlength="300" placeholder="Additional context">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">Add to calendar</button>
+      </div>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+<section class="management-card">
+  <div class="section-heading">
+    <h2>{% if view_mode == 'year' %}{{ year }} Yearly Overview{% else %}{{ month_name }} {{ year }}{% endif %}</h2>
+    <div class="table-actions">
+      <a class="secondary-button" href="{{ url_for('calendar.index', view='month', year=prev_y, month=prev_m, category=cat_filter) }}">← Prev</a>
+      <a class="secondary-button" href="{{ url_for('calendar.index', view='month', year=next_y, month=next_m, category=cat_filter) }}">Next →</a>
+      <a class="{% if view_mode == 'month' %}primary-button{% else %}secondary-button{% endif %}" href="{{ url_for('calendar.index', view='month', year=year, month=month, category=cat_filter) }}">Monthly</a>
+      <a class="{% if view_mode == 'year' %}primary-button{% else %}secondary-button{% endif %}" href="{{ url_for('calendar.index', view='year', year=year, category=cat_filter) }}">Yearly</a>
+    </div>
+  </div>
+
+  <form method="get" action="{{ url_for('calendar.index') }}" class="filter-bar">
+    <input type="hidden" name="view" value="{{ view_mode }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <select name="category">
+      <option value="">All items</option>
+      {% for val, lbl in categories %}
+      <option value="{{ val }}" {% if val == cat_filter %}selected{% endif %}>{{ lbl }}</option>
+      {% endfor %}
+      <option value="event" {% if cat_filter == 'event' %}selected{% endif %}>College Events</option>
+    </select>
+    <button class="secondary-button" type="submit">Filter</button>
+  </form>
+
+  {% if view_mode == 'month' %}
+  <div class="table-container" style="margin-bottom:18px">
+    <table>
+      <thead>
+        <tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr>
+      </thead>
+      <tbody>
+        {% for week in month_weeks %}
+        <tr>
+          {% for day in week %}
+          <td style="vertical-align:top;min-width:110px;height:86px">
+            {% if day %}
+              <div class="tabular mono" style="font-size:12px;font-weight:700;margin-bottom:6px">{{ day }}</div>
+              {% for item in by_day.get(day, [])[:2] %}
+                <div style="font-size:11px;padding:3px 7px;border-radius:6px;background:var(--surface-muted);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                  {{ item.title }}
+                </div>
+              {% endfor %}
+              {% if by_day.get(day, [])|length > 2 %}
+                <span class="hint">+{{ (by_day.get(day, [])|length) - 2 }} more</span>
+              {% endif %}
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Title</th><th>Category</th><th>Details</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for item in entries %}
+        <tr>
+          <td class="tabular mono" style="font-size:12px;white-space:nowrap">{{ item.date }}</td>
+          <td><strong>{{ item.title }}</strong></td>
+          <td><span class="status-badge {{ item.badge }}">{{ item.category_label }}</span></td>
+          <td class="muted">{{ item.description or '-' }}</td>
+          <td>
+            {% if item.url %}
+              <a class="secondary-button" href="{{ item.url }}">Open</a>
+            {% elif item.can_delete %}
+              <form method="post" action="{{ url_for('calendar.delete_entry', entry_id=item.id) }}" onsubmit="return confirm('Remove this calendar entry?')">
+                <button class="danger-button" type="submit">Remove</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5"><div class="empty-state">No holidays, exams, deadlines, or events in this period.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="management-card">
+  <div class="section-heading"><h2>Upcoming holidays, exams &amp; deadlines</h2></div>
+  {% for d in upcoming_deadlines %}
+  <div class="activity-item">
+    <span class="timeline-dot"></span>
+    <div>
+      <strong>{{ d.title }}</strong>
+      <small>{{ d.date }} · {{ d.category }}</small>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state">No upcoming deadlines or holidays scheduled.</div>
+  {% endfor %}
+</section>
+
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Leave & Permission Management{% endblock %}
+
+{% block page_heading %}Leave &amp; Permission Management{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div class="stats-grid">
+  {% for b in balances %}
+  <div class="stat-card">
+    <div class="stat-top">
+      <p class="stat-label">{{ b.type }}</p>
+      <span class="stat-idx">{{ b.used }}/{{ b.total }}</span>
+    </div>
+    <h2>{{ b.remaining }} <span style="font-size:14px;font-weight:500;color:var(--muted)">left</span></h2>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="management-card">
+  <details>
+    <summary>Apply for Leave, OD, CL, Off Duty, or Short-Duration Permission</summary>
+    <form method="post" action="{{ url_for('leave.apply') }}" style="margin-top:16px">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="lvType">Application type</label>
+          <select id="lvType" name="leave_type" required>
+            {% for val, lbl in leave_types %}
+            <option value="{{ val }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="lvFrom">From date</label>
+          <input id="lvFrom" type="date" name="from_date" required>
+        </div>
+        <div class="form-group">
+          <label for="lvTo">To date <span class="muted">(optional for 1-day)</span></label>
+          <input id="lvTo" type="date" name="to_date">
+        </div>
+        <div class="form-group">
+          <label for="lvDur">Duration / Time (for short permission)</label>
+          <input id="lvDur" name="duration_note" placeholder="e.g. 2 hours (10:00 AM - 12:00 PM)" maxlength="60">
+        </div>
+        {% if faculty_list %}
+        <div class="form-group">
+          <label for="lvSub">Substitute faculty (optional)</label>
+          <select id="lvSub" name="substitute_id">
+            <option value="">None</option>
+            {% for f in faculty_list %}
+            <option value="{{ f._id }}">{{ f.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="form-group full-width">
+          <label for="lvReason">Reason</label>
+          <textarea id="lvReason" name="reason" rows="2" maxlength="400" placeholder="Provide details for your leave, OD, or permission..." required></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">Submit application</button>
+      </div>
+    </form>
+  </details>
+</section>
+
+{% if is_approver %}
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Pending approvals <span>{{ pending_apps|length }}</span></h2>
+  </div>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr><th>Applicant</th><th>Department</th><th>Type</th><th>Dates</th><th>Reason</th><th>Substitute</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for p in pending_apps %}
+        <tr>
+          <td><strong>{{ p.applicant }}</strong><br><small class="muted">{{ p.role }}</small></td>
+          <td>{{ p.department }}</td>
+          <td><span class="status-badge">{{ p.type_label }}</span></td>
+          <td class="tabular mono" style="font-size:12px">{{ p.from_date }} → {{ p.to_date }}{% if p.duration %}<br>{{ p.duration }}{% endif %}</td>
+          <td>{{ p.reason }}</td>
+          <td>{{ p.substitute }}</td>
+          <td>
+            <div class="table-actions">
+              <form method="post" action="{{ url_for('leave.decide', req_id=p.id) }}">
+                <input type="hidden" name="decision" value="approved">
+                <button class="primary-button" type="submit">Approve</button>
+              </form>
+              <form method="post" action="{{ url_for('leave.decide', req_id=p.id) }}" style="display:flex;gap:6px;align-items:center">
+                <input type="hidden" name="decision" value="rejected">
+                <input name="rejection_reason" placeholder="Reason" style="min-height:36px;padding:6px 10px;width:130px">
+                <button class="danger-button" type="submit">Reject</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7"><div class="empty-state">No pending leave or permission applications.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<div class="two-col">
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>My leave &amp; permission history</h2></div>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Type</th><th>Dates</th><th>Status</th><th>Decided by</th></tr></thead>
+        <tbody>
+          {% for h in my_history %}
+          <tr>
+            <td><strong>{{ h.type_label }}</strong>{% if h.duration %}<br><small class="muted">{{ h.duration }}</small>{% endif %}</td>
+            <td class="tabular mono" style="font-size:12px">{{ h.from_date }} → {{ h.to_date }}</td>
+            <td>
+              <span class="status-badge {% if h.status == 'approved' %}status-approved{% elif h.status == 'rejected' %}status-rejected{% else %}status-pending{% endif %}">
+                {{ h.status|capitalize }}
+              </span>
+              {% if h.rejection_reason %}<br><small class="muted">{{ h.rejection_reason }}</small>{% endif %}
+            </td>
+            <td>{{ h.decided_by }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4"><div class="empty-state">No leave or permission applications yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>Leave calendar</h2></div>
+    {% for c in leave_cal %}
+    <div class="activity-item">
+      <span class="timeline-dot"></span>
+      <div>
+        <strong>{{ c.applicant }} · {{ c.type_label }}</strong>
+        <small>{{ c.from_date }} to {{ c.to_date }} · {{ c.department }}</small>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">No approved leaves on the calendar.</div>
+    {% endfor %}
+  </section>
+</div>
+
+{% endblock %}

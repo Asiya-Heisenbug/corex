@@ -1665,8 +1665,20 @@ h1, h2, h3, h4, .brand-wordmark, .metric-value {
 
 .two-col {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: stretch;
+    margin-bottom: 20px;
+}
+
+.bento-shell > .two-col,
+.bento-shell > .management-card {
+    margin-bottom: 0;
+}
+
+.two-col > .management-card {
+    margin-bottom: 0;
+    height: 100%;
 }
 
 .event-item {

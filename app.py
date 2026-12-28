@@ -5,8 +5,9 @@ from flask import Flask, abort, g, redirect, render_template, request, send_from
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from database import (
-    audit_logs, complaints, event_attendance, event_registrations, event_volunteers,
-    events, gate_passes, hall_bookings, latecomers, notifications, users,
+    academic_calendar, attendance_records, audit_logs, campuses, complaints, connect_posts,
+    departments, event_attendance, event_registrations, event_volunteers, events,
+    gate_passes, hall_bookings, latecomers, leave_requests, notifications, saved_posts, users,
 )
 from services.navigation import menu_for
 from services.notifications import unread_count
@@ -25,6 +26,11 @@ from modules.student_latecomers.routes import self_latecomer_bp
 from modules.users.routes import users_bp
 from modules.complaints.routes import complaints_bp
 from modules.hall_booking.routes import hall_booking_bp
+from modules.profile.routes import profile_bp
+from modules.calendar.routes import calendar_bp
+from modules.reports.routes import reports_bp
+from modules.leave.routes import leave_bp
+from modules.attendance.routes import attendance_bp
 
 IST = ZoneInfo(Config.CAMPUS_TIMEZONE)
 LATECOMER_EP = "latecomers.list_latecomers"
@@ -74,7 +80,7 @@ def _dashboard_context(user, endpoints):
     if role == STUDENT:
         stats.append({"label": "My upcoming events", "value": my_upcoming})
         stats.append({"label": "Events attended", "value": event_attendance.count_documents({"user_id": user["_id"]})})
-        stats.append({"label": "Unread updates", "value": notifications.count_documents({"user_id": user["_id"], "is_read": False})})
+        stats.append({"label": "Unread updates", "value": notifications.count_documents({"recipient_id": user["_id"], "is_read": False})})
         if "gate.gate_passes_page" in endpoints:
             stats.append({"label": "My gate passes", "value": gate_passes.count_documents({"student_id": user["_id"]})})
         role_meta = {
@@ -182,7 +188,113 @@ def _dashboard_context(user, endpoints):
         for a in audit_logs.find({"actor_id": user["_id"]}).sort("created_at", -1).limit(5)
     ]
 
-    return {"stats": stats, "upcoming": upcoming, "activity": activity, "role_meta": role_meta}
+    student_panel = None
+    if role == STUDENT:
+        reg_docs = list(event_registrations.find({"user_id": user["_id"]}).sort("created_at", -1).limit(8))
+        reg_event_ids = [r["event_id"] for r in reg_docs]
+        reg_events_map = {e["_id"]: e for e in events.find({"_id": {"$in": reg_event_ids}})} if reg_event_ids else {}
+        att_docs = list(event_attendance.find({"user_id": user["_id"]}).sort("marked_at", -1).limit(8))
+        att_event_ids = [a["event_id"] for a in att_docs]
+        att_events_map = {e["_id"]: e for e in events.find({"_id": {"$in": att_event_ids}})} if att_event_ids else {}
+
+        registered_list = []
+        for r in reg_docs:
+            ev = reg_events_map.get(r["event_id"])
+            if not ev:
+                continue
+            registered_list.append({
+                "title": ev["title"],
+                "when": _to_campus(ev["start_at"]).strftime("%d %b · %I:%M %p"),
+                "venue": ev.get("venue_code", "-"),
+                "status": "Attended" if ev["_id"] in att_events_map else ev.get("status", "approved").capitalize(),
+                "url": url_for("events.event_detail", event_id=str(ev["_id"])),
+            })
+
+        history_list = []
+        for a in att_docs:
+            ev = att_events_map.get(a["event_id"])
+            if not ev:
+                continue
+            history_list.append({
+                "title": ev["title"],
+                "when": _to_campus(ev["start_at"]).strftime("%d %b %Y"),
+                "cert_ready": bool(ev.get("certificates_enabled")),
+                "url": url_for("events.event_detail", event_id=str(ev["_id"])),
+            })
+
+        announcements = [
+            {
+                "title": p.get("title", ""),
+                "author": p.get("author_name", "Campus"),
+                "when": _to_campus(p["created_at"]).strftime("%d %b"),
+                "url": url_for("connect_placeholder"),
+            }
+            for p in connect_posts.find({"status": "active", "channel": "announcements"}).sort([("is_pinned", -1), ("created_at", -1)]).limit(4)
+        ]
+
+        saved_docs = list(saved_posts.find({"user_id": user["_id"]}).sort("saved_at", -1).limit(4))
+        saved_ids = [s["post_id"] for s in saved_docs]
+        saved_list = [
+            {"title": p.get("title", ""), "channel": p.get("channel", "campus").title(), "url": url_for("connect_placeholder")}
+            for p in connect_posts.find({"_id": {"$in": saved_ids}, "status": "active"})
+        ] if saved_ids else []
+
+        deadlines = [
+            {
+                "title": d["title"],
+                "when": _to_campus(d["start_at"]).strftime("%d %b %Y"),
+                "category": d.get("category", "deadline").title(),
+            }
+            for d in academic_calendar.find({"start_at": {"$gte": now}}).sort("start_at", 1).limit(5)
+        ]
+
+        student_panel = {
+            "registered": registered_list,
+            "history": history_list,
+            "announcements": announcements,
+            "saved": saved_list,
+            "deadlines": deadlines,
+        }
+
+    admin_panel = None
+    if role in (CAMPUS_ADMIN, SUPER_ADMIN):
+        pending_leaves = leave_requests.count_documents({"status": "pending"})
+        pending_events_list = [
+            {
+                "title": e["title"],
+                "organizer": e.get("organizer_name", "-"),
+                "when": _to_campus(e["start_at"]).strftime("%d %b · %I:%M %p"),
+                "url": url_for("events.event_detail", event_id=str(e["_id"])),
+            }
+            for e in events.find({"status": "pending"}).sort("start_at", 1).limit(5)
+        ]
+        recent_audit = [
+            {
+                "action": a.get("action", "").replace("_", " ").capitalize(),
+                "module": a.get("module", "system"),
+                "when": _to_campus(a["created_at"]).strftime("%d %b, %I:%M %p"),
+            }
+            for a in audit_logs.find({}).sort("created_at", -1).limit(6)
+        ]
+        admin_panel = {
+            "is_super": role == SUPER_ADMIN,
+            "pending_leaves": pending_leaves,
+            "pending_events": pending_events_list,
+            "recent_audit": recent_audit,
+            "total_students": users.count_documents({"role": STUDENT, "is_active": True}),
+            "total_faculty": users.count_documents({"role": {"$in": [FACULTY_STAFF, HOD]}, "is_active": True}),
+            "total_depts": departments.count_documents({}),
+            "total_campuses": max(campuses.count_documents({}), 1),
+        }
+
+    return {
+        "stats": stats,
+        "upcoming": upcoming,
+        "activity": activity,
+        "role_meta": role_meta,
+        "student_panel": student_panel,
+        "admin_panel": admin_panel,
+    }
 
 
 def _public_calendar():
@@ -273,6 +385,16 @@ def create_app():
     app.register_blueprint(gate_bp)
     app.register_blueprint(complaints_bp)
     app.register_blueprint(hall_booking_bp)
+    app.register_blueprint(profile_bp)
+    app.register_blueprint(calendar_bp)
+    app.register_blueprint(reports_bp)
+    app.register_blueprint(leave_bp)
+    app.register_blueprint(attendance_bp)
+
+    @app.route("/connect/")
+    @login_required
+    def connect_placeholder():
+        return render_template("coming_soon.html", title="Campus Connect")
 
     @app.route("/go/latecomers")
     @login_required

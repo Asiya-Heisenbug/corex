@@ -328,7 +328,7 @@ def list_classrooms():
         can_edit=can_edit,
         slot_chosen=slot is not None,
         busy_labels=busy_labels,
-        bookings=_upcoming_bookings(user) if can_edit else [],
+        bookings=_upcoming_bookings(user),
     )
 
 

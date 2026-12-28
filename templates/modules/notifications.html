@@ -1,33 +1,86 @@
 {% extends "base.html" %}
 
-{% block title %}COREX | Notifications{% endblock %}
+{% block title %}COREX | Notification Centre{% endblock %}
 
-{% block page_heading %}Notifications{% endblock %}
+{% block page_heading %}Notification Centre{% endblock %}
 
 {% block content %}
 
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
 <section class="management-card">
-    <div class="table-container">
-        <table>
-            <thead>
-                <tr><th>When</th><th>Title</th><th>Message</th><th></th></tr>
-            </thead>
-            <tbody>
-                {% for n in items %}
-                <tr>
-                    <td>{{ n.when }}</td>
-                    <td><strong>{{ n.title }}</strong></td>
-                    <td>{{ n.message }}</td>
-                    <td>
-                        <a class="secondary-button" href="{{ url_for('notifications.open_notification', notification_id=n.id) }}">Open</a>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="4"><div class="empty-state">No notifications yet.</div></td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+  <div class="section-heading">
+    <h2>Inbox <span>{{ unread_total }} unread</span></h2>
+    <div class="table-actions">
+      {% if unread_total %}
+      <form method="post" action="{{ url_for('notifications.mark_all_read') }}">
+        <button class="secondary-button" type="submit">Mark all read</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('notifications.clear_read') }}">
+        <button class="secondary-button" type="submit">Clear read</button>
+      </form>
     </div>
+  </div>
+
+  <form method="get" action="{{ url_for('notifications.list_notifications') }}" class="filter-bar">
+    <select name="module">
+      <option value="">All categories</option>
+      {% for m in modules_present %}
+      <option value="{{ m }}" {% if m == module_filter %}selected{% endif %}>{{ module_labels.get(m, m|replace('_', ' ')|title) }}</option>
+      {% endfor %}
+    </select>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600">
+      <input type="checkbox" name="unread" value="1" {% if unread_only %}checked{% endif %}> Unread only
+    </label>
+    <button class="primary-button" type="submit">Apply</button>
+    {% if module_filter or unread_only %}
+    <a class="secondary-button" href="{{ url_for('notifications.list_notifications') }}">Reset</a>
+    {% endif %}
+  </form>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr><th>Status</th><th>Category</th><th>Notification</th><th>When</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for n in items %}
+        <tr>
+          <td>
+            {% if n.is_read %}
+              <span class="status-badge">Read</span>
+            {% else %}
+              <span class="status-badge status-pending">Unread</span>
+            {% endif %}
+          </td>
+          <td><span class="status-badge">{{ n.module_label }}</span></td>
+          <td>
+            <strong>{{ n.title }}</strong>
+            <div class="muted" style="font-size:12px;margin-top:2px">{{ n.message }}</div>
+          </td>
+          <td class="tabular mono" style="font-size:12px;white-space:nowrap">{{ n.when }}</td>
+          <td>
+            <div class="table-actions">
+              <a class="primary-button" href="{{ url_for('notifications.open_notification', notification_id=n.id) }}">Open</a>
+              {% if not n.is_read %}
+              <form method="post" action="{{ url_for('notifications.mark_read', notification_id=n.id) }}">
+                <button class="secondary-button" type="submit">Mark read</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5"><div class="empty-state">You're all caught up — no notifications match this view.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 
 {% endblock %}

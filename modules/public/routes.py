@@ -5,7 +5,7 @@ from flask import Blueprint, abort, render_template
 
 from database import departments, events, to_oid
 from services.permission_matrix import PERMISSION_NOTES, PERMISSION_ROLES, PERMISSION_ROWS
-from services.permissions import login_required
+from services.permissions import CAMPUS_ADMIN, SUPER_ADMIN, roles_required
 
 public_bp = Blueprint("public", __name__)
 IST = ZoneInfo("Asia/Kolkata")
@@ -65,7 +65,7 @@ def explore_event(event_id):
 
 
 @public_bp.route("/permissions/", methods=["GET"])
-@login_required
+@roles_required(SUPER_ADMIN, CAMPUS_ADMIN)
 def permission_matrix():
     return render_template(
         "public/permissions.html",
