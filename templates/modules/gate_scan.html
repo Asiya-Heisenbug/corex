@@ -4,7 +4,36 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Gate Scan - COREX</title><link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
   <style>
-    .scan-layout{display:grid;gap:16px;grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr)}.scan-result{border-radius:12px;border:1px solid transparent;margin-top:16px;padding:14px}.scan-result.allowed{background:#ECFDF5;border-color:#A7F3D0;color:#047857}.scan-result.denied{background:#FEF2F2;border-color:#FECACA;color:#B91C1C}.scan-result p{margin:4px 0}.scan-help,.scan-note{color:var(--cx-muted)}.scan-note{background:#FAFAFA;border:1px solid var(--cx-border);border-radius:12px;font-size:12px;padding:11px 14px}.camera-view{background:#0A0A0A;border-radius:12px;display:none;margin-top:12px;max-height:300px;overflow:hidden;width:100%}.camera-view video{display:block;width:100%}.scan-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.scan-confirm{display:none}.gate-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.scan-pass-details{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}.scan-pass-details span{display:block;font-size:12px}@media(max-width:720px){.scan-layout{grid-template-columns:1fr}.gate-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scan-pass-details{grid-template-columns:1fr}}
+    .scan-layout {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr);
+    }
+    .scan-result { border: 1px solid transparent; border-radius: 12px; margin-top: 16px; padding: 14px; }
+    .scan-result.allowed { background: #ECFDF5; border-color: #A7F3D0; color: #047857; }
+    .scan-result.denied { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+    .scan-result p { margin: 4px 0; }
+    .scan-help,
+    .scan-note { color: var(--cx-muted); }
+    .scan-note { background: #FAFAFA; border: 1px solid var(--cx-border); border-radius: 12px; font-size: 12px; padding: 11px 14px; }
+    .camera-view { background: #0A0A0A; border-radius: 12px; display: none; margin-top: 12px; max-height: 300px; overflow: hidden; width: 100%; }
+    .camera-view video { display: block; width: 100%; }
+    .scan-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .scan-confirm { display: none; }
+    .gate-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .scan-pass-details { display: grid; gap: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+    .scan-pass-details span { display: block; font-size: 12px; }
+    @media (max-width: 720px) {
+      .scan-layout {
+        grid-template-columns: minmax(0, 1fr);
+        min-width: 0;
+        width: 100%;
+      }
+      .scan-layout > * { min-width: 0; width: 100%; }
+      .scan-layout .cx-table-wrap { max-width: 100%; min-width: 0; }
+      .gate-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .scan-pass-details { grid-template-columns: 1fr; }
+    }
   </style>
 <script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
@@ -13,6 +42,7 @@
   <aside class="cx-sidebar" id="gate-sidebar">
     <a class="cx-brand" href="{{ url_for('gate.scan') }}"><span class="cx-brand-mark">GP</span><span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate security</span></span></a>
     <span class="cx-nav-label">Workspace</span>
+    <button class="cx-mobile-close" id="sidebar-close-mobile" type="button" aria-label="Close navigation">×</button>
     <nav class="cx-nav"><a href="{{ url_for('dashboard') }}"><span class="cx-nav-text">← Dashboard</span></a><a href="{{ url_for('gate.scan') }}" aria-current="page"><span class="cx-nav-text">Gate scan</span></a><a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Activity</span></a></nav>
     <div class="cx-sidebar-bottom"><span class="cx-role-chip">{{ g.current_user.get('role','')|replace('_',' ')|title }} workspace</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button></div>
   </aside>
