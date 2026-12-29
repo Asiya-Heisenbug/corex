@@ -80,7 +80,7 @@ MENU = [
         "label": "College Events",
         "endpoint": "events.list_events",
         "icon": "EV",
-        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, STUDENT, EVENT_COORDINATOR),
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, STUDENT, EVENT_COORDINATOR),
         "description": "Create and approve events, register, and check in attendees.",
     },
     {
