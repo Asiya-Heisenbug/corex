@@ -34,6 +34,47 @@
       .gate-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .scan-pass-details { grid-template-columns: 1fr; }
     }
+    @media (max-width: 900px) {
+      .gp-scanner-page .cx-topbar-actions .theme-toggle {
+        position: relative;
+        width: 56px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        border-radius: 999px;
+      }
+      .gp-scanner-page .cx-topbar-actions .theme-toggle::before {
+        position: absolute;
+        inset: 8px 0;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+        background: var(--surface-muted);
+        content: "";
+        transition: border-color 0.25s var(--ease-out), background-color 0.3s var(--ease-out);
+      }
+      .gp-scanner-page .cx-topbar-actions .theme-toggle:hover::before { border-color: var(--ink); }
+      .gp-scanner-page .cx-topbar-actions .theme-toggle:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+      .gp-scanner-page .cx-topbar-actions .theme-toggle-thumb {
+        top: 12px;
+        left: 4px;
+        width: 20px;
+        height: 20px;
+      }
+      .gp-scanner-page .cx-topbar-actions .theme-toggle svg {
+        position: absolute;
+        top: 16px;
+        width: 12px;
+        height: 12px;
+        margin: 0;
+      }
+      .gp-scanner-page .cx-topbar-actions .theme-toggle .icon-sun { left: 8px; }
+      .gp-scanner-page .cx-topbar-actions .theme-toggle .icon-moon { right: 8px; }
+    }
   </style>
 <script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
