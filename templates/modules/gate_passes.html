@@ -12,24 +12,24 @@
     .gp-intro { align-items:center; display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; }
     .gp-intro p { color:var(--cx-muted); margin:5px 0 0; }
     .gp-nav-links,.gp-actions { display:flex; flex-wrap:wrap; gap:8px; }
-    .gp-status { background:#edf1f7; border-radius:999px; color:#46556b; display:inline-block; font-size:11px; font-weight:700; padding:5px 9px; white-space:nowrap; }
-    .gp-status.pending-mentor,.gp-status.pending-faculty,.gp-status.pending-hod,.gp-status.pending-admin { background:#fff3dc; color:#885a16; }
-    .gp-status.approved,.gp-status.out,.gp-status.exited,.gp-status.closed { background:#e7f5ef; color:#287653; }
-    .gp-status.rejected,.gp-status.expired,.gp-status.revoked { background:#fbe9e8; color:#9a4545; }
-    .gp-note { background:#f5f8fd; border:1px solid var(--cx-border); border-radius:9px; color:var(--cx-muted); font-size:12px; padding:11px 13px; }
+    .gp-status { background:#F4F4F5; border:1px solid #E4E4E7; border-radius:999px; color:#3F3F46; display:inline-block; font-size:11px; font-weight:600; padding:4px 10px; white-space:nowrap; }
+    .gp-status.pending-mentor,.gp-status.pending-faculty,.gp-status.pending-hod,.gp-status.pending-admin { background:#FFFBEB; border-color:#FDE68A; color:#B45309; }
+    .gp-status.approved,.gp-status.out,.gp-status.exited,.gp-status.closed { background:#ECFDF5; border-color:#A7F3D0; color:#047857; }
+    .gp-status.rejected,.gp-status.expired,.gp-status.revoked { background:#FEF2F2; border-color:#FECACA; color:#B91C1C; }
+    .gp-note { background:#FAFAFA; border:1px solid var(--cx-border); border-radius:12px; color:var(--cx-muted); font-size:12px; padding:11px 14px; }
     .gp-filter { align-items:end; display:grid; gap:10px; grid-template-columns:repeat(4,minmax(120px,1fr)) auto; }
     .gp-filter label,.gp-action-form label { color:var(--cx-muted); font-size:12px; }
     .gp-filter input,.gp-filter select,.gp-action-form textarea { box-sizing:border-box; margin-top:5px; width:100%; }
     .gp-action-form { display:flex; flex-wrap:wrap; gap:6px; min-width:190px; }
     .gp-action-form textarea { min-height:40px; }
-    .gp-detail-link { font-weight:650; }
+    .gp-detail-link { font-weight:600; color:var(--ink,#09090B); }
     .gp-date-control { margin-top:5px; position:relative; }
     .gp-date-control input[type="text"] { box-sizing:border-box; padding-right:46px; width:100%; }
     .gp-date-picker { cursor:pointer; height:100%; opacity:0; position:absolute; right:0; top:0; width:44px; }
-    .gp-date-icon { align-items:center; background:#f5f8fd; border:1px solid var(--cx-border); border-radius:7px; color:#34445c; display:flex; height:38px; justify-content:center; pointer-events:none; position:absolute; right:0; top:0; width:42px; }
+    .gp-date-icon { align-items:center; background:#F4F4F5; border:1px solid var(--cx-border); border-radius:10px; color:#0A0A0A; display:flex; height:38px; justify-content:center; pointer-events:none; position:absolute; right:0; top:0; width:42px; }
     .gp-map-search { align-items:center; display:flex; flex-wrap:wrap; gap:8px; margin-top:7px; }
-    .gp-map-search a { color:#4338aa; font-size:12px; font-weight:650; }
-    .gp-map-frame { border:1px solid var(--cx-border); border-radius:9px; height:320px; margin-top:10px; width:100%; }
+    .gp-map-search a { color:var(--ink,#09090B); font-size:12px; font-weight:600; }
+    .gp-map-frame { border:1px solid var(--cx-border); border-radius:12px; height:320px; margin-top:10px; width:100%; }
     .gp-workspace-page #request-form .cx-form-grid { align-items:start; }
     .gp-workspace-page #request-form .gp-reason-type { align-self:start; }
     .gp-student-qr { align-items:center; display:grid; gap:24px; grid-template-columns:minmax(180px,280px) minmax(0,1fr); }
@@ -41,6 +41,7 @@
     @media(max-width:600px) { .gp-student-qr { grid-template-columns:1fr; } }
     @media(max-width:480px) { .gp-filter { grid-template-columns:1fr; } }
   </style>
+<script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
 <body class="gp-workspace-page">
 <div class="cx-app">
@@ -88,7 +89,7 @@
           {% endif %}
         </div>
       </div>
-      <div class="cx-topbar-actions">
+      <div class="cx-topbar-actions"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
         <span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span>
         <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
       </div>
@@ -127,7 +128,7 @@
           </label>
           <label>Departure date
             <div class="gp-date-control">
-              <input id="departure-date" name="departure_date" type="text" inputmode="numeric" placeholder="DD/MM/YYYY (e.g. 13/12/2026)" pattern="\d{1,2}/\d{1,2}/\d{4}" value="{{ form_defaults.departure_date }}" required>
+              <input id="departure-date" name="departure_date" type="text" inputmode="numeric" placeholder="DD-MM-YYYY (e.g. 13-12-2026)" pattern="\d{1,2}-\d{1,2}-\d{4}" value="{{ form_defaults.departure_date }}" required>
               <span class="gp-date-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
               <input class="gp-date-picker" type="date" aria-label="Choose departure date" data-date-picker-for="departure-date">
             </div>
@@ -135,7 +136,7 @@
           <label>Departure time<input id="departure-time" name="departure_time" type="time" value="{{ form_defaults.departure_time }}" required></label>
           <label>Return date
             <div class="gp-date-control">
-              <input id="return-date" name="return_date" type="text" inputmode="numeric" placeholder="DD/MM/YYYY (e.g. 13/12/2026)" pattern="\d{1,2}/\d{1,2}/\d{4}" value="{{ form_defaults.return_date }}" required>
+              <input id="return-date" name="return_date" type="text" inputmode="numeric" placeholder="DD-MM-YYYY (e.g. 13-12-2026)" pattern="\d{1,2}-\d{1,2}-\d{4}" value="{{ form_defaults.return_date }}" required>
               <span class="gp-date-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
               <input class="gp-date-picker" type="date" aria-label="Choose return date" data-date-picker-for="return-date">
             </div>
@@ -421,5 +422,6 @@
   </main>
 </div>
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

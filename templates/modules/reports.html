@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Reports & Analytics{% endblock %}
+
+{% block page_heading %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+
+<section class="management-card noprint">
+  <div class="section-heading">
+    <h2>{{ period_label }} · {{ scope_label }}</h2>
+    <div class="table-actions">
+      <a class="secondary-button" href="{{ url_for('reports.export_csv', period=period, year=year, month=month) }}">Export Excel / CSV</a>
+      <button class="primary-button" type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+
+  <form method="get" action="{{ url_for('reports.index') }}" class="filter-bar" style="margin-bottom:0">
+    <select name="period">
+      <option value="month" {% if period == 'month' %}selected{% endif %}>Monthly Report</option>
+      <option value="year" {% if period == 'year' %}selected{% endif %}>Yearly Report</option>
+    </select>
+    <select name="month">
+      {% for m_num, m_name in months %}
+      <option value="{{ m_num }}" {% if m_num == month %}selected{% endif %}>{{ m_name }}</option>
+      {% endfor %}
+    </select>
+    <input type="number" name="year" value="{{ year }}" min="2020" max="2035" style="width:100px">
+    <button class="secondary-button" type="submit">Generate</button>
+  </form>
+</section>
+
+<div class="stats-grid">
+  <div class="stat-card"><p class="stat-label">Events ({{ period_label }})</p><h2>{{ data.total_events }}</h2></div>
+  <div class="stat-card"><p class="stat-label">Registrations</p><h2>{{ data.registrations }}</h2></div>
+  <div class="stat-card"><p class="stat-label">Attendance rate</p><h2>{{ data.attendance_rate }}%</h2></div>
+  <div class="stat-card"><p class="stat-label">Latecomers</p><h2>{{ data.latecomers }}</h2></div>
+</div>
+
+<div class="two-col">
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>Event engagement &amp; attendance</h2></div>
+    <div class="table-container">
+      <table>
+        <tbody>
+          <tr><td>Approved events</td><td class="tabular"><strong>{{ data.approved_events }}</strong></td></tr>
+          <tr><td>Student attendance marked</td><td class="tabular"><strong>{{ data.attendance }}</strong></td></tr>
+          <tr><td>Active student volunteers</td><td class="tabular"><strong>{{ data.volunteers }}</strong></td></tr>
+          <tr><td>Feedback responses</td><td class="tabular"><strong>{{ data.feedback_count }}</strong></td></tr>
+          <tr><td>Average event rating</td><td class="tabular"><strong>{{ data.avg_rating }} / 5</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>Leave, gate pass &amp; operations</h2></div>
+    <div class="table-container">
+      <table>
+        <tbody>
+          <tr><td>Total gate passes</td><td class="tabular"><strong>{{ data.gate_total }}</strong></td></tr>
+          <tr><td>Approved / Completed passes</td><td class="tabular"><strong>{{ data.gate_approved }}</strong></td></tr>
+          <tr><td>Pending passes</td><td class="tabular"><strong>{{ data.gate_pending }}</strong></td></tr>
+          <tr><td>Room &amp; hall bookings</td><td class="tabular"><strong>{{ data.bookings }}</strong></td></tr>
+          <tr><td>Open complaints</td><td class="tabular"><strong>{{ data.complaints_open }}</strong></td></tr>
+          <tr><td>Campus Connect posts / replies</td><td class="tabular"><strong>{{ data.connect_posts }} / {{ data.connect_comments }}</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="management-card" style="margin-top:18px">
+  <div class="section-heading"><h2>Department-wise performance</h2></div>
+  <div class="table-container">
+    <table>
+      <thead><tr><th>Department</th><th>Events</th><th>Latecomers</th></tr></thead>
+      <tbody>
+        {% for row in data.dept_rows %}
+        <tr>
+          <td><strong>{{ row.department }}</strong></td>
+          <td class="tabular">{{ row.events }}</td>
+          <td class="tabular">{{ row.latecomers }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3"><div class="empty-state">No department activity recorded for this period.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

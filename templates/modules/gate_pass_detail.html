@@ -15,31 +15,32 @@
     .gp-qr-token-row { display:flex; flex-wrap:wrap; gap:8px; }
     .gp-qr-token-row input { flex:1 1 200px; font-family:ui-monospace,Consolas,monospace; font-size:12px; min-width:0; }
     .gp-timeline { display:grid; gap:12px; list-style:none; margin:0; padding:0; }
-    .gp-timeline li { border-left:2px solid #dfe6ef; padding:0 0 12px 14px; }
-    .gp-timeline li strong { display:block; }
+    .gp-timeline li { border-left:2px solid #E4E4E7; padding:0 0 12px 14px; }
+    .gp-timeline li strong { display:block; color:#0A0A0A; }
     .gp-meta { color:var(--cx-muted); font-size:12px; }
     .gp-review-actions { align-items:flex-start; display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
     .gp-review-actions form { display:flex; flex:1 1 190px; flex-direction:column; gap:8px; }
     .gp-review-actions label { color:var(--cx-muted); font-size:12px; }
     .gp-review-actions textarea { box-sizing:border-box; margin-top:5px; min-height:76px; width:100%; }
-    .gp-approval-dialog { border:1px solid var(--cx-border); border-radius:14px; max-width:460px; padding:24px; width:calc(100% - 36px); }
-    .gp-approval-dialog::backdrop { background:rgba(15,23,42,.48); }
+    .gp-approval-dialog { background:#FFFFFF; border:1px solid #E4E4E7; border-radius:20px; max-width:460px; padding:26px; width:calc(100% - 36px); box-shadow:0 20px 56px rgba(10,10,10,.14); }
+    .gp-approval-dialog::backdrop { background:rgba(10,10,10,.45); backdrop-filter:blur(6px); }
     .gp-approval-dialog p { color:var(--cx-muted); }
     .gp-dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
     .gp-approval-progress { border-top:1px solid var(--cx-border); margin-top:18px; padding-top:16px; }
     .gp-approval-progress h3 { font-size:15px; margin:0 0 12px; }
     .gp-approval-timeline { display:grid; gap:0; list-style:none; margin:0; padding:0; }
-    .gp-approval-step { border-left:2px solid #dfe5ef; margin-left:9px; min-height:58px; padding:0 0 14px 22px; position:relative; }
+    .gp-approval-step { border-left:2px solid #E4E4E7; margin-left:9px; min-height:58px; padding:0 0 14px 22px; position:relative; }
     .gp-approval-step:last-child { border-left-color:transparent; min-height:0; padding-bottom:0; }
-    .gp-approval-step::before { background:#fff; border:2px solid #b9c3d2; border-radius:50%; content:""; height:12px; left:-8px; position:absolute; top:1px; width:12px; }
-    .gp-approval-step.is-complete::before { background:#287653; border-color:#287653; }
-    .gp-approval-step.is-active::before { background:#5146c8; border-color:#5146c8; box-shadow:0 0 0 4px #eeedff; }
-    .gp-approval-step.is-rejected::before { background:#a63d3d; border-color:#a63d3d; }
+    .gp-approval-step::before { background:#FFFFFF; border:2px solid #D4D4D8; border-radius:50%; content:""; height:12px; left:-8px; position:absolute; top:1px; width:12px; }
+    .gp-approval-step.is-complete::before { background:#047857; border-color:#047857; }
+    .gp-approval-step.is-active::before { background:#52525B; border-color:var(--ink,#09090B); box-shadow:0 0 0 4px #F4F4F5; }
+    .gp-approval-step.is-rejected::before { background:#B91C1C; border-color:#B91C1C; }
     .gp-approval-step strong { display:block; font-size:13px; }
     .gp-approval-step small,.gp-approval-step p { color:var(--cx-muted); display:block; font-size:11px; margin:3px 0 0; }
     @media print { .cx-sidebar,.cx-topbar-actions,.gp-actions,.cx-mobile-toggle { display:none!important; }.cx-main{margin:0!important;padding:0!important}.gp-detail-grid{grid-template-columns:1fr}.gp-qr{height:300px;width:300px} }
     @media(max-width:760px) { .gp-detail-grid { grid-template-columns:1fr; } }
   </style>
+<script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
 <body class="gp-workspace-page">
 <div class="cx-app">
@@ -53,7 +54,7 @@
   <main class="cx-main">
     <header class="cx-topbar">
       <div style="align-items:center;display:flex;gap:12px"><button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button><div class="cx-topbar-title"><h1>Gate pass details</h1><p>Review request information, approvals, and movement history.</p></div></div>
-      <div class="cx-topbar-actions"><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
+      <div class="cx-topbar-actions"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
     </header>
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
     <div class="gp-detail-grid">
@@ -152,5 +153,6 @@
 })();
 </script>
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

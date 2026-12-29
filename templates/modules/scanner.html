@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>COREX | Attendance scanner</title>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body {
             margin: 0;
@@ -12,40 +12,42 @@
             display: flex;
             align-items: flex-start;
             justify-content: center;
-            font-family: "DM Sans", system-ui, sans-serif;
-            background: #F4F7F5;
-            color: #1f2937;
-            padding: 24px 16px;
+            font-family: "Inter", system-ui, sans-serif;
+            background: #F5F5F3;
+            color: #0A0A0A;
+            padding: 28px 16px;
             box-sizing: border-box;
         }
         .card {
             width: 100%;
             max-width: 440px;
-            background: #fff;
-            border-radius: 20px;
-            padding: 24px 20px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            background: #FFFFFF;
+            border: 1px solid #E4E4E7;
+            border-radius: 24px;
+            padding: 28px 24px;
+            box-shadow: 0 1px 2px rgba(10,10,10,.03), 0 12px 32px rgba(10,10,10,.05);
         }
-        h1 { font-size: 22px; margin: 0 0 6px; }
-        .muted { color: #6b7280; font-size: 14px; margin: 4px 0; }
-        .notice { padding: 14px; border-radius: 12px; font-weight: 700; margin: 16px 0; }
-        .notice.ok { background: #E6F2EC; color: #28734C; }
-        .notice.already { background: #FBF3E4; color: #8A5E12; }
-        .notice.error { background: #F8E6E6; color: #8A2E2E; }
-        #reader { width: 100%; margin-top: 12px; border-radius: 12px; overflow: hidden; }
+        h1 { font-family: "Inter Tight", sans-serif; font-size: 22px; letter-spacing: -0.025em; margin: 0 0 6px; }
+        .muted { color: #71717A; font-size: 14px; margin: 4px 0; }
+        .notice { padding: 14px; border-radius: 12px; font-weight: 600; margin: 16px 0; border: 1px solid transparent; }
+        .notice.ok { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+        .notice.already { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+        .notice.error { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+        #reader { width: 100%; margin-top: 12px; border-radius: 14px; overflow: hidden; border: 1px solid #E4E4E7; }
         button {
             width: 100%;
             margin-top: 12px;
             padding: 14px;
             border: 0;
-            border-radius: 12px;
-            background: #1F6F63;
-            color: #fff;
-            font-weight: 800;
-            font-size: 16px;
+            border-radius: 999px;
+            background: #0A0A0A;
+            color: #FFFFFF;
+            font-weight: 600;
+            font-size: 15px;
             cursor: pointer;
         }
-        label { display: block; font-weight: 700; margin-top: 22px; }
+        button:hover { background: #27272A; }
+        label { display: block; font-weight: 600; font-size: 13px; margin-top: 22px; }
         input[name="code"] {
             width: 100%;
             box-sizing: border-box;
@@ -54,10 +56,13 @@
             font-size: 18px;
             letter-spacing: 2px;
             text-transform: uppercase;
-            border: 1px solid #d1d5db;
+            background: #FAFAFA;
+            border: 1px solid #D4D4D8;
             border-radius: 12px;
+            outline: none;
         }
-        .invalid { color: #B33E3E; font-weight: 700; }
+        input[name="code"]:focus { border-color: #0A0A0A; background: #FFFFFF; }
+        .invalid { color: #B91C1C; font-weight: 600; }
     </style>
 </head>
 <body>

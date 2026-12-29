@@ -9,72 +9,73 @@
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
 <style>
 /* Loading overlay */
-#submit-loading{display:none;position:fixed;inset:0;background:rgba(15,31,61,.55);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+#submit-loading{display:none;position:fixed;inset:0;background:rgba(10,10,10,.48);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:18px}
 #submit-loading.active{display:flex}
-.submit-loading-card{background:#fff;border-radius:16px;padding:32px 40px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.18);min-width:280px}
-.submit-loading-title{font-size:16px;font-weight:700;color:#1a2635;margin:0 0 6px}
-.submit-loading-sub{font-size:13px;color:#64748b;margin:0 0 20px}
-.submit-progress-track{height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;width:100%}
-.submit-progress-fill{height:100%;background:#2457a6;border-radius:999px;width:0%;transition:width .4s ease}
+.submit-loading-card{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:20px;padding:32px 40px;text-align:center;box-shadow:0 20px 60px rgba(10,10,10,.16);min-width:280px}
+.submit-loading-title{font-size:16px;font-weight:700;color:#0A0A0A;margin:0 0 6px}
+.submit-loading-sub{font-size:13px;color:#71717A;margin:0 0 20px}
+.submit-progress-track{height:6px;background:#F4F4F5;border-radius:999px;overflow:hidden;width:100%}
+.submit-progress-fill{height:100%;background:#0A0A0A;border-radius:999px;width:0%;transition:width .4s ease}
 .submit-progress-fill.indeterminate{animation:indeterminate 1.4s ease infinite}
 @keyframes indeterminate{0%{width:0%;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0%;margin-left:100%}}
 .submit-loading-steps{display:grid;gap:6px;margin-top:18px;text-align:left}
-.submit-step{display:flex;align-items:center;gap:10px;font-size:13px;color:#94a3b8;padding:4px 0}
-.submit-step.active{color:#1d4ed8;font-weight:600}
-.submit-step.done{color:#16a34a}
+.submit-step{display:flex;align-items:center;gap:10px;font-size:13px;color:#A1A1AA;padding:4px 0}
+.submit-step.active{color:var(--ink,#09090B);font-weight:600}
+.submit-step.done{color:#047857}
 .submit-step-icon{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
 /* Page layout */
 .rc-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
 @media(max-width:860px){.rc-layout{grid-template-columns:1fr}}
-.rc-form-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px}
-.rc-sidebar-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;position:sticky;top:20px}
+.rc-form-card{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:20px;padding:26px;box-shadow:0 1px 2px rgba(10,10,10,.03),0 10px 28px rgba(10,10,10,.035)}
+.rc-sidebar-card{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:20px;padding:22px;position:sticky;top:20px;box-shadow:0 1px 2px rgba(10,10,10,.03),0 10px 28px rgba(10,10,10,.035)}
 .rc-section{margin-bottom:24px}
-.rc-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#64748b;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}
-.rc-field{display:grid;gap:5px;margin-bottom:14px}
-.rc-field label{font-size:12px;font-weight:650;color:#374151}
-.rc-field input,.rc-field select,.rc-field textarea{border:1px solid #d1d5db;border-radius:8px;padding:9px 12px;font-size:14px;width:100%;box-sizing:border-box;background:#fff;transition:border-color .15s,box-shadow .15s}
-.rc-field input:focus,.rc-field select:focus,.rc-field textarea:focus{border-color:#2457a6;box-shadow:0 0 0 3px rgba(36,87,166,.12);outline:none}
+.rc-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#71717A;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid #F0F0F2}
+.rc-field{display:grid;gap:6px;margin-bottom:14px}
+.rc-field label{font-size:12px;font-weight:600;color:#3F3F46}
+.rc-field input,.rc-field select,.rc-field textarea{border:1px solid #E4E4E7;border-radius:11px;padding:10px 12px;font-size:14px;width:100%;box-sizing:border-box;background:#FAFAFA;color:#0A0A0A;transition:border-color .15s,box-shadow .15s}
+.rc-field input:focus,.rc-field select:focus,.rc-field textarea:focus{border-color:#0A0A0A;background:#FFFFFF;box-shadow:0 0 0 3px rgba(9,9,11,.14);outline:none}
 .rc-field textarea{min-height:100px;resize:vertical}
-.rc-field-hint{font-size:11px;color:#6b7280;margin-top:3px}
+.rc-field-hint{font-size:11px;color:#71717A;margin-top:3px}
 .rc-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:560px){.rc-grid-2{grid-template-columns:1fr}}
-.rc-photo-zone{border:2px dashed #cbd5e1;border-radius:10px;padding:20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:#fafbfc}
-.rc-photo-zone:hover{border-color:#2457a6;background:#f0f7ff}
+.rc-photo-zone{border:1.5px dashed #D4D4D8;border-radius:14px;padding:22px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:#FAFAFA}
+.rc-photo-zone:hover{border-color:#0A0A0A;background:#F4F4F5}
 .rc-photo-zone input[type=file]{display:none}
 .rc-photo-zone-label{cursor:pointer;display:block}
-.rc-photo-zone-icon{font-size:28px;margin-bottom:8px;display:block;opacity:.4}
-.rc-photo-zone-text{font-size:13px;color:#374151;font-weight:600}
-.rc-photo-zone-hint{font-size:11px;color:#6b7280;margin-top:4px}
+.rc-photo-zone-icon{font-size:28px;margin-bottom:8px;display:block;opacity:.45}
+.rc-photo-zone-text{font-size:13px;color:#0A0A0A;font-weight:600}
+.rc-photo-zone-hint{font-size:11px;color:#71717A;margin-top:4px}
 #photo-preview-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.rc-preview-item{position:relative;width:80px;height:80px;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0}
+.rc-preview-item{position:relative;width:80px;height:80px;border-radius:10px;overflow:hidden;border:1px solid #E4E4E7}
 .rc-preview-item img{width:100%;height:100%;object-fit:cover;display:block}
-.rc-preview-remove{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
-.rc-photo-count{font-size:12px;color:#64748b;margin-top:6px}
-.rc-submit-btn{width:100%;padding:13px;background:#2457a6;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:background .15s;letter-spacing:.01em}
-.rc-submit-btn:hover{background:#1e3a6e}
-.rc-submit-btn:disabled{background:#94a3b8;cursor:not-allowed}
-.rc-duplicate-warning{background:#fffbeb;border:1px solid #f59e0b;border-radius:10px;padding:16px;margin-top:14px}
-.rc-duplicate-warning strong{color:#92400e;font-size:14px}
-.rc-duplicate-warning ul{margin:8px 0;padding-left:18px;color:#374151;font-size:13px}
-.rc-duplicate-warning a{color:#1d4ed8}
+.rc-preview-remove{position:absolute;top:3px;right:3px;background:rgba(10,10,10,.78);color:#FFFFFF;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.rc-photo-count{font-size:12px;color:#71717A;margin-top:6px}
+.rc-submit-btn{width:100%;padding:13px;background:#0A0A0A;color:#FFFFFF;border:none;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
+.rc-submit-btn:hover{background:#52525B}
+.rc-submit-btn:disabled{background:#E4E4E7;color:#A1A1AA;cursor:not-allowed}
+.rc-duplicate-warning{background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:16px;margin-top:14px}
+.rc-duplicate-warning strong{color:#B45309;font-size:14px}
+.rc-duplicate-warning ul{margin:8px 0;padding-left:18px;color:#3F3F46;font-size:13px}
+.rc-duplicate-warning a{color:var(--ink,#09090B)}
 .rc-confirm-row{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:13px}
-.rc-confirm-row input{flex-shrink:0;margin-top:2px}
-.rc-step-list{display:grid;gap:10px}
+.rc-confirm-row input{flex-shrink:0;margin-top:2px;accent-color:#0A0A0A}
+.rc-step-list{display:grid;gap:12px}
 .rc-step{display:flex;gap:12px;font-size:13px;align-items:flex-start}
-.rc-step-num{width:22px;height:22px;border-radius:50%;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
-.rc-step-text{color:#374151}
-.rc-step-text strong{display:block;color:#1a2635;font-weight:650;margin-bottom:1px}
+.rc-step-num{width:24px;height:24px;border-radius:50%;background:#0A0A0A;color:#FFFFFF;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.rc-step-text{color:#52525B}
+.rc-step-text strong{display:block;color:#0A0A0A;font-weight:600;margin-bottom:1px}
 .rc-priority-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.rc-priority-opt{text-align:center;padding:9px 6px;border:2px solid #e2e8f0;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .14s}
-.rc-priority-opt:hover{border-color:#94a3b8}
-.rc-priority-opt.selected-low{border-color:#16a34a;background:#f0fdf4;color:#15803d}
-.rc-priority-opt.selected-medium{border-color:#1d4ed8;background:#eff6ff;color:#1d4ed8}
-.rc-priority-opt.selected-high{border-color:#c2410c;background:#fff7ed;color:#c2410c}
-.rc-priority-opt.selected-critical{border-color:#be123c;background:#fff1f2;color:#be123c}
-.rc-topbar{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 20px;margin-bottom:20px}
-.rc-back-link{display:inline-flex;align-items:center;gap:6px;color:#2457a6;font-size:13px;font-weight:600;text-decoration:none}
-.rc-back-link:hover{text-decoration:underline}
+.rc-priority-opt{text-align:center;padding:10px 6px;border:1.5px solid #E4E4E7;border-radius:12px;cursor:pointer;font-size:12px;font-weight:600;transition:all .14s;background:#FAFAFA}
+.rc-priority-opt:hover{border-color:#0A0A0A}
+.rc-priority-opt.selected-low{border-color:#047857;background:#ECFDF5;color:#047857}
+.rc-priority-opt.selected-medium{border-color:var(--ink,#09090B);background:#F4F4F5;color:var(--ink,#09090B)}
+.rc-priority-opt.selected-high{border-color:#B45309;background:#FFFBEB;color:#B45309}
+.rc-priority-opt.selected-critical{border-color:#B91C1C;background:#FEF2F2;color:#B91C1C}
+.rc-topbar{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #E4E4E7;border-radius:18px;padding:12px 20px;margin-bottom:20px}
+.rc-back-link{display:inline-flex;align-items:center;gap:6px;color:#0A0A0A;font-size:13px;font-weight:600;text-decoration:none}
+.rc-back-link:hover{color:var(--ink,#09090B)}
 </style>
+<script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
 <body>
 <div class="cx-app">
@@ -119,11 +120,12 @@
       <div style="display:flex;align-items:center;gap:14px">
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
         <div>
-          <div style="font-size:11px;color:#64748b;margin-bottom:2px"><a href="{{ url_for('complaints.list_complaints', view='mine') }}" style="color:#2457a6;text-decoration:none">My complaints</a> › Raise a complaint</div>
-          <strong style="font-size:17px;color:#1a2635">Report an issue</strong>
+          <div style="font-size:11px;color:#71717A;margin-bottom:2px"><a href="{{ url_for('complaints.list_complaints', view='mine') }}" style="color:var(--ink,#09090B);text-decoration:none">My complaints</a> › Raise a complaint</div>
+          <strong style="font-size:17px;color:var(--ink)">Report an issue</strong>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
         <span class="cx-user-name">{{ current_user.name or current_user.email }}</span>
         <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
       </div>
@@ -176,14 +178,14 @@
             <div class="rc-section">
               <div class="rc-section-title">Complaint details</div>
               <div class="rc-field">
-                <label for="rc-title">Title <span style="color:#ef4444">*</span></label>
+                <label for="rc-title">Title <span style="color:#B91C1C">*</span></label>
                 <input id="rc-title" name="title" maxlength="160" minlength="5"
                        placeholder="e.g. Ceiling fan not working in Room 204" required>
                 <span class="rc-field-hint">Be specific — a good title helps maintenance act faster.</span>
               </div>
               <div class="rc-grid-2">
                 <div class="rc-field">
-                  <label>Category <span style="color:#ef4444">*</span></label>
+                  <label>Category <span style="color:#B91C1C">*</span></label>
                   <select name="category_id" required>
                     <option value="">Select category</option>
                     {% for category in categories %}
@@ -192,12 +194,12 @@
                   </select>
                 </div>
                 <div class="rc-field">
-                  <label>Subcategory <span style="color:#94a3b8;font-weight:400">(optional)</span></label>
+                  <label>Subcategory <span style="color:#A1A1AA;font-weight:400">(optional)</span></label>
                   <input name="subcategory" maxlength="80" placeholder="e.g. Flickering, Leaking">
                 </div>
               </div>
               <div class="rc-field">
-                <label>Description <span style="color:#ef4444">*</span></label>
+                <label>Description <span style="color:#B91C1C">*</span></label>
                 <textarea name="description" maxlength="5000"
                           placeholder="Describe what is broken, when it started, and any safety concerns." required></textarea>
               </div>
@@ -228,7 +230,7 @@
               <div class="rc-section-title">Location</div>
               <div class="rc-grid-2">
                 <div class="rc-field">
-                  <label for="complaint-building">Building <span style="color:#ef4444">*</span></label>
+                  <label for="complaint-building">Building <span style="color:#B91C1C">*</span></label>
                   <input id="complaint-building" name="building" list="complaint-building-options"
                          maxlength="100" placeholder="e.g. Science Block" autocomplete="off" required>
                   <datalist id="complaint-building-options"></datalist>
@@ -260,7 +262,7 @@
                         style="font-size:13px;padding:7px 14px">
                   📍 Use my GPS location
                 </button>
-                <span style="font-size:12px;color:#64748b;margin-left:10px" id="location-status">
+                <span style="font-size:12px;color:#71717A;margin-left:10px" id="location-status">
                   Optional — building/room above is sufficient.
                 </span>
               </div>
@@ -268,7 +270,7 @@
 
             {# Section 4 — Photos #}
             <div class="rc-section">
-              <div class="rc-section-title">Photos <span style="color:#ef4444">*</span></div>
+              <div class="rc-section-title">Photos <span style="color:#B91C1C">*</span></div>
               <div class="rc-photo-zone" id="photo-drop-zone">
                 <label class="rc-photo-zone-label" for="complaint-photos">
                   <span class="rc-photo-zone-icon">📷</span>
@@ -285,16 +287,16 @@
             {# Duplicate warning (shown by JS) #}
             <div id="duplicate-warning" class="rc-duplicate-warning" hidden>
               <strong>⚠ Possible existing complaint</strong>
-              <p style="font-size:13px;color:#374151;margin:6px 0" id="duplicate-message"></p>
+              <p style="font-size:13px;color:#3F3F46;margin:6px 0" id="duplicate-message"></p>
               <ul id="duplicate-list" style="font-size:13px"></ul>
               <div class="rc-confirm-row">
                 <input type="checkbox" id="duplicate-confirm-checkbox">
-                <label for="duplicate-confirm-checkbox" style="font-size:13px;color:#374151;cursor:pointer">
+                <label for="duplicate-confirm-checkbox" style="font-size:13px;color:#3F3F46;cursor:pointer">
                   I have reviewed the existing complaints above — this is a different issue.
                 </label>
               </div>
               <div class="rc-field" style="margin-top:10px">
-                <label>Explain why this is a separate issue <span style="color:#ef4444">*</span></label>
+                <label>Explain why this is a separate issue <span style="color:#B91C1C">*</span></label>
                 <textarea id="duplicate-reason" name="duplicate_reason"
                           maxlength="500" minlength="8"
                           placeholder="e.g. The existing complaint is in a different room." required></textarea>
@@ -306,7 +308,7 @@
               <button type="submit" class="rc-submit-btn" id="complaint-submit">
                 Submit complaint
               </button>
-              <p style="font-size:12px;color:#64748b;margin-top:8px;text-align:center">
+              <p style="font-size:12px;color:#71717A;margin-top:8px;text-align:center">
                 We'll check for similar complaints before submitting.
               </p>
             </div>
@@ -318,7 +320,7 @@
       {# Right — help sidebar #}
       <div>
         <div class="rc-sidebar-card" style="margin-bottom:16px">
-          <strong style="font-size:14px;color:#1a2635;display:block;margin-bottom:12px">What happens next?</strong>
+          <strong style="font-size:14px;color:#0A0A0A;display:block;margin-bottom:12px">What happens next?</strong>
           <div class="rc-step-list">
             <div class="rc-step">
               <span class="rc-step-num">1</span>
@@ -352,15 +354,15 @@
         </div>
 
         <div class="rc-sidebar-card">
-          <strong style="font-size:14px;color:#1a2635;display:block;margin-bottom:10px">Tips for a good report</strong>
-          <ul style="font-size:13px;color:#374151;padding-left:16px;margin:0;line-height:1.7">
+          <strong style="font-size:14px;color:#0A0A0A;display:block;margin-bottom:10px">Tips for a good report</strong>
+          <ul style="font-size:13px;color:#3F3F46;padding-left:16px;margin:0;line-height:1.7">
             <li>Be specific about the location</li>
             <li>Attach clear photos of the problem</li>
             <li>Mention if it is a safety hazard</li>
             <li>Include the asset tag if visible</li>
             <li>Avoid submitting duplicates</li>
           </ul>
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f1f5f9">
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid #F0F0F2">
             <a href="{{ url_for('complaints.list_complaints', view='mine') }}"
                class="rc-back-link">
               ← View my existing complaints
@@ -606,5 +608,6 @@ document.querySelectorAll('#priority-row input[type=radio]').forEach((radio) => 
   });
 })();
 </script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>
