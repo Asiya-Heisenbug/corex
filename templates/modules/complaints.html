@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% if detail_mode %}Complaint details{% elif view == 'overview' %}Complaint overview{% elif view == 'board' %}Work board{% elif view == 'reports' %}Reports &amp; analytics{% elif view == 'settings' %}Complaint settings{% elif role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' %}My assigned jobs{% elif view == 'mine' %}My complaints{% else %}Complaint workspace{% endif %} — COREX</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261231-mobile-header-v8') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261231-mobile-header-v7') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261231-mobile-header-v8') }}">
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
 <style>
 .cx-notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(320px,calc(100vw - 24px));background:var(--cx-surface);border:1px solid var(--cx-border);border-radius:16px;box-shadow:0 16px 38px rgba(10,10,10,.12);z-index:50;display:none;max-height:400px;overflow-y:auto}

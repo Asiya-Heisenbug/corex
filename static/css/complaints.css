@@ -4257,23 +4257,10 @@ h1, h2, h3, h4, .cx-brand-name, .cx-kpi-value {
     display: none !important;
   }
 
-  .gp-scanner-page .cx-topbar-actions .gp-dash-back,
-  .gp-admin-page .cx-topbar-actions .gp-dash-back {
+  .cx-topbar-actions > .gp-dash-back,
+  .cx-topbar-actions > .gp-detail-back,
+  .cx-topbar-actions > .gp-activity-dashboard-back {
     display: none !important;
-  }
-
-  .gp-activity-page .cx-topbar-actions .gp-activity-dashboard-back {
-    flex: 0 0 32px;
-    width: 32px;
-    min-width: 32px;
-    padding: 0;
-    overflow: hidden;
-    font-size: 0;
-  }
-
-  .gp-activity-page .cx-topbar-actions .gp-activity-dashboard-back::before {
-    content: "←";
-    font-size: 20px;
   }
 
   .cx-sidebar-bottom {
