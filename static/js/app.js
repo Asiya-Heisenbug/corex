@@ -82,44 +82,79 @@
         });
     });
 
-    /* ---------- Mobile luxury slide-up navigation sheet ---------- */
-    const sheet = document.getElementById("mobileNavSheet");
-    const backdrop = document.getElementById("mobileSheetBackdrop");
-    const openBtn = document.querySelector("[data-mobile-sheet-open]");
+    /* ---------- Responsive app sidebar ---------- */
+    const appSidebar = document.getElementById("appSidebar");
+    const appSidebarBackdrop = document.getElementById("appSidebarBackdrop");
+    const sidebarTriggers = Array.from(document.querySelectorAll("[data-sidebar-open]"));
+    const sidebarCloseButton = document.querySelector("[data-sidebar-close]");
+    const mobileNavigation = window.matchMedia("(max-width: 900px)");
+    const appMain = appSidebar?.closest(".app-shell")?.querySelector(".main-content");
+    const mobileDock = document.querySelector(".mobile-dock");
 
-    if (sheet && backdrop && openBtn) {
-        let closeTimer = null;
-        const openSheet = () => {
-            window.clearTimeout(closeTimer);
-            sheet.hidden = false;
-            backdrop.hidden = false;
-            openBtn.setAttribute("aria-expanded", "true");
-            document.body.style.overflow = "hidden";
-            window.requestAnimationFrame(() => {
-                sheet.classList.add("open");
-                backdrop.classList.add("open");
+    if (appSidebar && appSidebarBackdrop && sidebarTriggers.length) {
+        let activeSidebarTrigger = null;
+
+        const setSidebarOpen = (isOpen, restoreFocus) => {
+            if (!mobileNavigation.matches) return;
+            appSidebar.classList.toggle("is-open", isOpen);
+            appSidebarBackdrop.hidden = !isOpen;
+            appSidebar.setAttribute("aria-hidden", String(!isOpen));
+            appSidebar.inert = !isOpen;
+            if (appMain) appMain.inert = isOpen;
+            if (mobileDock) mobileDock.inert = isOpen;
+            sidebarTriggers.forEach(trigger => {
+                trigger.setAttribute("aria-expanded", String(isOpen));
             });
-        };
-        const closeSheet = () => {
-            sheet.classList.remove("open");
-            backdrop.classList.remove("open");
-            openBtn.setAttribute("aria-expanded", "false");
-            document.body.style.overflow = "";
-            closeTimer = window.setTimeout(() => {
-                sheet.hidden = true;
-                backdrop.hidden = true;
-            }, 340);
+            document.documentElement.classList.toggle("app-sidebar-open", isOpen);
+            document.body.classList.toggle("app-sidebar-open", isOpen);
+            if (isOpen) {
+                sidebarCloseButton?.focus();
+            } else if (restoreFocus && activeSidebarTrigger?.isConnected) {
+                activeSidebarTrigger.focus();
+            }
         };
 
-        openBtn.addEventListener("click", () => {
-            if (sheet.classList.contains("open")) closeSheet();
-            else openSheet();
+        const syncSidebarToViewport = () => {
+            const isMobile = mobileNavigation.matches;
+            appSidebar.classList.remove("is-open");
+            appSidebarBackdrop.hidden = true;
+            appSidebar.setAttribute("aria-hidden", String(isMobile));
+            appSidebar.inert = isMobile;
+            if (appMain) appMain.inert = false;
+            if (mobileDock) mobileDock.inert = false;
+            sidebarTriggers.forEach(trigger => trigger.setAttribute("aria-expanded", "false"));
+            document.documentElement.classList.remove("app-sidebar-open");
+            document.body.classList.remove("app-sidebar-open");
+        };
+
+        sidebarTriggers.forEach(trigger => {
+            trigger.addEventListener("click", () => {
+                activeSidebarTrigger = trigger;
+                setSidebarOpen(!appSidebar.classList.contains("is-open"), true);
+            });
         });
-        backdrop.addEventListener("click", closeSheet);
-        document.querySelectorAll("[data-mobile-sheet-close]").forEach(b => b.addEventListener("click", closeSheet));
-        document.addEventListener("keydown", (e) => {
-            if (e.key === "Escape" && sheet.classList.contains("open")) closeSheet();
+        sidebarCloseButton?.addEventListener("click", () => setSidebarOpen(false, true));
+        appSidebarBackdrop.addEventListener("click", () => setSidebarOpen(false, true));
+        appSidebar.querySelectorAll(".sidebar-nav a").forEach(link => {
+            link.addEventListener("click", () => setSidebarOpen(false, false));
         });
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && appSidebar.classList.contains("is-open")) {
+                setSidebarOpen(false, true);
+            }
+        });
+        if (mobileNavigation.addEventListener) {
+            mobileNavigation.addEventListener("change", syncSidebarToViewport);
+        } else {
+            mobileNavigation.addListener(syncSidebarToViewport);
+        }
+        syncSidebarToViewport();
+    }
+
+    const topbarPageTitle = document.querySelector(".topbar-page-title");
+    const pageHeading = document.querySelector(".page-heading h1");
+    if (topbarPageTitle && pageHeading) {
+        topbarPageTitle.textContent = pageHeading.textContent.trim();
     }
 
     /* ---------- Cute sign-in loading animation ---------- */

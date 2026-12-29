@@ -511,11 +511,17 @@
               <div>
                 <strong style="display:block;font-size:14px">{{ pass_record.student_name }}</strong>
                 <span class="gp-pass-code">{{ pass_record.pass_no }}</span>
+                <span class="gp-admin-muted">{{ pass_record.reg_no or pass_record.department or '' }}</span>
               </div>
             </div>
             <span class="gp-status {{ pass_record.status|lower|replace('_','-') }}">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>
           </div>
-          <p class="gp-mobile-card-mid"><strong>{{ pass_record.reason_type or 'Other' }}</strong> · {{ pass_record.destination }}{% if pass_record.overdue %} · <span style="color:#EF4444;font-weight:600">Overdue {{ pass_record.overdue_display }}</span>{% endif %}</p>
+          <p class="gp-mobile-card-mid">
+            <strong>{{ pass_record.reason_type or 'Other' }}</strong> · {{ pass_record.destination }}
+            {% if pass_record.reason %}<br>{{ pass_record.reason }}{% endif %}
+            {% if pass_record.department %}<br><span class="gp-admin-muted">Department: {{ pass_record.department }}</span>{% endif %}
+            {% if pass_record.overdue %}<br><span style="color:#EF4444;font-weight:600">Overdue {{ pass_record.overdue_display }}</span>{% endif %}
+          </p>
           <div class="gp-mobile-card-foot">
             <span>{{ pass_record.from_time_display or '-' }} → {{ pass_record.to_time_display or '-' }}</span>
             <span class="gp-mobile-card-cta">Open ›</span>

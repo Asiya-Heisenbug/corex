@@ -26,17 +26,25 @@
       var app = document.querySelector(".cx-app");
       var toggle = document.getElementById("sidebar-toggle");
       var mobileToggle = document.getElementById("sidebar-toggle-mobile");
+      var mobileClose = document.getElementById("sidebar-close-mobile");
       var scrim = document.getElementById("sidebar-scrim");
+      var main = app && app.querySelector(".cx-main");
       if (!app || (!toggle && !mobileToggle)) return;
 
-      function setMobileMenu(open) {
+      function setMobileMenu(open, restoreFocus) {
         app.classList.toggle("sidebar-open", open);
         if (scrim) scrim.classList.toggle("cx-hidden", !open);
+        if (main) main.inert = open;
+        if (mobileToggle) mobileToggle.setAttribute("aria-expanded", String(open));
+        document.documentElement.classList.toggle("cx-sidebar-open", open);
+        document.body.classList.toggle("cx-sidebar-open", open);
+        if (open && mobileClose) mobileClose.focus();
+        else if (!open && restoreFocus && mobileToggle) mobileToggle.focus();
       }
 
       function toggleMenu() {
         if (window.matchMedia("(max-width: 900px)").matches) {
-          setMobileMenu(!app.classList.contains("sidebar-open"));
+          setMobileMenu(!app.classList.contains("sidebar-open"), true);
         } else {
           app.classList.toggle("sidebar-collapsed");
         }
@@ -44,9 +52,20 @@
 
       if (toggle) toggle.addEventListener("click", toggleMenu);
       if (mobileToggle) mobileToggle.addEventListener("click", toggleMenu);
-      if (scrim) scrim.addEventListener("click", function () { setMobileMenu(false); });
+      if (mobileClose) mobileClose.addEventListener("click", function () { setMobileMenu(false, true); });
+      if (scrim) scrim.addEventListener("click", function () { setMobileMenu(false, true); });
       app.querySelectorAll(".cx-nav a").forEach(function (link) {
-        link.addEventListener("click", function () { setMobileMenu(false); });
+        link.addEventListener("click", function () { setMobileMenu(false, false); });
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && app.classList.contains("sidebar-open")) {
+          setMobileMenu(false, true);
+        }
+      });
+      window.addEventListener("resize", function () {
+        if (!window.matchMedia("(max-width: 900px)").matches) {
+          setMobileMenu(false, false);
+        }
       });
     })();
 

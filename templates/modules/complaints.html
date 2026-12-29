@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% if detail_mode %}Complaint details{% elif view == 'overview' %}Complaint overview{% elif view == 'board' %}Work board{% elif view == 'reports' %}Reports &amp; analytics{% elif view == 'settings' %}Complaint settings{% elif role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' %}My assigned jobs{% elif view == 'mine' %}My complaints{% else %}Complaint workspace{% endif %} — COREX</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261230-mobile-layout-v3') }}">
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
 <style>
 .cx-notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(320px,calc(100vw - 24px));background:var(--cx-surface);border:1px solid var(--cx-border);border-radius:16px;box-shadow:0 16px 38px rgba(10,10,10,.12);z-index:50;display:none;max-height:400px;overflow-y:auto}
@@ -79,6 +79,7 @@
 
 {# SECTION: Sidebar (desktop + slide-in mobile drawer) #}
   <aside class="cx-sidebar" id="complaint-sidebar">
+    <button class="cx-mobile-close" id="sidebar-close-mobile" type="button" aria-label="Close complaint navigation">×</button>
     <a class="cx-brand" href="{{ url_for('complaints.list_complaints') }}">
       <span class="cx-brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -294,7 +295,7 @@
 {# SECTION: Top bar #}
     <header class="cx-topbar">
       <div style="display:flex;align-items:center;gap:12px;min-width:0">
-        <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open complaint navigation" aria-expanded="false" aria-controls="complaint-sidebar">☰</button>
         <div class="cx-topbar-title">
           <h1>{% if detail_mode %}Complaint details{% elif view == 'overview' %}Complaint overview{% elif view == 'board' %}Work board{% elif view == 'reports' %}Reports &amp; analytics{% elif view == 'settings' %}Complaint settings{% elif role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' and filters.get('status') == 'IN_PROGRESS' %}In progress{% elif role == 'maintenance' and filters.get('status') == 'FINISHED' %}Finished jobs{% elif role == 'maintenance' %}My assigned jobs{% elif view == 'actions' %}Action items{% elif view == 'mine' %}My complaints{% else %}All complaints{% endif %}</h1>
           <p>{% if role == 'maintenance' %}Claim new requests or continue work assigned to you.{% elif can_assign %}Monitor, triage, and resolve campus complaints.{% else %}Report issues and track the complaints you can access.{% endif %}</p>
@@ -543,7 +544,11 @@
         <span class="cx-status {{ complaint.status|lower|replace('_', '-') }}">{{ complaint.status|replace('_', ' ')|title }}</span>
       </div>
       <div class="cmp-mcard-title">{{ complaint.title }}</div>
-      <div class="cmp-mcard-meta"><span>{{ complaint.category_name }}</span><span>{{ complaint.location_label }}</span></div>
+      <div class="cmp-mcard-meta">
+        <span>{{ complaint.category_name }}</span>
+        <span>{{ complaint.location_label }}</span>
+        <span>Reporter: {{ complaint.reporter_name }}</span>
+      </div>
       <div class="cmp-mcard-foot">
         <span class="cx-priority {{ (complaint.priority or 'MEDIUM')|lower }}">{{ (complaint.priority or 'MEDIUM')|title }}</span>
         <span>{{ complaint.assignee_name }} · {{ complaint.created_at.strftime('%d %b') if complaint.created_at else '—' }}</span>
@@ -909,13 +914,18 @@
       <div class="cmp-mcard-meta">
         <span>{{ complaint.category_name }}</span>
         <span>📍 {{ complaint.location_label }}</span>
+        {% if role != 'student' %}<span>Reporter: {{ complaint.reporter_name }}</span>{% endif %}
+        <span>Assigned to: {% if role == 'maintenance' and complaint.status == 'OPEN' and not complaint.assignee_id %}Unclaimed{% else %}{{ complaint.assignee_name or '—' }}{% endif %}</span>
       </div>
       <div class="cmp-mcard-foot">
         <div class="cmp-mcard-badges">
           <span class="cx-priority {{ (complaint.priority or 'MEDIUM')|lower }}">{{ (complaint.priority or 'MEDIUM')|title }}</span>
           {% if complaint.sla_overdue %}<span class="cx-overdue">Past SLA</span>{% endif %}
         </div>
-        <span>{% if complaint.due_at %}Due {{ complaint.due_at.strftime('%d %b') }}{% else %}{{ complaint.created_at.strftime('%d %b') if complaint.created_at else '' }}{% endif %} ›</span>
+        <span>
+          {% if complaint.due_at %}Due {{ complaint.due_at.strftime('%d %b') }} · {% endif %}
+          Reported {{ complaint.created_at.strftime('%d %b') if complaint.created_at else '—' }} · Open ›
+        </span>
       </div>
     </a>
     {% else %}

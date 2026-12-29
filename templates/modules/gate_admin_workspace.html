@@ -176,23 +176,48 @@
         {% for row in result['items'] %}
           {% set detail_url = url_for('gate.pass_detail', pass_id=row.id) %}
           {% set initials = ((row.student_name or 'ST').split()|map('first')|join(''))[:2]|upper %}
-          <a class="gp-mobile-card" href="{{ detail_url }}">
+          <article class="gp-mobile-card">
             <div class="gp-mobile-card-top">
               <div class="gp-student-cell">
                 <span class="gp-avatar" aria-hidden="true">{{ initials }}</span>
                 <div>
+                  <a class="gp-pass-code" href="{{ detail_url }}">{{ row.pass_no }}</a>
                   <strong style="display:block;font-size:14px">{{ row.student_name }}</strong>
-                  <span class="gp-pass-code">{{ row.pass_no }}</span>
+                  {% if row.reg_no %}<span class="gp-admin-muted">{{ row.reg_no }}</span>{% endif %}
                 </div>
               </div>
               <span class="gp-status {{ row.status|lower|replace('_','-') }}">{{ row.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>
             </div>
-            <p class="gp-mobile-card-mid"><strong>{{ row.reason_type or 'Other' }}</strong> · {{ row.destination }}<br><span class="gp-admin-muted">{{ row.department or '—' }}</span></p>
+            <p class="gp-mobile-card-mid">
+              <strong>Department:</strong> {{ row.department or '—' }}<br>
+              <strong>Reason &amp; destination:</strong> {{ row.reason_type or 'Other' }} · {{ row.destination }}<br>
+              <strong>Departure:</strong> {{ row.from_time_display }}<br>
+              <strong>Expected return:</strong> {{ row.to_time_display }}
+              {% if section == 'pending' %}
+              <br><strong>Waiting stage / approver:</strong>
+              {{ row.approval_stage|replace('_',' ')|title if row.approval_stage else 'Unassigned' }} · {{ row.assigned_approver_name or 'Unassigned' }}
+              <br><strong>Waiting:</strong> {{ row.waiting_minutes // 60 }}h {{ row.waiting_minutes % 60 }}m{% if row.delayed %} · Over 24h{% endif %}
+              {% elif row.status.startswith('PENDING') %}
+              <br><strong>Waiting stage / approver:</strong>
+              {{ row.approval_stage|replace('_',' ')|title if row.approval_stage else 'Unassigned' }} · {{ row.assigned_approver_name or 'Unassigned' }}
+              {% endif %}
+            </p>
             <div class="gp-mobile-card-foot">
-              <span>{{ row.from_time_display }}</span>
-              <span class="gp-mobile-card-cta">Inspect ›</span>
+              <span>{{ row.from_time_display }} → {{ row.to_time_display }}</span>
+              <a class="gp-mobile-card-cta" href="{{ detail_url }}">Inspect ›</a>
             </div>
-          </a>
+            {% if row.status.startswith('PENDING') and can_manage_approvers %}
+            <details style="margin-top:8px">
+              <summary style="cursor:pointer;font-size:11px;font-weight:600;color:var(--cx-muted-color)">Reassign</summary>
+              <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_reassign_api', pass_id=row.id) }}" data-method="POST" style="margin-top:6px">
+                <label>Approver ID<input name="approver_id" required></label>
+                <label>Reason<input name="reason" required maxlength="300"></label>
+                <button type="submit">Save</button>
+                <output class="gp-admin-output"></output>
+              </form>
+            </details>
+            {% endif %}
+          </article>
         {% else %}
           <div class="gp-admin-empty">No matching requests.</div>
         {% endfor %}
