@@ -1,0 +1,5 @@
+<a href="{{ url_for('dashboard') }}" class="mobile-brand-pill" aria-label="COREX Home">
+  <span class="brand-mark-box sm">CX</span>
+  <span>COREX<span>.</span></span>
+</a>
+<a href="{{ url_for('profile.settings') }}" class="mobile-user-name" aria-label="Profile and settings for {{ g.current_user.get('name') or g.current_user.get('email') }}">{{ g.current_user.get('name') or g.current_user.get('email') }}</a>

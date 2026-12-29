@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% if detail_mode %}Complaint details{% elif view == 'overview' %}Complaint overview{% elif view == 'board' %}Work board{% elif view == 'reports' %}Reports &amp; analytics{% elif view == 'settings' %}Complaint settings{% elif role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' %}My assigned jobs{% elif view == 'mine' %}My complaints{% else %}Complaint workspace{% endif %} — COREX</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261230-mobile-layout-v3') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261231-mobile-header-v8') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261231-mobile-header-v7') }}">
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
 <style>
 .cx-notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(320px,calc(100vw - 24px));background:var(--cx-surface);border:1px solid var(--cx-border);border-radius:16px;box-shadow:0 16px 38px rgba(10,10,10,.12);z-index:50;display:none;max-height:400px;overflow-y:auto}
@@ -176,6 +176,7 @@
     <div class="cx-sidebar-bottom">
       <span class="cx-role-chip">{{ role|replace('_', ' ')|title }} workspace</span>
       <button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse or open navigation">☰</button>
+      {% include 'modules/_mobile_sidebar_logout.html' %}
     </div>
   </aside>
 
@@ -296,6 +297,7 @@
     <header class="cx-topbar">
       <div style="display:flex;align-items:center;gap:12px;min-width:0">
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open complaint navigation" aria-expanded="false" aria-controls="complaint-sidebar">☰</button>
+        {% include 'modules/_mobile_topbar_identity.html' %}
         <div class="cx-topbar-title">
           <h1>{% if detail_mode %}Complaint details{% elif view == 'overview' %}Complaint overview{% elif view == 'board' %}Work board{% elif view == 'reports' %}Reports &amp; analytics{% elif view == 'settings' %}Complaint settings{% elif role == 'maintenance' and view == 'available' %}Available requests{% elif role == 'maintenance' and filters.get('status') == 'IN_PROGRESS' %}In progress{% elif role == 'maintenance' and filters.get('status') == 'FINISHED' %}Finished jobs{% elif role == 'maintenance' %}My assigned jobs{% elif view == 'actions' %}Action items{% elif view == 'mine' %}My complaints{% else %}All complaints{% endif %}</h1>
           <p>{% if role == 'maintenance' %}Claim new requests or continue work assigned to you.{% elif can_assign %}Monitor, triage, and resolve campus complaints.{% else %}Report issues and track the complaints you can access.{% endif %}</p>
@@ -333,6 +335,7 @@
           </div>
         </div>
         <span class="cx-user-name">{{ current_user.name or current_user.email or 'COREX user' }}</span>
+        {% include 'modules/_mobile_topbar_avatar.html' %}
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="cx-logout" type="submit">Log out</button>

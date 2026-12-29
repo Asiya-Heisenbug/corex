@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ current_page_title }} · Gate Pass · COREX</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261231-mobile-header-v8') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261231-mobile-header-v7') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css', v='20261231-mobile-header-v5') }}">
   <style>
     .gp-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
     .gp-admin-table{width:100%;border-collapse:collapse;font-size:13px}
@@ -30,7 +30,7 @@
   </style>
 <script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
-<body class="gp-admin-page">
+<body class="gp-admin-page{% if section == 'settings' %} gp-settings-page{% endif %}">
 {% set page_titles = {'overview':'Gate Pass Administration','passes':'All Gate Passes','pending':'Pending Approvals','outside':'Currently Outside','lookup':'Pass Lookup & Verification','activity':'Gate Activity','approvers':'Approver Management','checkpoints':'Gate & Security','settings':'Gate Pass Settings','reports':'Reports & Analytics','workflows':'Approval Workflow','permissions':'Role & Permissions','security':'Security & Verification','policies':'Gate Pass Policies','audit':'Audit Logs','notifications':'System Notifications','system-settings':'System Settings'} %}
 {% set page_descriptions = {'overview':'Monitor approval performance, campus movement, and pass activity.','passes':'Search and inspect gate pass requests visible to your role.','pending':'Track requests waiting for an authorized approver.','outside':'Monitor passes with an exit recorded and no return movement.','lookup':'Find a pass and inspect its validity and movement history.','activity':'Review gate movements and QR verification attempts.','approvers':'Manage existing COREX accounts assigned to approval stages.','checkpoints':'Configure gate locations, geofences, and assigned security accounts.','settings':'Review the operational Gate Pass configuration.','reports':'Explore database-backed Gate Pass metrics and export records.','workflows':'Design and safely publish the ordered approval sequence.','permissions':'Assign scoped Gate Pass capabilities to Campus Admin, Faculty, and HOD roles.','security':'Review QR verification and geofence enforcement.','policies':'Manage versioned Gate Pass policies.','audit':'Inspect administrative changes and their reasons.','notifications':'Control existing Gate Pass notification events.','system-settings':'Review global system configuration.'} %}
 {% set current_page_title = ('Assigned Gate Passes' if role_label == 'Faculty' else 'Department Gate Passes') if section == 'passes' and role_label in ['Faculty','HOD'] else page_titles.get(section, section|replace('-', ' ')|title) %}
@@ -40,6 +40,7 @@
       <span class="cx-brand-mark">GP</span><span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate Pass Administration</span></span>
     </a>
     <span class="cx-nav-label">{{ role_label }}</span>
+    <button class="cx-mobile-close" id="sidebar-close-mobile" type="button" aria-label="Close navigation">×</button>
     <nav class="cx-nav gp-admin-nav">
       <a href="{{ url_for('dashboard') }}"><span class="gp-admin-nav-icon" aria-hidden="true">←</span><span class="cx-nav-text">Dashboard</span></a>
       {% for key,label in sections if key != 'activity' %}
@@ -47,16 +48,17 @@
       {% endfor %}
       <a href="{{ url_for('gate.gate_passes_page') }}"><span class="cx-nav-text">Requester workspace</span></a>
     </nav>
-    <div class="cx-sidebar-bottom"><span class="cx-role-chip">{{ role_label }}</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button></div>
+    <div class="cx-sidebar-bottom"><span class="cx-role-chip">{{ role_label }}</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button>{% include 'modules/_mobile_sidebar_logout.html' %}</div>
   </aside>
   <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
   <main class="cx-main">
     <header class="cx-topbar">
       <div style="align-items:center;display:flex;gap:12px">
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        {% include 'modules/_mobile_topbar_identity.html' %}
         <div class="cx-topbar-title"><h1>{{ current_page_title }}</h1><p>{{ page_descriptions.get(section, 'Gate Pass operations and administration.') }}</p></div>
       </div>
-      <div class="cx-topbar-actions"><button type="button" class="gp-dash-back" onclick="if(history.length>1){history.back();}else{location.assign('{{ url_for('dashboard') }}');}">← Back</button><a class="gp-dash-back" href="{{ url_for('dashboard') }}">Dashboard</a><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button><span class="gp-admin-role">{{ role_label|upper }}</span><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
+      <div class="cx-topbar-actions"><button type="button" class="gp-dash-back" onclick="if(history.length>1){history.back();}else{location.assign('{{ url_for('dashboard') }}');}">← Back</button><a class="gp-dash-back" href="{{ url_for('dashboard') }}">Dashboard</a><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41-1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button><span class="gp-admin-role">{{ role_label|upper }}</span><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span>{% include 'modules/_mobile_topbar_notification.html' %}{% include 'modules/_mobile_topbar_avatar.html' %}<form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
     </header>
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
     <nav class="gp-admin-breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('gate.admin_workspace', section=workspace_home_section) }}">Gate Pass</a><span aria-hidden="true">/</span><span>{{ current_page_title }}</span></nav>

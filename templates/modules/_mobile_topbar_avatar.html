@@ -1,0 +1,7 @@
+<a href="{{ url_for('profile.settings') }}" class="mobile-topbar-avatar" aria-label="Profile and settings for {{ g.current_user.get('name') or g.current_user.get('email') }}">
+  {% if g.current_user.get('avatar_url') %}
+  <img class="avatar" src="{{ g.current_user.get('avatar_url') }}" alt="">
+  {% else %}
+  <span class="avatar" aria-hidden="true">{{ (g.current_user.get('name') or g.current_user.get('email') or 'U')[0]|upper }}</span>
+  {% endif %}
+</a>

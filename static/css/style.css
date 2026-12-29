@@ -1099,8 +1099,8 @@ h1, h2, h3, h4, .brand-wordmark, .metric-value {
 
 .auth-theme-bar {
     position: absolute;
-    top: 24px;
-    right: 28px;
+    top: -56px;
+    right: 0;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -1109,6 +1109,8 @@ h1, h2, h3, h4, .brand-wordmark, .metric-value {
 .login-card {
     position: relative;
     isolation: isolate;
+    display: flex;
+    flex-direction: column;
     width: 100%;
     max-width: 400px;
     background: transparent;
@@ -2502,6 +2504,7 @@ tbody tr:hover td {
    ========================================================================== */
 
 .mobile-brand-pill,
+.mobile-user-name,
 .mobile-dock {
     display: none;
 }
@@ -4637,15 +4640,16 @@ input[type="radio"] {
         top: calc(env(safe-area-inset-top, 0px) + 8px);
         width: 100%;
         min-width: 0;
-        height: 56px;
+        height: auto;
+        min-height: 56px;
         margin: 8px 0 0;
-        padding: 0 8px;
-        gap: 6px;
-        flex-wrap: nowrap;
+        padding: 6px 8px;
+        gap: 8px;
+        flex-wrap: wrap;
     }
 
     .app-shell > .main-content > .app-topbar .topbar-left {
-        flex: 1 1 auto;
+        flex: 1 1 100%;
         min-width: 0;
         gap: 6px;
     }
@@ -4683,14 +4687,18 @@ input[type="radio"] {
     }
 
     .app-shell > .main-content > .app-topbar .topbar-right {
-        flex: 0 0 auto;
+        flex: 1 1 100%;
+        width: 100%;
         min-width: 0;
-        flex-wrap: nowrap;
-        gap: 4px;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 6px;
     }
 
     .app-shell > .main-content > .app-topbar .topbar-right > form {
-        display: none;
+        display: flex;
+        flex: 0 0 auto;
+        margin: 0;
     }
 
     .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle,
@@ -4777,12 +4785,33 @@ input[type="radio"] {
     }
 
     .app-shell > .main-content > .app-topbar .topbar-right .user-chip {
+        flex: 1 1 96px;
+        width: auto;
+        min-width: 96px;
+        max-width: 150px;
+        padding: 0 8px 0 5px;
+        justify-content: flex-start;
         overflow: hidden;
     }
 
-    .app-shell > .main-content > .app-topbar .topbar-right .user-chip > span:not(.avatar),
+    .app-shell > .main-content > .app-topbar .topbar-right .user-chip > span:not(.avatar) {
+        display: block;
+        min-width: 0;
+        max-width: 90px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .app-shell > .main-content > .app-topbar .topbar-right .user-chip > small {
         display: none;
+    }
+
+    .app-shell > .main-content > .app-topbar .topbar-right > form .secondary-button {
+        height: 44px;
+        min-height: 44px;
+        padding: 0 12px;
+        white-space: nowrap;
     }
 
     .app-shell .main-content {
@@ -4922,5 +4951,247 @@ input[type="radio"] {
         position: static;
         align-self: flex-end;
         margin: 0 0 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .auth-theme-bar {
+        align-self: stretch;
+        justify-content: flex-end;
+        margin-bottom: 12px;
+        width: 100%;
+    }
+
+    .auth-theme-bar .theme-toggle {
+        position: relative;
+        width: 60px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        border-radius: 999px;
+    }
+
+    .auth-theme-bar .theme-toggle::before {
+        position: absolute;
+        inset: 8px 0;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+        background: var(--surface-muted);
+        content: "";
+        transition: border-color 0.25s var(--ease-out), background-color 0.3s var(--ease-out);
+    }
+
+    .auth-theme-bar .theme-toggle:hover::before {
+        border-color: var(--ink);
+    }
+
+    .auth-theme-bar .theme-toggle:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+    }
+
+    .auth-theme-bar .theme-toggle-thumb {
+        top: 10px;
+        left: 3px;
+        width: 24px;
+        height: 24px;
+    }
+
+    [data-theme="dark"] .auth-theme-bar .theme-toggle-thumb {
+        transform: translateX(28px);
+    }
+
+    .auth-theme-bar .theme-toggle svg {
+        position: absolute;
+        top: 15px;
+        width: 13px;
+        height: 13px;
+        margin: 0;
+    }
+
+    .auth-theme-bar .theme-toggle .icon-sun {
+        left: 7px;
+    }
+
+    .auth-theme-bar .theme-toggle .icon-moon {
+        right: 7px;
+    }
+
+    .auth-page .password-toggle {
+        width: 44px;
+        height: 44px;
+        right: 6px;
+    }
+
+    .auth-page .password-control input {
+        min-height: 48px;
+        padding-right: 52px;
+    }
+}
+
+@media (max-width: 480px) {
+    .auth-page .login-card::before {
+        inset: -14px;
+    }
+}
+
+@media (max-width: 900px) {
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-left .topbar-page-title,
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-left .topbar-dot,
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-left .topbar-label {
+        display: none !important;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right > form {
+        display: none !important;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar {
+        flex-wrap: nowrap;
+        gap: 4px;
+        padding: 6px 4px;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-left {
+        flex: 0 1 auto;
+        min-width: 0;
+        gap: 4px;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right {
+        flex: 0 1 auto;
+        width: auto;
+        min-width: 0;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+        gap: 4px;
+        margin-left: auto;
+    }
+
+    .mobile-brand-pill {
+        width: 80px;
+        padding: 3px 4px;
+        gap: 4px;
+        font-size: 12px;
+    }
+
+    .mobile-brand-pill .brand-mark-box.sm {
+        width: 24px;
+        height: 24px;
+    }
+
+    .mobile-user-name {
+        display: inline-flex;
+        flex: 0 1 70px;
+        min-width: 0;
+        max-width: 82px;
+        overflow: hidden;
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle {
+        position: relative;
+        flex: 0 0 52px;
+        width: 52px;
+        min-width: 52px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        border-radius: 999px;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle::before {
+        position: absolute;
+        inset: 8px 0;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+        background: var(--surface-muted);
+        content: "";
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle-thumb {
+        top: 10px;
+        left: 3px;
+        width: 24px;
+        height: 24px;
+    }
+
+    [data-theme="dark"] body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle-thumb {
+        transform: translateX(22px);
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle svg {
+        position: absolute;
+        top: 15px;
+        width: 13px;
+        height: 13px;
+        margin: 0;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle .icon-sun {
+        left: 7px;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .theme-toggle .icon-moon {
+        right: 7px;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .icon-link {
+        flex: 0 0 40px;
+        width: 40px;
+        min-width: 40px;
+        height: 44px;
+        min-height: 44px;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .user-chip {
+        flex: 0 0 40px;
+        width: 40px;
+        min-width: 40px;
+        max-width: 40px;
+        height: 44px;
+        min-height: 44px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .user-chip > span:not(.avatar),
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .user-chip > small {
+        display: none !important;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .icon-link .nav-label {
+        display: none;
+    }
+
+    body:not(.mobile-keep-header) .app-shell > .main-content > .app-topbar .topbar-right .count-badge {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        display: inline-flex;
+        z-index: 1;
+    }
+
+    body:not(.mobile-keep-header) .fh-card-head [data-theme-toggle] {
+        display: none !important;
+    }
+
+    @media (max-width: 380px) {
+        .mobile-brand-pill {
+            width: 76px;
+        }
+
+        .mobile-user-name {
+            max-width: 48px;
+        }
     }
 }

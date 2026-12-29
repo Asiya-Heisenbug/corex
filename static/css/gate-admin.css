@@ -628,7 +628,13 @@ a.gp-admin-kpi:hover {
 @media (max-width: 680px) {
   .gp-admin-page .cx-main { padding: 16px 12px 32px; }
   .gp-admin-page .cx-topbar { align-items: flex-start; border-radius: 9px; padding: 12px; }
-  .gp-admin-page .cx-user-name { display: none; }
+  .gp-admin-page .cx-user-name {
+    display: block;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .gp-admin-heading h2 { font-size: 20px; }
   .gp-admin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gp-admin-kpi { min-height: 112px; padding: 12px; }
@@ -640,7 +646,14 @@ a.gp-admin-kpi:hover {
   .gp-workflow-node-row { gap: 8px; grid-template-columns: minmax(0, 1fr) 86px; }
   .gp-workflow-reject-branch { font-size: 8px; }
   .gp-workflow-panel { padding: 12px; }
-  .gp-filter-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gp-filter-main,
+  .gp-filter-main.gp-filter-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gp-filter-panel,
+  .gp-filter-main,
+  .gp-filter-grid { min-width: 0; }
+  .gp-filter-main > * { min-width: 0; max-width: 100%; }
+  .gp-filter-main input,
+  .gp-filter-main select { min-width: 0; width: 100%; }
   .gp-filter-search { grid-column: 1 / -1; }
   .gp-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -649,9 +662,15 @@ a.gp-admin-kpi:hover {
   .gp-workflow-node-row { grid-template-columns: minmax(0, 1fr); }
   .gp-workflow-reject-branch { padding: 0 8px; }
   .gp-workflow-reject-branch::before { max-width: 28px; }
-  .gp-filter-main, .gp-filter-grid { grid-template-columns: 1fr; }
+  .gp-filter-main,
+  .gp-filter-main.gp-filter-compact,
+  .gp-filter-grid { grid-template-columns: minmax(0, 1fr); }
   .gp-filter-search { grid-column: auto; }
   .gp-filter-advanced summary span { display: block; margin: 4px 0 0; }
+  .gp-mobile-card-top { align-items: flex-start; flex-wrap: wrap; }
+  .gp-mobile-card-top > .gp-student-cell { flex: 1 1 100%; min-width: 0; }
+  .gp-mobile-card-top .gp-student-cell > div { min-width: 0; overflow-wrap: anywhere; }
+  .gp-mobile-card-top > .gp-status { margin-left: auto; }
 }
 
 .gp-scanner-page .scan-layout { align-items: start; gap: 18px; }
@@ -856,7 +875,13 @@ a.gp-admin-kpi:hover {
 @media (max-width: 680px) {
   .gp-workspace-page .cx-main { padding: 16px 12px 32px; }
   .gp-workspace-page .cx-topbar { border-radius: 9px; padding: 12px; }
-  .gp-workspace-page .cx-user-name { display: none; }
+  .gp-workspace-page .cx-user-name {
+    display: block;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .gp-workspace-page .cx-card-pad { padding: 15px; }
 }
 

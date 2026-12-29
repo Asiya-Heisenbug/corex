@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{{ pass_record.pass_no }} - Gate Pass - COREX</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261231-mobile-header-v8') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261231-mobile-header-v7') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css', v='20261231-mobile-header-v5') }}">
   <style>
     .gp-detail-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1.35fr) minmax(290px,.75fr); align-items:start; }
     .gp-detail-aside { display:grid; gap:16px; }
@@ -70,6 +70,7 @@
     <div class="cx-sidebar-bottom">
       <span class="cx-role-chip">{{ g.current_user.get('role','')|replace('_',' ')|title }} workspace</span>
       <button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button>
+      {% include 'modules/_mobile_sidebar_logout.html' %}
     </div>
   </aside>
   <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
@@ -77,6 +78,7 @@
     <header class="cx-topbar">
       <div style="align-items:center;display:flex;gap:12px;min-width:0">
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        {% include 'modules/_mobile_topbar_identity.html' %}
         <div class="cx-topbar-title">
           <h1>Gate pass details</h1>
           <p>Review request information, approvals, and movement history.</p>
@@ -87,6 +89,8 @@
         <a class="gp-dash-back" href="{{ url_for('dashboard') }}">Dashboard</a>
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
         {% if g.current_user.get('role') != 'student' %}<span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span>{% endif %}
+        {% include 'modules/_mobile_topbar_notification.html' %}
+        {% include 'modules/_mobile_topbar_avatar.html' %}
         <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
       </div>
     </header>

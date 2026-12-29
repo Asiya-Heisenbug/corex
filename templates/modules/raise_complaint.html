@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raise a Complaint — COREX</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261231-mobile-header-v8') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css', v='20261231-mobile-header-v7') }}">
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
 <style>
 #submit-loading{display:none;position:fixed;inset:0;background:rgba(10,10,10,.52);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:18px;padding:16px}
@@ -101,6 +101,7 @@
     <div class="cx-sidebar-bottom">
       <span class="cx-role-chip">{{ role|replace('_', ' ')|title }} workspace</span>
       <button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button>
+      {% include 'modules/_mobile_sidebar_logout.html' %}
     </div>
   </aside>
   <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
@@ -110,16 +111,19 @@
     <div class="rc-topbar">
       <div style="display:flex;align-items:center;gap:12px;min-width:0">
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        {% include 'modules/_mobile_topbar_identity.html' %}
         <div style="min-width:0">
           <div style="font-size:11px;color:var(--cx-muted-color);margin-bottom:1px"><a href="{{ url_for('complaints.list_complaints', view='mine') }}" style="color:var(--cx-text);text-decoration:none">My complaints</a> › Report</div>
           <strong style="font-size:17px;color:var(--cx-text)">Report an issue</strong>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div class="cx-topbar-actions" style="display:flex;align-items:center;gap:10px">
         <a class="cx-btn secondary" style="min-height:34px;padding:0 12px;font-size:12.5px" href="{{ url_for('complaints.list_complaints', view='mine') }}">← Back</a>
         <a class="cx-btn secondary" style="min-height:34px;padding:0 12px;font-size:12.5px" href="{{ url_for('dashboard') }}">Dashboard</a>
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
         <span class="cx-user-name">{{ current_user.name or current_user.email }}</span>
+        {% include 'modules/_mobile_topbar_notification.html' %}
+        {% include 'modules/_mobile_topbar_avatar.html' %}
         <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
       </div>
     </div>

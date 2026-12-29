@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261230-mobile-layout-v4') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261231-mobile-header-v8') }}">
 </head>
 
 <body>
@@ -79,10 +79,7 @@
                         <path d="M4 6h16M4 12h16M4 18h16"></path>
                     </svg>
                 </button>
-                <a href="{{ url_for('dashboard') }}" class="mobile-brand-pill" aria-label="COREX Home">
-                    <span class="brand-mark-box sm">CX</span>
-                    <span>COREX<span>.</span></span>
-                </a>
+                {% include 'modules/_mobile_topbar_identity.html' %}
                 <span class="topbar-page-title" aria-hidden="true"></span>
                 <span class="topbar-dot" aria-hidden="true"></span>
                 <span class="topbar-label">SDNB · CAMPUS OPERATIONS</span>
