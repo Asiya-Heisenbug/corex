@@ -8,72 +8,64 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
 <style>
-/* Loading overlay */
-#submit-loading{display:none;position:fixed;inset:0;background:rgba(10,10,10,.48);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:18px}
+#submit-loading{display:none;position:fixed;inset:0;background:rgba(10,10,10,.52);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:18px;padding:16px}
 #submit-loading.active{display:flex}
-.submit-loading-card{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:20px;padding:32px 40px;text-align:center;box-shadow:0 20px 60px rgba(10,10,10,.16);min-width:280px}
-.submit-loading-title{font-size:16px;font-weight:700;color:#0A0A0A;margin:0 0 6px}
-.submit-loading-sub{font-size:13px;color:#71717A;margin:0 0 20px}
-.submit-progress-track{height:6px;background:#F4F4F5;border-radius:999px;overflow:hidden;width:100%}
-.submit-progress-fill{height:100%;background:#0A0A0A;border-radius:999px;width:0%;transition:width .4s ease}
+.submit-loading-card{background:var(--cx-surface);border:1px solid var(--cx-border);border-radius:20px;padding:28px 32px;text-align:center;box-shadow:0 20px 60px rgba(10,10,10,.22);width:100%;max-width:340px}
+.submit-loading-title{font-size:16px;font-weight:700;color:var(--cx-text);margin:0 0 6px}
+.submit-loading-sub{font-size:13px;color:var(--cx-muted-color);margin:0 0 20px}
+.submit-progress-track{height:6px;background:var(--cx-border);border-radius:999px;overflow:hidden;width:100%}
+.submit-progress-fill{height:100%;background:var(--cx-text);border-radius:999px;width:0%;transition:width .4s ease}
 .submit-progress-fill.indeterminate{animation:indeterminate 1.4s ease infinite}
 @keyframes indeterminate{0%{width:0%;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0%;margin-left:100%}}
 .submit-loading-steps{display:grid;gap:6px;margin-top:18px;text-align:left}
-.submit-step{display:flex;align-items:center;gap:10px;font-size:13px;color:#A1A1AA;padding:4px 0}
-.submit-step.active{color:var(--ink,#09090B);font-weight:600}
-.submit-step.done{color:#047857}
+.submit-step{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--cx-muted-color);padding:4px 0}
+.submit-step.active{color:var(--cx-text);font-weight:600}
+.submit-step.done{color:#10B981}
 .submit-step-icon{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
-/* Page layout */
-.rc-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
-@media(max-width:860px){.rc-layout{grid-template-columns:1fr}}
-.rc-form-card{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:20px;padding:26px;box-shadow:0 1px 2px rgba(10,10,10,.03),0 10px 28px rgba(10,10,10,.035)}
-.rc-sidebar-card{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:20px;padding:22px;position:sticky;top:20px;box-shadow:0 1px 2px rgba(10,10,10,.03),0 10px 28px rgba(10,10,10,.035)}
-.rc-section{margin-bottom:24px}
-.rc-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#71717A;margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid #F0F0F2}
-.rc-field{display:grid;gap:6px;margin-bottom:14px}
-.rc-field label{font-size:12px;font-weight:600;color:#3F3F46}
-.rc-field input,.rc-field select,.rc-field textarea{border:1px solid #E4E4E7;border-radius:11px;padding:10px 12px;font-size:14px;width:100%;box-sizing:border-box;background:#FAFAFA;color:#0A0A0A;transition:border-color .15s,box-shadow .15s}
-.rc-field input:focus,.rc-field select:focus,.rc-field textarea:focus{border-color:#0A0A0A;background:#FFFFFF;box-shadow:0 0 0 3px rgba(9,9,11,.14);outline:none}
-.rc-field textarea{min-height:100px;resize:vertical}
-.rc-field-hint{font-size:11px;color:#71717A;margin-top:3px}
-.rc-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rc-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+@media(max-width:900px){.rc-layout{grid-template-columns:1fr}}
+.rc-form-card{background:var(--cx-surface);border:1px solid var(--cx-border);border-radius:20px;padding:24px;box-shadow:var(--cx-shadow-sm)}
+.rc-sidebar-card{background:var(--cx-surface);border:1px solid var(--cx-border);border-radius:20px;padding:20px;position:sticky;top:20px;box-shadow:var(--cx-shadow-sm)}
+.rc-section{margin-bottom:22px}
+.rc-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--cx-muted-color);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--cx-border)}
+.rc-field{display:grid;gap:6px;margin-bottom:13px}
+.rc-field label{font-size:12.5px;font-weight:600;color:var(--cx-text-secondary)}
+.rc-field input,.rc-field select,.rc-field textarea{border:1px solid var(--cx-border-strong);border-radius:11px;padding:10px 12px;font-size:14px;width:100%;box-sizing:border-box;background:var(--cx-canvas);color:var(--cx-text);transition:border-color .15s,box-shadow .15s}
+.rc-field input:focus,.rc-field select:focus,.rc-field textarea:focus{border-color:var(--cx-text);outline:none;box-shadow:0 0 0 3px rgba(128,128,128,.18)}
+.rc-field textarea{min-height:96px;resize:vertical}
+.rc-field-hint{font-size:11.5px;color:var(--cx-muted-color);margin-top:2px;display:block}
+.rc-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:560px){.rc-grid-2{grid-template-columns:1fr}}
-.rc-photo-zone{border:1.5px dashed #D4D4D8;border-radius:14px;padding:22px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:#FAFAFA}
-.rc-photo-zone:hover{border-color:#0A0A0A;background:#F4F4F5}
+.rc-photo-zone{border:1.5px dashed var(--cx-border-strong);border-radius:14px;padding:20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:var(--cx-canvas)}
+.rc-photo-zone:hover{border-color:var(--cx-text)}
 .rc-photo-zone input[type=file]{display:none}
 .rc-photo-zone-label{cursor:pointer;display:block}
-.rc-photo-zone-icon{font-size:28px;margin-bottom:8px;display:block;opacity:.45}
-.rc-photo-zone-text{font-size:13px;color:#0A0A0A;font-weight:600}
-.rc-photo-zone-hint{font-size:11px;color:#71717A;margin-top:4px}
+.rc-photo-zone-icon{font-size:26px;margin-bottom:6px;display:block;opacity:.6}
+.rc-photo-zone-text{font-size:13.5px;color:var(--cx-text);font-weight:600}
+.rc-photo-zone-hint{font-size:11.5px;color:var(--cx-muted-color);margin-top:3px;display:block}
 #photo-preview-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.rc-preview-item{position:relative;width:80px;height:80px;border-radius:10px;overflow:hidden;border:1px solid #E4E4E7}
+.rc-preview-item{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--cx-border)}
 .rc-preview-item img{width:100%;height:100%;object-fit:cover;display:block}
-.rc-preview-remove{position:absolute;top:3px;right:3px;background:rgba(10,10,10,.78);color:#FFFFFF;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
-.rc-photo-count{font-size:12px;color:#71717A;margin-top:6px}
-.rc-submit-btn{width:100%;padding:13px;background:#0A0A0A;color:#FFFFFF;border:none;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
-.rc-submit-btn:hover{background:#52525B}
-.rc-submit-btn:disabled{background:#E4E4E7;color:#A1A1AA;cursor:not-allowed}
-.rc-duplicate-warning{background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:16px;margin-top:14px}
+.rc-preview-remove{position:absolute;top:3px;right:3px;background:rgba(10,10,10,.82);color:#FFFFFF;border:none;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.rc-photo-count{font-size:12px;color:var(--cx-muted-color);margin-top:6px}
+.rc-submit-btn{width:100%;padding:13px;background:var(--cx-text);color:var(--cx-canvas);border:none;border-radius:999px;font-size:14.5px;font-weight:600;cursor:pointer;transition:opacity .15s}
+.rc-submit-btn:hover{opacity:.88}
+.rc-submit-btn:disabled{opacity:.45;cursor:not-allowed}
+.rc-duplicate-warning{background:#FFFBEB;border:1px solid #FDE68A;border-radius:14px;padding:15px;margin-top:14px}
 .rc-duplicate-warning strong{color:#B45309;font-size:14px}
 .rc-duplicate-warning ul{margin:8px 0;padding-left:18px;color:#3F3F46;font-size:13px}
-.rc-duplicate-warning a{color:var(--ink,#09090B)}
+.rc-duplicate-warning a{color:inherit;text-decoration:underline}
 .rc-confirm-row{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:13px}
-.rc-confirm-row input{flex-shrink:0;margin-top:2px;accent-color:#0A0A0A}
+.rc-confirm-row input{flex-shrink:0;margin-top:2px;width:auto;min-height:auto}
 .rc-step-list{display:grid;gap:12px}
 .rc-step{display:flex;gap:12px;font-size:13px;align-items:flex-start}
-.rc-step-num{width:24px;height:24px;border-radius:50%;background:#0A0A0A;color:#FFFFFF;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
-.rc-step-text{color:#52525B}
-.rc-step-text strong{display:block;color:#0A0A0A;font-weight:600;margin-bottom:1px}
-.rc-priority-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.rc-priority-opt{text-align:center;padding:10px 6px;border:1.5px solid #E4E4E7;border-radius:12px;cursor:pointer;font-size:12px;font-weight:600;transition:all .14s;background:#FAFAFA}
-.rc-priority-opt:hover{border-color:#0A0A0A}
-.rc-priority-opt.selected-low{border-color:#047857;background:#ECFDF5;color:#047857}
-.rc-priority-opt.selected-medium{border-color:var(--ink,#09090B);background:#F4F4F5;color:var(--ink,#09090B)}
-.rc-priority-opt.selected-high{border-color:#B45309;background:#FFFBEB;color:#B45309}
-.rc-priority-opt.selected-critical{border-color:#B91C1C;background:#FEF2F2;color:#B91C1C}
-.rc-topbar{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid #E4E4E7;border-radius:18px;padding:12px 20px;margin-bottom:20px}
-.rc-back-link{display:inline-flex;align-items:center;gap:6px;color:#0A0A0A;font-size:13px;font-weight:600;text-decoration:none}
-.rc-back-link:hover{color:var(--ink,#09090B)}
+.rc-step-num{width:24px;height:24px;border-radius:50%;background:var(--cx-text);color:var(--cx-canvas);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.rc-step-text{color:var(--cx-muted-color)}
+.rc-step-text strong{display:block;color:var(--cx-text);font-weight:600;margin-bottom:1px}
+.rc-topbar{display:flex;align-items:center;justify-content:space-between;background:var(--cx-surface);border:1px solid var(--cx-border);border-radius:18px;padding:12px 18px;margin-bottom:18px;gap:10px}
+.rc-back-link{display:inline-flex;align-items:center;gap:6px;color:var(--cx-text);font-size:13px;font-weight:600;text-decoration:none}
+.rc-back-link:hover{text-decoration:underline}
+.rc-gps-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:6px}
 </style>
 <script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
@@ -115,28 +107,27 @@
 
   <main class="cx-main">
 
-    {# Top bar #}
     <div class="rc-topbar">
-      <div style="display:flex;align-items:center;gap:14px">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0">
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
-        <div>
-          <div style="font-size:11px;color:#71717A;margin-bottom:2px"><a href="{{ url_for('complaints.list_complaints', view='mine') }}" style="color:var(--ink,#09090B);text-decoration:none">My complaints</a> › Raise a complaint</div>
-          <strong style="font-size:17px;color:var(--ink)">Report an issue</strong>
+        <div style="min-width:0">
+          <div style="font-size:11px;color:var(--cx-muted-color);margin-bottom:1px"><a href="{{ url_for('complaints.list_complaints', view='mine') }}" style="color:var(--cx-text);text-decoration:none">My complaints</a> › Report</div>
+          <strong style="font-size:17px;color:var(--cx-text)">Report an issue</strong>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px">
+        <a class="cx-btn secondary" style="min-height:34px;padding:0 12px;font-size:12.5px" href="{{ url_for('complaints.list_complaints', view='mine') }}">← Back</a>
+        <a class="cx-btn secondary" style="min-height:34px;padding:0 12px;font-size:12.5px" href="{{ url_for('dashboard') }}">Dashboard</a>
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
         <span class="cx-user-name">{{ current_user.name or current_user.email }}</span>
         <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
       </div>
     </div>
 
-    {# Flash messages #}
     {% with messages = get_flashed_messages() %}
       {% for message in messages %}<div class="cx-flash">{{ message }}</div>{% endfor %}
     {% endwith %}
 
-    {# Submit loading overlay #}
     <div id="submit-loading" role="status" aria-live="assertive">
       <div class="submit-loading-card">
         <p class="submit-loading-title" id="loading-title">Checking for similar complaints…</p>
@@ -145,29 +136,19 @@
           <div class="submit-progress-fill indeterminate" id="loading-bar"></div>
         </div>
         <div class="submit-loading-steps">
-          <div class="submit-step active" id="step-check">
-            <span class="submit-step-icon">1</span>
-            <span>Checking for duplicate reports</span>
-          </div>
-          <div class="submit-step" id="step-upload">
-            <span class="submit-step-icon">2</span>
-            <span>Uploading photos</span>
-          </div>
-          <div class="submit-step" id="step-submit">
-            <span class="submit-step-icon">3</span>
-            <span>Submitting complaint</span>
-          </div>
+          <div class="submit-step active" id="step-check"><span class="submit-step-icon">1</span><span>Checking for duplicate reports</span></div>
+          <div class="submit-step" id="step-upload"><span class="submit-step-icon">2</span><span>Uploading photos</span></div>
+          <div class="submit-step" id="step-submit"><span class="submit-step-icon">3</span><span>Submitting complaint</span></div>
         </div>
       </div>
     </div>
 
     <div class="rc-layout">
-
-      {# Left — the form #}
       <div>
         <div class="rc-form-card">
           <form id="complaint-form" method="post" enctype="multipart/form-data"
-                action="{{ url_for('complaints.raise_complaint') }}">
+                action="{{ url_for('complaints.raise_complaint') }}"
+                data-check-url="{{ url_for('complaints.check_duplicates') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
             <input type="hidden" name="duplicate_confirmed" value="" id="duplicate-confirmed">
@@ -178,15 +159,15 @@
             <div class="rc-section">
               <div class="rc-section-title">Complaint details</div>
               <div class="rc-field">
-                <label for="rc-title">Title <span style="color:#B91C1C">*</span></label>
+                <label for="rc-title">Title <span style="color:#EF4444">*</span></label>
                 <input id="rc-title" name="title" maxlength="160" minlength="5"
                        placeholder="e.g. Ceiling fan not working in Room 204" required>
-                <span class="rc-field-hint">Be specific — a good title helps maintenance act faster.</span>
+                <span class="rc-field-hint">Be specific so maintenance can act faster.</span>
               </div>
               <div class="rc-grid-2">
                 <div class="rc-field">
-                  <label>Category <span style="color:#B91C1C">*</span></label>
-                  <select name="category_id" required>
+                  <label for="rc-category">Category <span style="color:#EF4444">*</span></label>
+                  <select id="rc-category" name="category_id" required>
                     <option value="">Select category</option>
                     {% for category in categories %}
                     <option value="{{ category._id }}">{{ category.name }}</option>
@@ -194,43 +175,41 @@
                   </select>
                 </div>
                 <div class="rc-field">
-                  <label>Subcategory <span style="color:#A1A1AA;font-weight:400">(optional)</span></label>
-                  <input name="subcategory" maxlength="80" placeholder="e.g. Flickering, Leaking">
+                  <label for="rc-subcategory">Subcategory <span style="color:var(--cx-muted-color);font-weight:400">(optional)</span></label>
+                  <input id="rc-subcategory" name="subcategory" maxlength="80" placeholder="e.g. Flickering, Leaking">
                 </div>
               </div>
               <div class="rc-field">
-                <label>Description <span style="color:#B91C1C">*</span></label>
-                <textarea name="description" maxlength="5000"
+                <label for="rc-desc">Description <span style="color:#EF4444">*</span></label>
+                <textarea id="rc-desc" name="description" maxlength="5000"
                           placeholder="Describe what is broken, when it started, and any safety concerns." required></textarea>
               </div>
             </div>
 
-            {# Section 2 — Priority #}
+            {# Section 2 — Priority (high-contrast visible selection in both light & dark mode!) #}
             <div class="rc-section">
               <div class="rc-section-title">Requested priority</div>
-              <div class="rc-priority-row" id="priority-row">
-                {% for prio, hint in [('LOW','Minor issue, no urgency'),('MEDIUM','Should be fixed soon'),('HIGH','Affecting work/study'),('CRITICAL','Safety risk or major disruption')] %}
+              <div class="rc-priority-row" id="priority-row" role="radiogroup" aria-label="Requested priority">
+                {% for prio, hint in [('LOW','Minor issue'),('MEDIUM','Fix soon'),('HIGH','Affects work'),('CRITICAL','Safety risk')] %}
                 <label class="rc-priority-opt {% if prio == 'MEDIUM' %}selected-medium{% endif %}" id="prio-label-{{ prio|lower }}" title="{{ hint }}">
-                  <input type="radio" name="requested_priority" value="{{ prio }}"
-                         {% if prio == 'MEDIUM' %}checked{% endif %} style="display:none">
-                  <span style="display:block;font-size:16px;margin-bottom:4px">
-                    {% if prio == 'LOW' %}🟢{% elif prio == 'MEDIUM' %}🔵{% elif prio == 'HIGH' %}🟠{% else %}🔴{% endif %}
-                  </span>
-                  {{ prio|title }}
-                  <span style="display:block;font-size:10px;font-weight:400;margin-top:2px;opacity:.7">{{ hint }}</span>
+                  <input type="radio" name="requested_priority" value="{{ prio }}" {% if prio == 'MEDIUM' %}checked{% endif %}>
+                  <span class="rc-priority-check" aria-hidden="true">✓</span>
+                  <span class="rc-priority-dot {{ prio|lower }}" aria-hidden="true"></span>
+                  <span>{{ prio|title }}</span>
+                  <span class="rc-priority-hint">{{ hint }}</span>
                 </label>
                 {% endfor %}
               </div>
-              <span class="rc-field-hint" style="display:block;margin-top:8px">Staff will confirm the final priority during triage.</span>
+              <span class="rc-field-hint" style="margin-top:8px">Staff confirm final priority during triage.</span>
             </div>
 
-            {# Section 3 — Location #}
+            {# Section 3 — Location with Asset/Equipment dropdown + explicit "Other" option #}
             <div class="rc-section" id="classroom-location-fields"
                  data-suggestions-url="{{ url_for('complaints.location_suggestions') }}">
               <div class="rc-section-title">Location</div>
               <div class="rc-grid-2">
                 <div class="rc-field">
-                  <label for="complaint-building">Building <span style="color:#B91C1C">*</span></label>
+                  <label for="complaint-building">Building <span style="color:#EF4444">*</span></label>
                   <input id="complaint-building" name="building" list="complaint-building-options"
                          maxlength="100" placeholder="e.g. Science Block" autocomplete="off" required>
                   <datalist id="complaint-building-options"></datalist>
@@ -248,21 +227,34 @@
                   <datalist id="complaint-room-options"></datalist>
                 </div>
                 <div class="rc-field">
-                  <label for="complaint-asset">Asset / Equipment</label>
-                  <input id="complaint-asset" name="asset" list="complaint-asset-options"
-                         maxlength="120" placeholder="e.g. AC-204, Projector" autocomplete="off">
-                  <datalist id="complaint-asset-options"></datalist>
+                  <label for="complaint-asset-select">Asset / Equipment</label>
+                  <select id="complaint-asset-select" aria-label="Asset or equipment">
+                    <option value="">None / Not applicable</option>
+                    <option value="Projector">Projector</option>
+                    <option value="Ceiling Fan">Ceiling Fan</option>
+                    <option value="Air Conditioner (AC)">Air Conditioner (AC)</option>
+                    <option value="Light / Tube Light">Light / Tube Light</option>
+                    <option value="Desk / Chair">Desk / Chair</option>
+                    <option value="Smart Board / White Board">Smart Board / White Board</option>
+                    <option value="Power Socket / Switch">Power Socket / Switch</option>
+                    <option value="Water Tap / Plumbing">Water Tap / Plumbing</option>
+                    <option value="__OTHER__">Other (specify…)</option>
+                  </select>
+                  <input type="hidden" id="complaint-asset" name="asset" value="">
+                  <div class="rc-asset-other-wrap" id="complaint-asset-other-wrap" hidden>
+                    <input type="text" id="complaint-asset-other" maxlength="120"
+                           placeholder="Enter asset or equipment name" autocomplete="off">
+                  </div>
                 </div>
               </div>
               <span class="rc-field-hint" id="location-suggestion-status" role="status" aria-live="polite">
-                Type to see registered buildings, rooms, floors and facilities. Custom values are also accepted.
+                Type to see registered buildings, rooms and floors. Choose "Other" if your item isn't listed.
               </span>
-              <div style="margin-top:4px">
-                <button class="cx-btn secondary" type="button" id="location-button"
-                        style="font-size:13px;padding:7px 14px">
+              <div class="rc-gps-row">
+                <button class="cx-btn secondary" type="button" id="location-button" style="font-size:12.5px;padding:7px 14px">
                   📍 Use my GPS location
                 </button>
-                <span style="font-size:12px;color:#71717A;margin-left:10px" id="location-status">
+                <span style="font-size:12px;color:var(--cx-muted-color)" id="location-status">
                   Optional — building/room above is sufficient.
                 </span>
               </div>
@@ -270,11 +262,11 @@
 
             {# Section 4 — Photos #}
             <div class="rc-section">
-              <div class="rc-section-title">Photos <span style="color:#B91C1C">*</span></div>
+              <div class="rc-section-title">Photos <span style="color:#EF4444">*</span></div>
               <div class="rc-photo-zone" id="photo-drop-zone">
                 <label class="rc-photo-zone-label" for="complaint-photos">
                   <span class="rc-photo-zone-icon">📷</span>
-                  <span class="rc-photo-zone-text">Click to attach photos</span>
+                  <span class="rc-photo-zone-text">Tap to take or attach photos</span>
                   <span class="rc-photo-zone-hint">JPG, PNG or WebP · up to 5 photos · max 5 MB each</span>
                 </label>
                 <input id="complaint-photos" type="file" name="photos"
@@ -287,195 +279,95 @@
             {# Duplicate warning (shown by JS) #}
             <div id="duplicate-warning" class="rc-duplicate-warning" hidden>
               <strong>⚠ Possible existing complaint</strong>
-              <p style="font-size:13px;color:#3F3F46;margin:6px 0" id="duplicate-message"></p>
-              <ul id="duplicate-list" style="font-size:13px"></ul>
+              <p style="font-size:13px;margin:6px 0" id="duplicate-message"></p>
+              <ul id="duplicate-list"></ul>
               <div class="rc-confirm-row">
                 <input type="checkbox" id="duplicate-confirm-checkbox">
-                <label for="duplicate-confirm-checkbox" style="font-size:13px;color:#3F3F46;cursor:pointer">
-                  I have reviewed the existing complaints above — this is a different issue.
+                <label for="duplicate-confirm-checkbox" style="cursor:pointer">
+                  I reviewed the complaints above — this is a different issue.
                 </label>
               </div>
-              <div class="rc-field" style="margin-top:10px">
-                <label>Explain why this is a separate issue <span style="color:#B91C1C">*</span></label>
+              <div class="rc-field" style="margin-top:10px;margin-bottom:0">
+                <label for="duplicate-reason">Explain why this is a separate issue <span style="color:#EF4444">*</span></label>
                 <textarea id="duplicate-reason" name="duplicate_reason"
                           maxlength="500" minlength="8"
-                          placeholder="e.g. The existing complaint is in a different room." required></textarea>
+                          placeholder="e.g. The existing complaint is in a different room."></textarea>
               </div>
             </div>
 
-            {# Submit #}
             <div style="margin-top:20px">
-              <button type="submit" class="rc-submit-btn" id="complaint-submit">
-                Submit complaint
-              </button>
-              <p style="font-size:12px;color:#71717A;margin-top:8px;text-align:center">
+              <button type="submit" class="rc-submit-btn" id="complaint-submit">Submit complaint</button>
+              <p style="font-size:12px;color:var(--cx-muted-color);margin-top:8px;text-align:center">
                 We'll check for similar complaints before submitting.
               </p>
             </div>
-
           </form>
         </div>
       </div>
 
-      {# Right — help sidebar #}
       <div>
-        <div class="rc-sidebar-card" style="margin-bottom:16px">
-          <strong style="font-size:14px;color:#0A0A0A;display:block;margin-bottom:12px">What happens next?</strong>
+        <div class="rc-sidebar-card" style="margin-bottom:14px">
+          <strong style="font-size:14px;color:var(--cx-text);display:block;margin-bottom:12px">What happens next?</strong>
           <div class="rc-step-list">
-            <div class="rc-step">
-              <span class="rc-step-num">1</span>
-              <div class="rc-step-text">
-                <strong>Submitted</strong>
-                Your complaint is logged and visible to administrators.
-              </div>
-            </div>
-            <div class="rc-step">
-              <span class="rc-step-num">2</span>
-              <div class="rc-step-text">
-                <strong>Triaged</strong>
-                An administrator reviews and assigns it to the right maintenance person with a priority.
-              </div>
-            </div>
-            <div class="rc-step">
-              <span class="rc-step-num">3</span>
-              <div class="rc-step-text">
-                <strong>In progress</strong>
-                Maintenance claims and works on your complaint. You'll receive updates.
-              </div>
-            </div>
-            <div class="rc-step">
-              <span class="rc-step-num">4</span>
-              <div class="rc-step-text">
-                <strong>Resolved</strong>
-                You'll be asked to confirm the fix. You have 3 days to reopen if needed.
-              </div>
-            </div>
+            <div class="rc-step"><span class="rc-step-num">1</span><div class="rc-step-text"><strong>Submitted</strong>Logged and visible to administrators.</div></div>
+            <div class="rc-step"><span class="rc-step-num">2</span><div class="rc-step-text"><strong>Triaged</strong>Assigned to maintenance with priority.</div></div>
+            <div class="rc-step"><span class="rc-step-num">3</span><div class="rc-step-text"><strong>In progress</strong>You'll receive updates as work progresses.</div></div>
+            <div class="rc-step"><span class="rc-step-num">4</span><div class="rc-step-text"><strong>Resolved</strong>Confirm the fix or reopen within 3 days.</div></div>
           </div>
         </div>
-
         <div class="rc-sidebar-card">
-          <strong style="font-size:14px;color:#0A0A0A;display:block;margin-bottom:10px">Tips for a good report</strong>
-          <ul style="font-size:13px;color:#3F3F46;padding-left:16px;margin:0;line-height:1.7">
+          <strong style="font-size:14px;color:var(--cx-text);display:block;margin-bottom:8px">Tips for a quick fix</strong>
+          <ul style="font-size:13px;color:var(--cx-muted-color);padding-left:16px;margin:0;line-height:1.7">
             <li>Be specific about the location</li>
-            <li>Attach clear photos of the problem</li>
-            <li>Mention if it is a safety hazard</li>
-            <li>Include the asset tag if visible</li>
-            <li>Avoid submitting duplicates</li>
+            <li>Attach a clear photo of the issue</li>
+            <li>Mark safety hazards as Critical</li>
+            <li>Choose "Other" if your asset isn't listed</li>
           </ul>
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid #F0F0F2">
-            <a href="{{ url_for('complaints.list_complaints', view='mine') }}"
-               class="rc-back-link">
-              ← View my existing complaints
-            </a>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--cx-border)">
+            <a href="{{ url_for('complaints.list_complaints', view='mine') }}" class="rc-back-link">← View my complaints</a>
           </div>
         </div>
       </div>
-
     </div>
   </main>
+
+  <nav class="cmp-bottom-nav" aria-label="Quick mobile navigation">
+    <a class="cmp-bnav-item" href="{{ url_for('complaints.list_complaints', view='mine') }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5h16v11H9l-5 4V5Z"></path><path d="M8 9h8M8 12h5"></path></svg>
+      <span>My complaints</span>
+    </a>
+    <a class="cmp-bnav-item cmp-bnav-cta" href="{{ url_for('complaints.raise_complaint') }}" aria-current="page">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"></path></svg>
+      <span>Raise complaint</span>
+    </a>
+  </nav>
 </div>
 
 <script>
-// Sidebar toggle
+// Loading overlay helpers used by complaints.js during submission
 (function() {
-  const app = document.querySelector('.cx-app');
-  const toggle = document.getElementById('sidebar-toggle');
-  const mobileToggle = document.getElementById('sidebar-toggle-mobile');
-  const scrim = document.getElementById('sidebar-scrim');
-  if (toggle) toggle.addEventListener('click', () => app.classList.toggle('sidebar-collapsed'));
-  if (mobileToggle) mobileToggle.addEventListener('click', () => {
-    app.classList.add('sidebar-open');
-    scrim.classList.remove('cx-hidden');
-  });
-  if (scrim) scrim.addEventListener('click', () => {
-    app.classList.remove('sidebar-open');
-    scrim.classList.add('cx-hidden');
-  });
-})();
+  var overlay = document.getElementById('submit-loading');
+  var bar = document.getElementById('loading-bar');
+  var title = document.getElementById('loading-title');
+  var sub = document.getElementById('loading-sub');
+  var stepCheck = document.getElementById('step-check');
+  var stepUpload = document.getElementById('step-upload');
+  var stepSubmit = document.getElementById('step-submit');
+  if (!overlay) return;
 
-// GPS location
-document.getElementById('location-button')?.addEventListener('click', () => {
-  const status = document.getElementById('location-status');
-  if (!navigator.geolocation) { status.textContent = 'Location not supported.'; return; }
-  status.textContent = 'Getting location…';
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      document.getElementById('complaint-latitude').value = pos.coords.latitude;
-      document.getElementById('complaint-longitude').value = pos.coords.longitude;
-      status.textContent = `📍 Location captured (±${Math.round(pos.coords.accuracy)}m)`;
-    },
-    () => { status.textContent = 'Could not get location. Building/room is sufficient.'; },
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-  );
-});
-
-// Priority selector
-document.querySelectorAll('#priority-row input[type=radio]').forEach((radio) => {
-  radio.addEventListener('change', () => {
-    document.querySelectorAll('.rc-priority-opt').forEach((el) => {
-      el.className = 'rc-priority-opt';
-    });
-    const lbl = document.getElementById('prio-label-' + radio.value.toLowerCase());
-    if (lbl) lbl.classList.add('selected-' + radio.value.toLowerCase());
-  });
-});
-
-// Photo previews
-(function() {
-  const input = document.getElementById('complaint-photos');
-  const grid = document.getElementById('photo-preview-grid');
-  const countLabel = document.getElementById('photo-count-label');
-  const MAX = 5;
-  if (!input) return;
-  input.addEventListener('change', renderPreviews);
-  function renderPreviews() {
-    grid.innerHTML = '';
-    const files = Array.from(input.files || []);
-    countLabel.textContent = files.length ? `${files.length} of ${MAX} photos selected` : '';
-    files.forEach((file, i) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'rc-preview-item';
-      const img = document.createElement('img');
-      img.src = URL.createObjectURL(file);
-      img.alt = file.name;
-      const rm = document.createElement('button');
-      rm.className = 'rc-preview-remove';
-      rm.type = 'button';
-      rm.textContent = '×';
-      rm.title = 'Remove photo';
-      rm.addEventListener('click', () => {
-        const dt = new DataTransfer();
-        Array.from(input.files).forEach((f, j) => { if (j !== i) dt.items.add(f); });
-        input.files = dt.files;
-        renderPreviews();
-      });
-      wrap.appendChild(img);
-      wrap.appendChild(rm);
-      grid.appendChild(wrap);
-    });
-  }
-})();
-
-// Loading overlay
-(function() {
-  const overlay = document.getElementById('submit-loading');
-  const bar = document.getElementById('loading-bar');
-  const title = document.getElementById('loading-title');
-  const sub = document.getElementById('loading-sub');
-  const stepCheck = document.getElementById('step-check');
-  const stepUpload = document.getElementById('step-upload');
-  const stepSubmit = document.getElementById('step-submit');
-
-  function setStep(step, progressPct) {
-    [stepCheck, stepUpload, stepSubmit].forEach(s => s.className = 'submit-step');
+  function setStep(step, pct) {
+    [stepCheck, stepUpload, stepSubmit].forEach(function (s) { s.className = 'submit-step'; });
     step.className = 'submit-step active';
     bar.style.transition = 'width .5s ease';
     bar.classList.remove('indeterminate');
-    bar.style.width = progressPct + '%';
+    bar.style.width = pct + '%';
   }
-  function markDone(step) { step.className = 'submit-step done'; step.querySelector('.submit-step-icon').textContent = '✓'; }
+  function markDone(step) {
+    step.className = 'submit-step done';
+    step.querySelector('.submit-step-icon').textContent = '✓';
+  }
 
-  window._showSubmitLoading = function(stage) {
+  window._showSubmitLoading = function (stage) {
     overlay.classList.add('active');
     bar.className = 'submit-progress-fill indeterminate';
     bar.style.width = '';
@@ -489,123 +381,14 @@ document.querySelectorAll('#priority-row input[type=radio]').forEach((radio) => 
       sub.textContent = 'Please wait while your photos upload.';
       setStep(stepUpload, 60);
     } else if (stage === 'submit') {
-      markDone(stepCheck); markDone(stepUpload);
+      markDone(stepCheck);
+      markDone(stepUpload);
       title.textContent = 'Submitting your complaint…';
       sub.textContent = 'Almost done!';
       setStep(stepSubmit, 90);
     }
   };
-  window._hideSubmitLoading = function() { overlay.classList.remove('active'); };
-})();
-
-// Complaint form with duplicate check + loading bar
-(function() {
-  const form = document.getElementById('complaint-form');
-  if (!form) return;
-  const submitBtn = document.getElementById('complaint-submit');
-  const warning = document.getElementById('duplicate-warning');
-  const warnMsg = document.getElementById('duplicate-message');
-  const dupList = document.getElementById('duplicate-list');
-  const confirmChk = document.getElementById('duplicate-confirm-checkbox');
-  const dupReason = document.getElementById('duplicate-reason');
-  const confirmedField = document.getElementById('duplicate-confirmed');
-  const csrf = form.querySelector('[name="csrf_token"]').value;
-  dupReason.required = false;
-
-  const sig = (v) => JSON.stringify([v.title, v.category_id, v.subcategory, v.description, v.building, v.floor, v.room, v.asset]);
-  const vals = () => Object.fromEntries(new FormData(form).entries());
-
-  async function doSubmit() {
-    window._showSubmitLoading('upload');
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Submitting…';
-    try {
-      window._showSubmitLoading('submit');
-      const resp = await fetch(form.action, {
-        method: 'POST',
-        headers: { 'X-CSRFToken': csrf, 'Idempotency-Key': form.querySelector('[name="idempotency_key"]').value },
-        body: new FormData(form),
-      });
-      if (!resp.ok) throw new Error('Submission failed — please try again.');
-      window.location.assign(resp.url || form.action);
-    } catch (err) {
-      window._hideSubmitLoading();
-      warning.hidden = false;
-      warnMsg.textContent = err.message;
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Retry submission';
-    }
-  }
-
-  form.addEventListener('submit', async (e) => {
-    if (form.dataset.validated === 'true') return;
-    e.preventDefault();
-    const v = vals();
-    const s = sig(v);
-
-    if (form.dataset.checkedSig === s) {
-      if (!confirmChk.checked || dupReason.value.trim().length < 8) {
-        warnMsg.textContent = 'Please confirm it is a separate issue and explain why.';
-        return;
-      }
-      confirmedField.value = 'yes';
-      form.dataset.validated = 'true';
-      await doSubmit();
-      return;
-    }
-
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Checking…';
-    window._showSubmitLoading('check');
-    warning.hidden = true;
-    dupReason.required = false;
-    form.dataset.checkedSig = '';
-    confirmChk.checked = false;
-    dupReason.value = '';
-    confirmedField.value = '';
-    dupList.innerHTML = '';
-
-    try {
-      const resp = await fetch('{{ url_for("complaints.check_duplicates") }}', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-        body: JSON.stringify(v),
-      });
-      const result = await resp.json();
-      if (!resp.ok) throw new Error(result.error || 'Could not check for duplicates.');
-      const hasMatch = result.matches.length > 0 || result.restricted_match;
-
-      if (hasMatch) {
-        window._hideSubmitLoading();
-        form.dataset.checkedSig = s;
-        dupReason.required = true;
-        warning.hidden = false;
-        warnMsg.textContent = result.restricted_match && !result.matches.length
-          ? 'A possible match exists but its details are restricted.'
-          : 'Please review these before continuing:';
-        result.matches.forEach((m) => {
-          const li = document.createElement('li');
-          const a = document.createElement('a');
-          a.href = '{{ url_for("complaints.list_complaints") }}?q=' + encodeURIComponent(m.complaint_no);
-          a.textContent = `${m.complaint_no} · ${m.title} · ${m.location} · ${m.status.replace(/_/g,' ')}`;
-          a.target = '_blank'; a.rel = 'noopener';
-          li.appendChild(a);
-          dupList.appendChild(li);
-        });
-        submitBtn.textContent = 'Confirm and submit';
-        submitBtn.disabled = false;
-      } else {
-        form.dataset.validated = 'true';
-        await doSubmit();
-      }
-    } catch (err) {
-      window._hideSubmitLoading();
-      warning.hidden = false;
-      warnMsg.textContent = err.message;
-      submitBtn.textContent = 'Retry check';
-      submitBtn.disabled = false;
-    }
-  });
+  window._hideSubmitLoading = function () { overlay.classList.remove('active'); };
 })();
 </script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>

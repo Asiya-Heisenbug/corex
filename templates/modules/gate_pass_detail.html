@@ -9,79 +9,142 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
   <style>
-    .gp-detail-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr); }
-    .gp-qr { background:#fff; border:1px solid var(--cx-border); border-radius:12px; display:block; height:240px; margin:14px auto; max-width:100%; padding:10px; width:240px; }
-    .gp-qr-token-label { color:var(--cx-muted); display:grid; font-size:12px; gap:6px; margin-top:12px; }
-    .gp-qr-token-row { display:flex; flex-wrap:wrap; gap:8px; }
-    .gp-qr-token-row input { flex:1 1 200px; font-family:ui-monospace,Consolas,monospace; font-size:12px; min-width:0; }
+    .gp-detail-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1.35fr) minmax(290px,.75fr); align-items:start; }
+    .gp-detail-aside { display:grid; gap:16px; }
+    .gp-qr { background:#fff; border:1px solid var(--cx-border); border-radius:14px; display:block; height:220px; margin:12px auto; max-width:100%; padding:10px; width:220px; }
+    .gp-qr-token-label { color:var(--cx-muted-color); display:grid; font-size:12px; gap:6px; margin-top:12px; }
+    .gp-qr-token-row { display:grid; gap:6px; grid-template-columns:minmax(0,1fr) auto auto; }
+    .gp-qr-token-row input { font-family:ui-monospace,Consolas,monospace; font-size:12px; min-width:0; width:100%; }
+    .gp-token-status { color:var(--cx-muted-color); font-size:11px; }
+    .gp-qr-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
     .gp-timeline { display:grid; gap:12px; list-style:none; margin:0; padding:0; }
-    .gp-timeline li { border-left:2px solid #E4E4E7; padding:0 0 12px 14px; }
-    .gp-timeline li strong { display:block; color:#0A0A0A; }
-    .gp-meta { color:var(--cx-muted); font-size:12px; }
-    .gp-review-actions { align-items:flex-start; display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
-    .gp-review-actions form { display:flex; flex:1 1 190px; flex-direction:column; gap:8px; }
-    .gp-review-actions label { color:var(--cx-muted); font-size:12px; }
+    .gp-timeline li { border-left:2px solid var(--cx-border-strong); padding:0 0 12px 14px; }
+    .gp-timeline li:last-child { padding-bottom:0; }
+    .gp-timeline li strong { display:block; color:var(--cx-text); font-size:13px; }
+    .gp-timeline li span { display:block; color:var(--cx-text-secondary); font-size:12.5px; margin-top:2px; }
+    .gp-meta { color:var(--cx-muted-color); font-size:12px; }
+    .gp-review-actions { align-items:flex-start; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:18px; width:100%; padding-top:16px; border-top:1px solid var(--cx-border); }
+    .gp-review-actions form { display:flex; flex-direction:column; gap:8px; }
+    .gp-review-actions label { color:var(--cx-text-secondary); font-size:12px; font-weight:600; }
     .gp-review-actions textarea { box-sizing:border-box; margin-top:5px; min-height:76px; width:100%; }
-    .gp-approval-dialog { background:#FFFFFF; border:1px solid #E4E4E7; border-radius:20px; max-width:460px; padding:26px; width:calc(100% - 36px); box-shadow:0 20px 56px rgba(10,10,10,.14); }
-    .gp-approval-dialog::backdrop { background:rgba(10,10,10,.45); backdrop-filter:blur(6px); }
-    .gp-approval-dialog p { color:var(--cx-muted); }
+    .gp-approval-dialog { background:var(--cx-surface); border:1px solid var(--cx-border-strong); border-radius:20px; max-width:440px; padding:24px; width:calc(100% - 32px); box-shadow:0 20px 56px rgba(10,10,10,.22); color:var(--cx-text); }
+    .gp-approval-dialog::backdrop { background:rgba(10,10,10,.48); backdrop-filter:blur(6px); }
+    .gp-approval-dialog p { color:var(--cx-muted-color); }
     .gp-dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
     .gp-approval-progress { border-top:1px solid var(--cx-border); margin-top:18px; padding-top:16px; }
-    .gp-approval-progress h3 { font-size:15px; margin:0 0 12px; }
+    .gp-approval-progress h3 { font-size:14px; margin:0 0 12px; }
     .gp-approval-timeline { display:grid; gap:0; list-style:none; margin:0; padding:0; }
-    .gp-approval-step { border-left:2px solid #E4E4E7; margin-left:9px; min-height:58px; padding:0 0 14px 22px; position:relative; }
+    .gp-approval-step { border-left:2px solid var(--cx-border-strong); margin-left:9px; min-height:54px; padding:0 0 14px 22px; position:relative; }
     .gp-approval-step:last-child { border-left-color:transparent; min-height:0; padding-bottom:0; }
-    .gp-approval-step::before { background:#FFFFFF; border:2px solid #D4D4D8; border-radius:50%; content:""; height:12px; left:-8px; position:absolute; top:1px; width:12px; }
-    .gp-approval-step.is-complete::before { background:#047857; border-color:#047857; }
-    .gp-approval-step.is-active::before { background:#52525B; border-color:var(--ink,#09090B); box-shadow:0 0 0 4px #F4F4F5; }
-    .gp-approval-step.is-rejected::before { background:#B91C1C; border-color:#B91C1C; }
-    .gp-approval-step strong { display:block; font-size:13px; }
-    .gp-approval-step small,.gp-approval-step p { color:var(--cx-muted); display:block; font-size:11px; margin:3px 0 0; }
-    @media print { .cx-sidebar,.cx-topbar-actions,.gp-actions,.cx-mobile-toggle { display:none!important; }.cx-main{margin:0!important;padding:0!important}.gp-detail-grid{grid-template-columns:1fr}.gp-qr{height:300px;width:300px} }
-    @media(max-width:760px) { .gp-detail-grid { grid-template-columns:1fr; } }
+    .gp-approval-step::before { background:var(--cx-surface); border:2px solid var(--cx-border-strong); border-radius:50%; content:""; height:12px; left:-8px; position:absolute; top:2px; width:12px; }
+    .gp-approval-step.is-complete::before { background:#059669; border-color:#059669; }
+    .gp-approval-step.is-active::before { background:var(--cx-text); border-color:var(--cx-text); box-shadow:0 0 0 4px rgba(128,128,128,.2); }
+    .gp-approval-step.is-rejected::before { background:#DC2626; border-color:#DC2626; }
+    .gp-approval-step strong { display:block; font-size:13px; color:var(--cx-text); }
+    .gp-approval-step small,.gp-approval-step p { color:var(--cx-muted-color); display:block; font-size:11.5px; margin:3px 0 0; }
+    .gp-detail-kv p { margin:4px 0 0; color:var(--cx-text); font-size:13.5px; }
+    .gp-detail-kv a { color:var(--cx-text); text-decoration:underline; font-weight:600; font-size:12.5px; }
+    @media print { .cx-sidebar,.cx-topbar-actions,.gp-actions,.cx-mobile-toggle { display:none!important; }.cx-main{margin:0!important;padding:0!important}.gp-detail-grid{grid-template-columns:1fr}.gp-qr{height:280px;width:280px} }
+    @media(max-width:900px) { .gp-detail-grid { grid-template-columns:1fr; } }
+    @media(max-width:600px) { .gp-review-actions { grid-template-columns:1fr; } .gp-qr-token-row { grid-template-columns:1fr; } }
   </style>
 <script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
 <body class="gp-workspace-page">
 <div class="cx-app">
   <aside class="cx-sidebar" id="gate-sidebar">
-    <a class="cx-brand" href="{{ url_for('gate.gate_passes_page') }}"><span class="cx-brand-mark">GP</span><span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate Pass workspace</span></span></a>
+    <a class="cx-brand" href="{{ url_for('gate.gate_passes_page') }}">
+      <span class="cx-brand-mark">GP</span>
+      <span class="cx-brand-copy"><span class="cx-brand-name">COREX</span><span class="cx-brand-caption">Gate Pass workspace</span></span>
+    </a>
     <span class="cx-nav-label">Workspace</span>
-    <nav class="cx-nav">{% if g.current_user.get('role') != 'security' %}<a href="{{ url_for('gate.gate_passes_page') }}"><span class="cx-nav-text">Gate passes</span></a>{% endif %}{% if g.current_user.get('role') == 'security' %}<a href="{{ url_for('gate.scan') }}"><span class="cx-nav-text">Gate scan</span></a>{% endif %}{% if g.current_user.get('role') in ['security','super_admin','campus_admin'] %}<a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Activity</span></a>{% endif %}</nav>
-    <div class="cx-sidebar-bottom"><span class="cx-role-chip">{{ g.current_user.get('role','')|replace('_',' ')|title }} workspace</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button></div>
+    <nav class="cx-nav">
+      <a href="{{ url_for('dashboard') }}"><span class="cx-nav-text">← Dashboard</span></a>
+      {% if g.current_user.get('role') != 'security' %}
+      <a href="{{ url_for('gate.gate_passes_page') }}" aria-current="page"><span class="cx-nav-text">Gate passes</span></a>
+      {% endif %}
+      {% if g.current_user.get('role') == 'security' %}
+      <a href="{{ url_for('gate.scan') }}"><span class="cx-nav-text">Gate scan</span></a>
+      {% endif %}
+    </nav>
+    <div class="cx-sidebar-bottom">
+      <span class="cx-role-chip">{{ g.current_user.get('role','')|replace('_',' ')|title }} workspace</span>
+      <button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button>
+    </div>
   </aside>
   <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
   <main class="cx-main">
     <header class="cx-topbar">
-      <div style="align-items:center;display:flex;gap:12px"><button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button><div class="cx-topbar-title"><h1>Gate pass details</h1><p>Review request information, approvals, and movement history.</p></div></div>
-      <div class="cx-topbar-actions"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
+      <div style="align-items:center;display:flex;gap:12px;min-width:0">
+        <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
+        <div class="cx-topbar-title">
+          <h1>Gate pass details</h1>
+          <p>Review request information, approvals, and movement history.</p>
+        </div>
+      </div>
+      <div class="cx-topbar-actions">
+        <a class="gp-detail-back" href="{{ url_for('gate.gate_passes_page', view='all') if g.current_user.get('role') == 'student' else url_for('gate.gate_passes_page') }}">← Back to passes</a>
+        <a class="gp-dash-back" href="{{ url_for('dashboard') }}">Dashboard</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
+        {% if g.current_user.get('role') != 'student' %}<span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
+      </div>
     </header>
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
+
     <div class="gp-detail-grid">
       <section class="cx-card cx-card-pad">
-        <div class="cx-section-heading"><h2>{{ pass_record.pass_no }}</h2><span class="cx-status">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span></div>
-        <div class="cx-form-grid">
+        <div class="cx-section-heading" style="flex-wrap:wrap;gap:8px;margin-bottom:18px">
+          <h2 style="font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:18px;margin:0">{{ pass_record.pass_no }}</h2>
+          <span class="gp-status {{ pass_record.status|lower|replace('_','-') }}">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>
+        </div>
+        <div class="cx-form-grid gp-detail-kv">
           <div><span class="gp-meta">Student</span><p><strong>{{ pass_record.student_name }}</strong><br>{{ pass_record.reg_no or '' }}{% if pass_record.department %}<br>{{ pass_record.department }}{% endif %}</p></div>
-          <div><span class="gp-meta">Reason</span><p><strong>{{ pass_record.reason_type or 'Other' }}</strong><br>{{ pass_record.reason }}</p></div>
-          <div><span class="gp-meta">Destination</span><p>{{ pass_record.destination }}{% if pass_record.destination_location %}<br>{% if pass_record.destination_location.provider == 'google_maps' %}<a href="https://www.google.com/maps/search/?api=1&amp;query={{ pass_record.destination_location.lat }},{{ pass_record.destination_location.lng }}" target="_blank" rel="noopener noreferrer">Open saved Google Maps pin</a>{% else %}<a href="https://www.openstreetmap.org/?mlat={{ pass_record.destination_location.lat }}&amp;mlon={{ pass_record.destination_location.lng }}#map=16/{{ pass_record.destination_location.lat }}/{{ pass_record.destination_location.lng }}" target="_blank" rel="noopener noreferrer">Open saved map pin</a>{% endif %}{% endif %}</p></div>
+          <div><span class="gp-meta">Reason</span><p><strong>{{ (pass_record.reason_type or 'Other')|title }}</strong><br>{{ pass_record.reason }}</p></div>
+          <div><span class="gp-meta">Destination</span><p>{{ pass_record.destination|title }}{% if pass_record.destination_location %}<br>{% if pass_record.destination_location.provider == 'google_maps' %}<a href="https://www.google.com/maps/search/?api=1&amp;query={{ pass_record.destination_location.lat }},{{ pass_record.destination_location.lng }}" target="_blank" rel="noopener noreferrer">Open saved Google Maps pin ↗</a>{% else %}<a href="https://www.openstreetmap.org/?mlat={{ pass_record.destination_location.lat }}&amp;mlon={{ pass_record.destination_location.lng }}#map=16/{{ pass_record.destination_location.lat }}/{{ pass_record.destination_location.lng }}" target="_blank" rel="noopener noreferrer">Open saved map pin ↗</a>{% endif %}{% endif %}</p></div>
           <div><span class="gp-meta">Departure / expected return</span><p>{{ pass_record.from_time_display }}<br>{{ pass_record.to_time_display }}</p></div>
           <div><span class="gp-meta">Created</span><p>{{ pass_record.created_at_display }}</p></div>
           <div><span class="gp-meta">Actual exit / return</span><p>{{ pass_record.exit_at_display or 'Not recorded' }}<br>{{ pass_record.return_at_display or 'Not recorded' }}</p></div>
         </div>
-        {% if pass_record.overdue %}<p class="cx-flash" role="status">This pass is overdue by {{ pass_record.minutes_overdue }} minutes.</p>{% endif %}
-        <div class="gp-actions">
-          {% if pass_record.status.startswith('PENDING') and ((g.current_user.get('role') in ['super_admin','campus_admin'] and pass_record.approval_stage == 'campus_admin' and pass_record.assigned_approver_id == g.current_user.get('_id')|string) or (g.current_user.get('role') == 'hod' and pass_record.approval_stage == 'hod' and (not pass_record.assigned_approver_id or pass_record.assigned_approver_id == g.current_user.get('_id')|string)) or (g.current_user.get('role') == 'faculty_staff' and pass_record.approval_stage in ['mentor','faculty'] and (not pass_record.assigned_approver_id or pass_record.assigned_approver_id == g.current_user.get('_id')|string))) %}
-          <div class="gp-review-actions">
-            <form id="gate-approve-form" method="post" action="{{ url_for('gate.decide',pass_id=pass_record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="decision" value="approve"><label>Approval note (optional)<textarea name="note" maxlength="300" placeholder="Add context for the next approver"></textarea></label><button class="cx-btn" type="button" data-confirm-decision="approve">Approve request</button></form>
-            <form id="gate-reject-form" method="post" action="{{ url_for('gate.decide',pass_id=pass_record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="decision" value="reject"><label>Rejection reason<textarea name="note" required maxlength="300" placeholder="Explain why this request is rejected"></textarea></label><button class="cx-btn secondary" type="button" data-confirm-decision="reject">Reject request</button></form>
-          </div>
+        {% if pass_record.overdue %}<p class="cx-flash" role="status" style="margin-top:14px">This pass is overdue by {{ pass_record.overdue_display }}.</p>{% endif %}
+
+        {% if pass_record.status.startswith('PENDING') and ((g.current_user.get('role') in ['super_admin','campus_admin'] and pass_record.approval_stage == 'campus_admin' and pass_record.assigned_approver_id == g.current_user.get('_id')|string) or (g.current_user.get('role') == 'hod' and pass_record.approval_stage == 'hod' and (not pass_record.assigned_approver_id or pass_record.assigned_approver_id == g.current_user.get('_id')|string)) or (g.current_user.get('role') == 'faculty_staff' and pass_record.approval_stage in ['mentor','faculty'] and (not pass_record.assigned_approver_id or pass_record.assigned_approver_id == g.current_user.get('_id')|string))) %}
+        <div class="gp-review-actions">
+          <form id="gate-approve-form" method="post" action="{{ url_for('gate.decide',pass_id=pass_record.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="decision" value="approve">
+            <label>Approval note (optional)<textarea name="note" maxlength="300" placeholder="Add context for the next approver"></textarea></label>
+            <button class="gp-btn-approve" type="button" data-confirm-decision="approve">✓ Approve request</button>
+          </form>
+          <form id="gate-reject-form" method="post" action="{{ url_for('gate.decide',pass_id=pass_record.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="decision" value="reject">
+            <label>Rejection reason<textarea name="note" required maxlength="300" placeholder="Explain why this request is rejected"></textarea></label>
+            <button class="gp-btn-reject" type="button" data-confirm-decision="reject">✕ Reject request</button>
+          </form>
+        </div>
+        {% endif %}
+
+        <div class="gp-actions" style="margin-top:14px">
+          {% if g.current_user.get('role') == 'student' and pass_record.can_cancel %}
+          <form method="post" action="{{ url_for('gate.cancel',pass_id=pass_record.id) }}" onsubmit="return confirm('Delete this request? It will be cancelled and kept in the audit history.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="gp-btn-reject" type="submit">Delete request</button>
+          </form>
           {% endif %}
-          {% if g.current_user.get('role') == 'student' and pass_record.can_cancel %}<form method="post" action="{{ url_for('gate.cancel',pass_id=pass_record.id) }}" onsubmit="return confirm('Delete this request? It will be cancelled and kept in the audit history.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-btn secondary" type="submit">Delete request</button></form>{% endif %}
           {% if g.current_user.get('role') in ['super_admin','campus_admin'] and pass_record.status == 'APPROVED' %}
-          <form method="post" action="{{ url_for('gate.reissue_qr',pass_id=pass_record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-btn secondary" type="submit">Reissue QR</button></form>
-          <form method="post" action="{{ url_for('gate.revoke',pass_id=pass_record.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Revocation reason<input name="note" required maxlength="300"></label><button class="cx-btn secondary" type="submit">Revoke pass</button></form>
+          <form method="post" action="{{ url_for('gate.reissue_qr',pass_id=pass_record.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="cx-btn secondary" type="submit">Reissue QR</button>
+          </form>
+          <form method="post" action="{{ url_for('gate.revoke',pass_id=pass_record.id) }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input name="note" required maxlength="300" placeholder="Revocation reason" style="min-width:180px;width:auto;min-height:36px">
+            <button class="gp-btn-reject" type="submit">Revoke pass</button>
+          </form>
           {% endif %}
         </div>
+
         {% if pass_record.approval_stages %}
         <section class="gp-approval-progress" aria-label="Approval progress">
           <h3>Approval progress</h3>
@@ -97,28 +160,70 @@
         </section>
         {% endif %}
       </section>
-      <aside class="cx-card cx-card-pad">
-        <h2 style="font-size:17px;margin-top:0">Pass QR</h2>
-        {% if pass_record.status == 'APPROVED' and pass_record.token_validity == 'Valid' and g.current_user.get('role') == 'student' %}
-        <img class="gp-qr" src="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='exit') }}" alt="Exit QR code for pass {{ pass_record.pass_no }}"><p class="gp-meta">Approved. This exit QR becomes scannable at {{ pass_record.qr_active_from_display }} and is valid only during the approved time window.</p>{% if qr_token_value %}<label class="gp-qr-token-label">QR token for manual scanner entry<span class="gp-qr-token-row"><input id="detail-exit-qr-token" type="text" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" onclick="document.getElementById('detail-exit-qr-token').select()">Select token</button></span><span>Copy the selected token and paste it into the scanner if the camera cannot read the QR.</span></label>{% endif %}<a class="cx-btn secondary" href="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='exit') }}" download="{{ pass_record.pass_no }}-exit.svg">Download QR</a><button class="cx-btn secondary" type="button" onclick="window.print()">Print pass</button>
-        {% elif pass_record.status == 'OUT' and pass_record.token_validity == 'Exit recorded' and g.current_user.get('role') == 'student' %}
-        <img class="gp-qr" src="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='return') }}" alt="Return QR code for pass {{ pass_record.pass_no }}"><p class="gp-meta">Show this code to Security when returning to campus.</p>{% if qr_token_value %}<label class="gp-qr-token-label">Return QR token for manual scanner entry<span class="gp-qr-token-row"><input id="detail-return-qr-token" type="text" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" onclick="document.getElementById('detail-return-qr-token').select()">Select token</button></span><span>Copy the selected token and paste it into the scanner if the camera cannot read the QR.</span></label>{% endif %}<a class="cx-btn secondary" href="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='return') }}" download="{{ pass_record.pass_no }}-return.svg">Download QR</a><button class="cx-btn secondary" type="button" onclick="window.print()">Print pass</button>
-        {% elif pass_record.status == 'EXPIRED' and g.current_user.get('role') == 'student' %}
-        <p class="gp-note">This pass's approved return time has passed, so its QR is expired and cannot be used.</p><a class="cx-btn secondary" href="{{ url_for('gate.gate_passes_page',view='approved') }}">View other approved passes</a>
-        {% elif pass_record.status in ['APPROVED','OUT'] and g.current_user.get('role') == 'student' %}
-        <p class="gp-note">This pass is {{ pass_record.status|replace('_',' ')|title }}, but its QR is {{ pass_record.token_validity|lower }}. Contact Campus Admin if you believe the QR should still be valid.</p>
-        {% elif pass_record.status.startswith('PENDING') and g.current_user.get('role') == 'student' %}
-        <p class="gp-note">Your QR token will be issued after all required approvals are complete.</p>
-        {% else %}<p class="gp-meta">A QR code is shown to the student after approval or exit as appropriate.</p>{% endif %}
-        <hr>
-        <h2 style="font-size:17px">Activity</h2>
-        <ol class="gp-timeline">{% for item in history %}<li><strong>{{ item.type|replace('_',' ')|title }}</strong><span>{{ item.note }}</span><div class="gp-meta">{{ item.actor }} · {{ item.at_display }}</div></li>{% else %}<li>No activity has been recorded.</li>{% endfor %}</ol>
+
+      <aside class="gp-detail-aside">
+        <div class="cx-card cx-card-pad">
+          <h2 style="font-size:16px;margin:0 0 12px">Pass QR</h2>
+          {% if pass_record.status == 'APPROVED' and pass_record.token_validity == 'Valid' and g.current_user.get('role') == 'student' %}
+            <img class="gp-qr" src="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='exit') }}" alt="Exit QR code for pass {{ pass_record.pass_no }}">
+            <p class="gp-meta" style="text-align:center">Scannable from {{ pass_record.qr_active_from_display }} during your approved window.</p>
+            {% if qr_token_value %}
+            <label class="gp-qr-token-label">Manual token<span class="gp-qr-token-row"><input id="detail-exit-qr-token" type="password" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" data-copy-token="detail-exit-qr-token" data-copy-status="detail-exit-qr-status">Copy</button><button class="cx-btn secondary" type="button" data-reveal-token="detail-exit-qr-token" aria-controls="detail-exit-qr-token" aria-pressed="false">Show</button></span><span id="detail-exit-qr-status" class="gp-token-status" role="status" aria-live="polite">Token hidden.</span></label>
+            {% endif %}
+            <div class="gp-qr-actions">
+              <a class="cx-btn" href="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='exit') }}" download="{{ pass_record.pass_no }}-exit.svg">Download QR</a>
+              <button class="cx-btn secondary" type="button" onclick="window.print()">Print</button>
+            </div>
+          {% elif pass_record.status == 'OUT' and pass_record.token_validity == 'Exit recorded' and g.current_user.get('role') == 'student' %}
+            <img class="gp-qr" src="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='return') }}" alt="Return QR code for pass {{ pass_record.pass_no }}">
+            <p class="gp-meta" style="text-align:center">Show this return QR to Security when returning to campus.</p>
+            {% if qr_token_value %}
+            <label class="gp-qr-token-label">Manual return token<span class="gp-qr-token-row"><input id="detail-return-qr-token" type="password" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" data-copy-token="detail-return-qr-token" data-copy-status="detail-return-qr-status">Copy</button><button class="cx-btn secondary" type="button" data-reveal-token="detail-return-qr-token" aria-controls="detail-return-qr-token" aria-pressed="false">Show</button></span><span id="detail-return-qr-status" class="gp-token-status" role="status" aria-live="polite">Token hidden.</span></label>
+            {% endif %}
+            <div class="gp-qr-actions">
+              <a class="cx-btn" href="{{ url_for('gate.qr_code',pass_id=pass_record.id,kind='return') }}" download="{{ pass_record.pass_no }}-return.svg">Download QR</a>
+              <button class="cx-btn secondary" type="button" onclick="window.print()">Print</button>
+            </div>
+          {% else %}
+            <div class="gp-qr-card-placeholder">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM20 14v3M14 20h6M17 17h3"></path></svg>
+              {% if pass_record.status == 'EXPIRED' %}
+                <p>This pass has expired. Its QR code can no longer be used.</p>
+              {% elif pass_record.status.startswith('PENDING') %}
+                <p>QR code will be generated for the student once all approvals are complete.</p>
+              {% elif g.current_user.get('role') != 'student' %}
+                <p>QR codes are visible only on the student's device after approval or exit.</p>
+              {% else %}
+                <p>Pass is {{ pass_record.status|replace('_',' ')|title }} · QR is {{ pass_record.token_validity|lower }}.</p>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="cx-card cx-card-pad">
+          <h2 style="font-size:16px;margin:0 0 12px">Activity</h2>
+          <ol class="gp-timeline">
+            {% for item in history %}
+            <li>
+              <strong>{{ item.type|replace('_',' ')|title }}</strong>
+              <span>{{ item.note }}</span>
+              <div class="gp-meta">{{ item.actor }} · {{ item.at_display }}</div>
+            </li>
+            {% else %}
+            <li class="gp-meta" style="border-left:0;padding-left:0">No activity has been recorded yet.</li>
+            {% endfor %}
+          </ol>
+        </div>
       </aside>
     </div>
+
     <dialog id="gate-decision-confirm" class="gp-approval-dialog">
       <h2 id="gate-decision-title" style="margin-top:0">Confirm decision</h2>
       <p id="gate-decision-message"></p>
-      <div class="gp-dialog-actions"><button class="cx-btn secondary" type="button" id="gate-decision-cancel">Go back</button><button class="cx-btn" type="button" id="gate-decision-submit">Confirm</button></div>
+      <div class="gp-dialog-actions">
+        <button class="cx-btn secondary" type="button" id="gate-decision-cancel">Go back</button>
+        <button class="gp-btn-approve" type="button" id="gate-decision-submit">Confirm</button>
+      </div>
     </dialog>
   </main>
 </div>
@@ -140,19 +245,21 @@
         ? 'This decision will be recorded in the approval history and the next workflow step will be notified.'
         : 'This request will be rejected and the reason will be recorded in its history.';
       confirmButton.textContent = decision === 'approve' ? 'Yes, approve' : 'Yes, reject';
+      confirmButton.className = decision === 'approve' ? 'gp-btn-approve' : 'gp-btn-reject';
       dialog.showModal();
     });
   });
-  document.getElementById('gate-decision-cancel').addEventListener('click', () => {
+  document.getElementById('gate-decision-cancel')?.addEventListener('click', () => {
     pendingForm = null;
     dialog.close();
   });
-  confirmButton.addEventListener('click', () => {
+  confirmButton?.addEventListener('click', () => {
     if (pendingForm) pendingForm.requestSubmit();
   });
 })();
 </script>
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/gate-pass.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

@@ -5,8 +5,8 @@ from flask import Flask, abort, g, redirect, render_template, request, send_from
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from database import (
-    audit_logs, complaints, event_attendance, event_registrations, event_volunteers,
-    events, gate_passes, hall_bookings, latecomers, notifications, users,
+    audit_logs, campus_posts, complaints, event_attendance, event_registrations, event_volunteers,
+    events, faculty_attendance, faculty_leaves, gate_passes, hall_bookings, latecomers, notifications, users,
 )
 from services.navigation import menu_for
 from services.notifications import unread_count
@@ -25,6 +25,10 @@ from modules.student_latecomers.routes import self_latecomer_bp
 from modules.users.routes import users_bp
 from modules.complaints.routes import complaints_bp
 from modules.hall_booking.routes import hall_booking_bp
+from modules.campus_connect.routes import campus_connect_bp
+from modules.faculty_profile.routes import faculty_profile_bp, get_faculty_profile_doc
+from modules.faculty_attendance.routes import faculty_attendance_bp
+from modules.faculty_leave.routes import faculty_leave_bp, compute_leave_balances
 
 IST = ZoneInfo(Config.CAMPUS_TIMEZONE)
 LATECOMER_EP = "latecomers.list_latecomers"
@@ -101,21 +105,62 @@ def _dashboard_context(user, endpoints):
 
     elif role in (FACULTY_STAFF, HOD):
         scope = {"department_id": user["department_id"]} if role == HOD and user.get("department_id") else {}
+        today_str = today.strftime("%Y-%m-%d")
+        today_att = faculty_attendance.find_one({"user_id": user["_id"], "date_str": today_str})
+        pending_gp = list(gate_passes.find({"status": {"$regex": "^PENDING"}}).sort("created_at", -1).limit(5))
+        stu_map = {u["_id"]: (u.get("name") or u.get("email")) for u in users.find({"_id": {"$in": [g["student_id"] for g in pending_gp if g.get("student_id")]}}, {"name": 1, "email": 1})} if pending_gp else {}
+        leave_bal = compute_leave_balances(user["_id"])
+        handovers = faculty_leaves.count_documents({"substitute_id": user["_id"], "substitute_status": "pending", "status": {"$in": ["pending_hod", "pending_admin", "approved"]}})
+        pending_leaves_hod = faculty_leaves.count_documents({**scope, "status": "pending_hod", "user_id": {"$ne": user["_id"]}}) if role == HOD else 0
+        recent_cc = list(campus_posts.find({"status": "published"}).sort([("pinned", -1), ("created_at", -1)]).limit(4))
+        prof = get_faculty_profile_doc(user["_id"])
+
+        stats.append({
+            "label": "Today's attendance",
+            "value": (today_att["status"].replace("_", " ").title() if today_att else "Not Checked In"),
+        })
         stats.append({"label": "Pending gate passes", "value": gate_passes.count_documents({"status": {"$regex": "^PENDING"}})})
+        stats.append({"label": "Casual leave left", "value": next((b["remaining"] for b in leave_bal if b["code"] == "CL"), 12)})
         stats.append({
             "label": "Room bookings today",
             "value": hall_bookings.count_documents({"status": {"$ne": "cancelled"}, "start_at": {"$gte": day_start, "$lt": day_end}}),
         })
-        stats.append({
-            "label": "Latecomers today",
-            "value": latecomers.count_documents({**scope, "arrival_at": {"$gte": day_start, "$lt": day_end}}),
-        })
-        stats.append({"label": "Upcoming events", "value": events.count_documents({"status": "approved", "end_at": {"$gt": now}})})
         role_meta = {
-            "headline": "Faculty operations & student oversight.",
-            "subtitle": "Manage assigned responsibilities, approvals, and student-related activities.",
-            "primary_cta": {"label": "Gate passes", "url": url_for("gate.gate_passes_page")},
-            "secondary_cta": {"label": "Classrooms", "url": url_for("classrooms.list_classrooms")},
+            "headline": "Faculty operations & daily command center.",
+            "subtitle": "Check in, manage class attendance, review gate passes & leaves, and stay synced.",
+            "primary_cta": {"label": "Faculty attendance", "url": url_for("faculty_attendance.index")},
+            "secondary_cta": {"label": "Apply leave", "url": url_for("faculty_leave.index")},
+        }
+        faculty_hub = {
+            "today_str": today_str,
+            "checked_in": bool(today_att and today_att.get("check_in_at")),
+            "checked_out": bool(today_att and today_att.get("check_out_at")),
+            "att_status": today_att["status"].replace("_", " ").title() if today_att else "Not Marked",
+            "in_time": _to_campus(today_att["check_in_at"]).strftime("%I:%M %p") if today_att and today_att.get("check_in_at") else "",
+            "availability": prof["availability_status"].replace("_", " ").title(),
+            "cabin": prof["cabin_room"] or "Not set",
+            "balances": leave_bal[:4],
+            "handovers": handovers,
+            "pending_leaves_hod": pending_leaves_hod,
+            "pending_gate_passes": [
+                {
+                    "id": str(gp["_id"]),
+                    "code": gp.get("pass_code", "GP"),
+                    "student": stu_map.get(gp.get("student_id"), "Student"),
+                    "reason": gp.get("reason", "Pass request"),
+                    "status": gp.get("status", "PENDING"),
+                }
+                for gp in pending_gp
+            ],
+            "recent_posts": [
+                {
+                    "id": str(p["_id"]),
+                    "title": p.get("title") or p.get("category", "Campus Update"),
+                    "category": p.get("category", "General"),
+                    "author": p.get("author_name", "Campus Connect"),
+                }
+                for p in recent_cc
+            ],
         }
 
     elif role == CAMPUS_ADMIN:
@@ -182,7 +227,13 @@ def _dashboard_context(user, endpoints):
         for a in audit_logs.find({"actor_id": user["_id"]}).sort("created_at", -1).limit(5)
     ]
 
-    return {"stats": stats, "upcoming": upcoming, "activity": activity, "role_meta": role_meta}
+    return {
+        "stats": stats,
+        "upcoming": upcoming,
+        "activity": activity,
+        "role_meta": role_meta,
+        "faculty_hub": locals().get("faculty_hub"),
+    }
 
 
 def _public_calendar():
@@ -273,6 +324,10 @@ def create_app():
     app.register_blueprint(gate_bp)
     app.register_blueprint(complaints_bp)
     app.register_blueprint(hall_booking_bp)
+    app.register_blueprint(campus_connect_bp)
+    app.register_blueprint(faculty_profile_bp)
+    app.register_blueprint(faculty_attendance_bp)
+    app.register_blueprint(faculty_leave_bp)
 
     @app.route("/go/latecomers")
     @login_required

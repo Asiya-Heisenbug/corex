@@ -31,6 +31,106 @@
         {% endfor %}
     </div>
 
+    {% if faculty_hub %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/faculty_hub.css') }}">
+    <section class="fh-card">
+        <div class="fh-card-head">
+            <div>
+                <h3>Faculty Daily Command Center · {{ faculty_hub.today_str }}</h3>
+                <p class="fh-sub">
+                    Status: <strong>{{ faculty_hub.att_status }}</strong>{% if faculty_hub.in_time %} ({{ faculty_hub.in_time }}){% endif %}
+                    · Availability: <strong>{{ faculty_hub.availability }}</strong> · Cabin: <strong>{{ faculty_hub.cabin }}</strong>
+                </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                {% if not faculty_hub.checked_in %}
+                <form method="post" action="{{ url_for('faculty_attendance.checkin') }}">
+                    <button type="submit" class="fh-btn sm">Quick Check-In</button>
+                </form>
+                {% elif not faculty_hub.checked_out %}
+                <form method="post" action="{{ url_for('faculty_attendance.checkout') }}">
+                    <button type="submit" class="fh-btn gold sm">Check Out</button>
+                </form>
+                {% endif %}
+                <a class="fh-btn ghost sm" href="{{ url_for('faculty_leave.index') }}">Apply Leave</a>
+                <a class="fh-btn ghost sm" href="{{ url_for('faculty_profile.index') }}">Profile &amp; Settings</a>
+            </div>
+        </div>
+
+        <div class="fh-grid-4" style="margin-bottom:14px">
+            {% for b in faculty_hub.balances %}
+            <div class="fh-kpi">
+                <span>{{ b.label }}</span>
+                <strong>{{ b.remaining }} <small style="font-size:12px">/ {{ b.total }}</small></strong>
+                <small>{{ b.code }} remaining</small>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="fh-grid-2">
+            <div>
+                <div class="fh-card-head" style="margin-bottom:8px">
+                    <h3 style="font-size:14px">Pending Gate Passes &amp; Handovers</h3>
+                    <a class="link-button" href="{{ url_for('gate.gate_passes_page') }}">Open Gate Pass →</a>
+                </div>
+                <div class="fh-list">
+                    {% if faculty_hub.handovers %}
+                    <a class="fh-row-card" href="{{ url_for('faculty_leave.index') }}" style="text-decoration:none">
+                        <div class="fh-row-main">
+                            <strong>{{ faculty_hub.handovers }} Class Handover Request(s)</strong>
+                            <small>Tap to accept or decline substitution</small>
+                        </div>
+                        <span class="fh-badge warn">Action</span>
+                    </a>
+                    {% endif %}
+                    {% if faculty_hub.pending_leaves_hod %}
+                    <a class="fh-row-card" href="{{ url_for('faculty_leave.index') }}" style="text-decoration:none">
+                        <div class="fh-row-main">
+                            <strong>{{ faculty_hub.pending_leaves_hod }} Faculty Leave Request(s)</strong>
+                            <small>Awaiting HOD review</small>
+                        </div>
+                        <span class="fh-badge warn">HOD Queue</span>
+                    </a>
+                    {% endif %}
+                    {% for gp in faculty_hub.pending_gate_passes %}
+                    <a class="fh-row-card" href="{{ url_for('gate.gate_passes_page') }}" style="text-decoration:none">
+                        <div class="fh-row-main">
+                            <strong>{{ gp.student }} · {{ gp.code }}</strong>
+                            <small>{{ gp.reason }}</small>
+                        </div>
+                        <span class="fh-badge warn">{{ gp.status|replace('_',' ')|title }}</span>
+                    </a>
+                    {% else %}
+                    {% if not faculty_hub.handovers and not faculty_hub.pending_leaves_hod %}
+                    <div class="fh-alert">No pending approvals right now.</div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div>
+                <div class="fh-card-head" style="margin-bottom:8px">
+                    <h3 style="font-size:14px">Campus Connect Highlights</h3>
+                    <a class="link-button" href="{{ url_for('campus_connect.index') }}">Open Feed →</a>
+                </div>
+                <div class="fh-list">
+                    {% for p in faculty_hub.recent_posts %}
+                    <a class="fh-row-card" href="{{ url_for('campus_connect.index', post=p.id) }}" style="text-decoration:none">
+                        <div class="fh-row-main">
+                            <strong>{{ p.title }}</strong>
+                            <small>{{ p.author }} · {{ p.category }}</small>
+                        </div>
+                        <span class="fh-badge gold">View</span>
+                    </a>
+                    {% else %}
+                    <div class="fh-alert">No recent Campus Connect posts.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
     <div class="two-col">
 
         <section class="management-card" style="margin-bottom:0">

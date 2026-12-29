@@ -1116,6 +1116,16 @@ def _shape_status_time(document, settings):
     return current, overdue, minutes_overdue
 
 
+def _format_overdue_duration(minutes):
+    days, remaining_minutes = divmod(minutes, 24 * 60)
+    hours, remaining_minutes = divmod(remaining_minutes, 60)
+    if days:
+        return f"{days}d {hours}h" if hours else f"{days}d"
+    if hours:
+        return f"{hours}h {remaining_minutes}m" if remaining_minutes else f"{hours}h"
+    return f"{remaining_minutes}m"
+
+
 def _shape_one(document, people, department_map, settings):
     student_id = _value(document, "studentId", "student_id")
     student = people.get(str(student_id), {})
@@ -1123,6 +1133,7 @@ def _shape_one(document, people, department_map, settings):
     department_id = _value(document, "departmentId", "department_id")
     department = department_map.get(str(department_id), {})
     status, overdue, minutes_overdue = _shape_status_time(document, settings)
+    overdue_display = _format_overdue_duration(minutes_overdue) if overdue else ""
     stages = _value(document, "approvalStages", "approval_stages", default=[]) or []
     assigned_stage = _assigned_stage(document)
     raw_approvals = _value(document, "approvals", default=[]) or []
@@ -1296,8 +1307,13 @@ def _shape_one(document, people, department_map, settings):
         "late_classification": _value(document, "lateClassification", "late_classification"),
         "overdue": overdue,
         "minutes_overdue": minutes_overdue,
+        "overdue_display": overdue_display,
         "active": status in ACTIVE_STATUSES,
-        "can_show_qr": status in ("APPROVED", "OUT"),
+        "can_show_qr": (
+            status == "APPROVED" and token_validity == "Valid"
+        ) or (
+            status == "OUT" and token_validity == "Exit recorded"
+        ),
     }
 
 

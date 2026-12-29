@@ -1167,6 +1167,8 @@ def _overview_analytics(user, categories, trend_days=14):
             "reporter_id": 1,
             "category_id": 1,
             "category": 1,
+            "location": 1,
+            "location_details": 1,
             "priority": 1,
             "status": 1,
             "created_at": 1,

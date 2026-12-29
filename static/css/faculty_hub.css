@@ -1,0 +1,356 @@
+/* ==========================================================================
+   COREX — Faculty Hub (Dashboard, Attendance, Leave & Permission, Profile)
+   Uses COREX's exact Pearl Light & Obsidian Dark tokens.
+   ========================================================================== */
+
+[hidden] { display: none !important; }
+
+.fh-shell {
+  display: grid;
+  gap: 18px;
+}
+
+.fh-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow);
+}
+
+.fh-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.fh-card-head h2, .fh-card-head h3 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--ink);
+}
+
+.fh-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+
+.fh-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.fh-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.fh-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fh-kpi {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 4px;
+}
+.fh-kpi span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fh-kpi strong {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.15;
+}
+.fh-kpi small {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+/* ── Buttons & Badges ── */
+.fh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity .15s, transform .15s;
+}
+.fh-btn:hover { opacity: .88; transform: translateY(-1px); }
+.fh-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.fh-btn.ghost {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+.fh-btn.ghost:hover { border-color: var(--ink); background: var(--surface-subtle); }
+.fh-btn.gold {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
+  color: var(--ink);
+}
+.fh-btn.danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+.fh-btn.sm { height: 30px; padding: 0 12px; font-size: 12px; }
+
+.fh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.fh-badge.ok { background: rgba(22, 163, 74, 0.12); border-color: rgba(22, 163, 74, 0.3); color: #16a34a; }
+.fh-badge.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+.fh-badge.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+.fh-badge.gold { background: var(--gold-soft); border-color: var(--gold-border); color: var(--ink); }
+
+/* ── Tabs ── */
+.fh-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fh-tab {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .14s;
+}
+.fh-tab:hover { border-color: var(--ink); color: var(--ink); }
+.fh-tab.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+
+/* ── Form Fields ── */
+.fh-form { display: grid; gap: 14px; }
+.fh-field { display: grid; gap: 5px; }
+.fh-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.fh-field input,
+.fh-field select,
+.fh-field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+}
+.fh-field input:focus,
+.fh-field select:focus,
+.fh-field textarea:focus {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+/* ── Profile Header ── */
+.fh-profile-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.fh-profile-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fh-avatar-lg {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--on-ink);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.fh-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.fh-toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+/* ── Attendance Calendar Heatmap ── */
+.fh-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.fh-cal-head {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+.fh-cal-cell {
+  min-height: 58px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 11.5px;
+}
+.fh-cal-cell.empty {
+  background: transparent;
+  border-color: transparent;
+}
+.fh-cal-cell strong {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--ink);
+}
+.fh-cal-cell span {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.fh-cal-cell.st-present { background: rgba(22, 163, 74, 0.12); border-color: rgba(22, 163, 74, 0.35); color: #16a34a; }
+.fh-cal-cell.st-late { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+.fh-cal-cell.st-on_duty { background: var(--gold-soft); border-color: var(--gold-border); color: var(--ink); }
+.fh-cal-cell.st-on_leave { background: rgba(59, 130, 246, 0.12); border-color: rgba(59, 130, 246, 0.35); color: #2563eb; }
+.fh-cal-cell.st-absent { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+
+/* ── List / Queue Rows ── */
+.fh-list { display: grid; gap: 10px; }
+.fh-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.fh-row-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.fh-row-main strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.fh-row-main small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ── Student Attendance Chip Picker ── */
+.fh-student-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.fh-stu-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .14s;
+}
+.fh-stu-pill.is-absent {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+/* ── Flash / Toast ── */
+.fh-alert {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+.fh-alert.ok { background: rgba(22, 163, 74, 0.12); border-color: rgba(22, 163, 74, 0.35); color: #16a34a; }
+.fh-alert.err { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+
+@media (max-width: 900px) {
+  .fh-grid-2, .fh-grid-3, .fh-grid-4 { grid-template-columns: 1fr; }
+  .fh-card { padding: 16px; }
+  .fh-cal-cell { min-height: 46px; padding: 4px; }
+}

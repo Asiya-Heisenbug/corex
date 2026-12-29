@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Faculty Profile & Settings{% endblock %}
+{% block page_heading %}Profile &amp; Settings{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/faculty_hub.css') }}">
+
+<div class="fh-shell">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+    <div class="fh-alert {{ 'err' if cat == 'err' else 'ok' }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {# ── Institutional Summary Hero ── #}
+  <section class="fh-card">
+    <div class="fh-profile-hero">
+      <div class="fh-profile-id">
+        <div class="fh-avatar-lg">{{ (user.get('name') or user.get('email') or 'F')[0]|upper }}</div>
+        <div>
+          <h2 style="margin:0;font-family:var(--font-display);font-size:20px;color:var(--ink)">{{ user.get('name') or user.get('email') }}</h2>
+          <p class="fh-sub">
+            {{ profile.designation or (user.get('role')|replace('_', ' ')|title) }}
+            {% if dept %} · {{ dept.name }}{% endif %}
+            {% if user.get('reg_no') or user.get('employee_id') %} · ID: <code>{{ user.get('employee_id') or user.get('reg_no') }}</code>{% endif %}
+          </p>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        {% set av = profile.availability_status %}
+        <span class="fh-badge {{ 'ok' if av == 'available' else ('warn' if av in ('in_class','busy') else 'danger') }}">
+          {{ dict(availability_options).get(av, 'Available') }}
+        </span>
+        {% if hod and hod._id != user._id %}
+        <span class="fh-badge">Reporting HOD: {{ hod.name }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="fh-grid-2">
+    {# ── Editable Faculty Profile & Notification Preferences ── #}
+    <form class="fh-card fh-form" method="post" action="{{ url_for('faculty_profile.save_profile') }}">
+      <div class="fh-card-head">
+        <div>
+          <h3>Faculty Details &amp; Preferences</h3>
+          <p class="fh-sub">Your cabin, specialization, availability &amp; alert toggles.</p>
+        </div>
+      </div>
+
+      <div class="fh-grid-2">
+        <div class="fh-field">
+          <label for="fpDesig">Designation</label>
+          <input id="fpDesig" name="designation" value="{{ profile.designation }}" placeholder="e.g. Assistant Professor">
+        </div>
+        <div class="fh-field">
+          <label for="fpPhone">Phone Number</label>
+          <input id="fpPhone" name="phone" value="{{ profile.phone }}" placeholder="+91 98765 43210">
+        </div>
+      </div>
+
+      <div class="fh-grid-2">
+        <div class="fh-field">
+          <label for="fpCabin">Office / Cabin Room</label>
+          <input id="fpCabin" name="cabin_room" list="fpRoomsList" value="{{ profile.cabin_room }}" placeholder="e.g. CS Faculty Room 204">
+          <datalist id="fpRoomsList">
+            {% for r in rooms %}
+            <option value="{{ r.name }}{% if r.building %} ({{ r.building }}){% endif %}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="fh-field">
+          <label for="fpAvail">Current Availability</label>
+          <select id="fpAvail" name="availability_status">
+            {% for val, lbl in availability_options %}
+            <option value="{{ val }}" {{ 'selected' if profile.availability_status == val else '' }}>{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="fh-grid-2">
+        <div class="fh-field">
+          <label for="fpQual">Qualification</label>
+          <input id="fpQual" name="qualification" value="{{ profile.qualification }}" placeholder="e.g. Ph.D. in AI, M.Tech">
+        </div>
+        <div class="fh-field">
+          <label for="fpSpec">Specialization</label>
+          <input id="fpSpec" name="specialization" value="{{ profile.specialization }}" placeholder="e.g. Machine Learning, DBMS">
+        </div>
+      </div>
+
+      <div class="fh-field">
+        <label for="fpBio">Short Bio</label>
+        <textarea id="fpBio" name="bio" rows="3" placeholder="Office hours, research interests, or student guidance note…">{{ profile.bio }}</textarea>
+      </div>
+
+      <div class="fh-field">
+        <label>Notification Preferences</label>
+        <label class="fh-toggle-row">
+          <span>Student Gate Pass approvals</span>
+          <input type="checkbox" name="pref_gate_pass" {{ 'checked' if profile.notif_prefs.gate_pass_alerts else '' }}>
+        </label>
+        <label class="fh-toggle-row">
+          <span>Campus Connect announcements &amp; mentions</span>
+          <input type="checkbox" name="pref_campus_connect" {{ 'checked' if profile.notif_prefs.campus_connect_alerts else '' }}>
+        </label>
+        <label class="fh-toggle-row">
+          <span>Leave &amp; Permission status updates</span>
+          <input type="checkbox" name="pref_leave" {{ 'checked' if profile.notif_prefs.leave_updates else '' }}>
+        </label>
+        <label class="fh-toggle-row">
+          <span>Class substitution / handover requests</span>
+          <input type="checkbox" name="pref_sub" {{ 'checked' if profile.notif_prefs.substitution_requests else '' }}>
+        </label>
+        <label class="fh-toggle-row">
+          <span>Daily attendance check-in reminder</span>
+          <input type="checkbox" name="pref_attendance" {{ 'checked' if profile.notif_prefs.attendance_reminders else '' }}>
+        </label>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end">
+        <button type="submit" class="fh-btn">Save Profile &amp; Preferences</button>
+      </div>
+    </form>
+
+    {# ── Security & Appearance ── #}
+    <div style="display:grid;gap:16px">
+      <section class="fh-card">
+        <div class="fh-card-head">
+          <div>
+            <h3>Institutional Record</h3>
+            <p class="fh-sub">Managed by COREX Super Admin.</p>
+          </div>
+        </div>
+        <div class="fh-list">
+          <div class="fh-row-card">
+            <div class="fh-row-main"><small>Email</small><strong>{{ user.get('email') }}</strong></div>
+          </div>
+          <div class="fh-row-card">
+            <div class="fh-row-main"><small>Role</small><strong>{{ user.get('role')|replace('_', ' ')|title }}</strong></div>
+          </div>
+          <div class="fh-row-card">
+            <div class="fh-row-main"><small>Department</small><strong>{{ dept.name if dept else 'Institutional / All' }}</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="fh-card">
+        <div class="fh-card-head">
+          <div>
+            <h3>Appearance</h3>
+            <p class="fh-sub">Switch between Pearl Light &amp; Obsidian Dark.</p>
+          </div>
+          <button type="button" class="fh-btn ghost sm" data-theme-toggle>Toggle Theme</button>
+        </div>
+      </section>
+
+      <form class="fh-card fh-form" method="post" action="{{ url_for('faculty_profile.change_password') }}">
+        <div class="fh-card-head">
+          <div>
+            <h3>Change Password</h3>
+            <p class="fh-sub">Use at least 8 characters.</p>
+          </div>
+        </div>
+        <div class="fh-field">
+          <label for="fpCurPw">Current Password</label>
+          <input id="fpCurPw" type="password" name="current_password" required>
+        </div>
+        <div class="fh-field">
+          <label for="fpNewPw">New Password</label>
+          <input id="fpNewPw" type="password" name="new_password" minlength="8" required>
+        </div>
+        <div class="fh-field">
+          <label for="fpConPw">Confirm New Password</label>
+          <input id="fpConPw" type="password" name="confirm_password" minlength="8" required>
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button type="submit" class="fh-btn ghost">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

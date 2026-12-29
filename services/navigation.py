@@ -14,6 +14,13 @@ MENU = [
         "description": "Your modules and today's activity.",
     },
     {
+        "label": "Campus Connect",
+        "endpoint": "campus_connect.index",
+        "icon": "CC",
+        "roles": ALL_ROLES,
+        "description": "College-wide announcements, events, and community feed.",
+    },
+    {
         "label": "Latecomer Management",
         "endpoint": "latecomers.list_latecomers",
         "icon": "LT",
@@ -47,6 +54,27 @@ MENU = [
         "icon": "GP",
         "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, STUDENT),
         "description": "Request gate passes, approve them, and verify entry and exit.",
+    },
+    {
+        "label": "Faculty Attendance",
+        "endpoint": "faculty_attendance.index",
+        "icon": "FA",
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF),
+        "description": "Daily check-in, monthly attendance register, and department presence.",
+    },
+    {
+        "label": "Leave & Permission",
+        "endpoint": "faculty_leave.index",
+        "icon": "LV",
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF),
+        "description": "Apply for leave or short permission, assign substitutes, and approve requests.",
+    },
+    {
+        "label": "Profile & Settings",
+        "endpoint": "faculty_profile.index",
+        "icon": "PS",
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF),
+        "description": "Manage your faculty profile, cabin, availability, password, and preferences.",
     },
     {
         "label": "Gate Scan",

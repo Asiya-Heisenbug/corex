@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Campus Connect{% endblock %}
+
+{% block page_heading %}Campus Connect{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/campus_connect.css') }}">
+
+{# ── Full-Screen Connecting Animation (3-Person Group Hug · 5s) ── #}
+<div class="cc-splash" id="ccSplash" aria-live="polite">
+  <div class="cc-splash-nodes">
+    <span class="cc-splash-ring"></span>
+    <span class="cc-splash-ring r2"></span>
+    <div class="cc-hug-stage" aria-hidden="true">
+      <span class="cc-hug-warmth"></span>
+      <span class="cc-hug-glow"></span>
+      <!-- Left person -->
+      <svg class="cc-hug-person cc-hug-left" viewBox="0 0 64 76" fill="none">
+        <circle cx="26" cy="20" r="8.5" fill="currentColor"/>
+        <path d="M12 60c0-10.5 6-18 14-18 5 0 9 2.5 12.5 6.5l8 5a3.3 3.3 0 0 1-3.5 5.5L35 53.5V64H12v-4Z" fill="currentColor"/>
+      </svg>
+      <!-- Center person -->
+      <svg class="cc-hug-person cc-hug-center" viewBox="0 0 64 76" fill="none">
+        <circle cx="32" cy="17" r="9.5" fill="currentColor"/>
+        <path d="M16 62c0-11.5 7-19.5 16-19.5s16 8 16 19.5v3H16v-3Z" fill="currentColor"/>
+      </svg>
+      <!-- Right person -->
+      <svg class="cc-hug-person cc-hug-right" viewBox="0 0 64 76" fill="none">
+        <circle cx="38" cy="20" r="8.5" fill="currentColor"/>
+        <path d="M52 60c0-10.5-6-18-14-18-5 0-9 2.5-12.5 6.5l-8 5a3.3 3.3 0 0 0 3.5 5.5L29 53.5V64h23v-4Z" fill="currentColor"/>
+      </svg>
+    </div>
+  </div>
+  <div class="cc-splash-copy">
+    <strong>Connecting to Campus Connect</strong>
+    <span>Bringing your campus community together…</span>
+  </div>
+  <div class="cc-splash-bar"><div class="cc-splash-fill"></div></div>
+</div>
+
+<div class="cc-shell" id="campusConnectApp" data-initial-post="{{ initial_post_id }}" data-initial-view="{{ initial_view }}">
+
+  {# ── Single Unified Workspace Bar (Zero Clutter) ── #}
+  <section class="cc-workspace-bar">
+    <div class="cc-bar-left">
+      <nav class="cc-nav-tabs" id="ccNavTabs" aria-label="Campus Connect sections">
+        <button type="button" class="cc-nav-tab on" data-nav="feed">Feed</button>
+        {% if perms.create_post or perms.create_announcement %}
+        <button type="button" class="cc-nav-tab" data-nav="my-posts">My Posts</button>
+        {% endif %}
+        <button type="button" class="cc-nav-tab" data-nav="saved">Saved</button>
+        <button type="button" class="cc-nav-tab" data-nav="notifications">Alerts</button>
+        {% if perms.moderate_posts %}
+        <button type="button" class="cc-nav-tab" data-nav="moderation">Moderation</button>
+        {% endif %}
+        {% if perms.manage_settings %}
+        <button type="button" class="cc-nav-tab" data-nav="settings">Settings</button>
+        {% endif %}
+      </nav>
+    </div>
+
+    <div class="cc-bar-right">
+      <div class="cc-search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input class="cc-search-input" id="ccSearchInput" type="search" placeholder="Search posts, #tags…">
+      </div>
+      <button class="cc-icon-btn" id="ccNotifBtn" type="button" title="Campus Connect Notifications" aria-label="Notifications">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg>
+        <span class="cc-badge-dot" id="ccNotifCount" hidden>0</span>
+      </button>
+      {% if perms.create_announcement %}
+      <button class="cc-btn gold" id="ccNewAnnBtn" type="button">+ Announcement</button>
+      {% endif %}
+      {% if perms.create_post %}
+      <button class="cc-btn" id="ccNewPostBtn" type="button">+ New Post</button>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ── Main Dynamic Workspace ── #}
+  <div id="ccMainView">
+    <div class="cc-layout">
+      <div class="cc-feed-col">
+        <div class="cc-filter-bar">
+          <div class="cc-filter-strip" id="ccFeedFilters">
+            <button type="button" class="cc-chip on" data-filter="for_you">For You</button>
+            <button type="button" class="cc-chip" data-filter="latest">Latest</button>
+            <button type="button" class="cc-chip" data-filter="announcements">Announcements</button>
+            <button type="button" class="cc-chip" data-filter="events">Events</button>
+            <button type="button" class="cc-chip" data-filter="academic">Academic</button>
+            {% if user.get('department_id') %}
+            <button type="button" class="cc-chip" data-filter="department">My Department</button>
+            <button type="button" class="cc-chip" data-filter="class">My Class</button>
+            {% endif %}
+          </div>
+          <select id="ccCategoryFilter" class="cc-cat-select" aria-label="Filter by category">
+            <option value="">All categories</option>
+            {% for cat in settings.categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div id="ccActiveTagBanner" class="cc-card" hidden style="padding:10px 14px;display:flex;align-items:center;justify-content:space-between">
+          <span style="font-size:13px">Filtering by <strong id="ccActiveTagLabel"></strong></span>
+          <button type="button" class="cc-btn ghost sm" id="ccClearTagBtn">Clear</button>
+        </div>
+        <div id="ccFeedList" style="display:grid;gap:14px"></div>
+        <div style="text-align:center">
+          <button type="button" class="cc-btn ghost" id="ccLoadMoreBtn" hidden>Load more posts</button>
+        </div>
+      </div>
+
+      <aside class="cc-aside-col" id="ccHighlightsCol">
+        <section class="cc-card">
+          <h3>Important Announcements</h3>
+          <div id="ccPinnedAnnList" style="display:grid;gap:8px;font-size:13px"></div>
+        </section>
+        <section class="cc-card">
+          <h3>Upcoming Events <a href="{{ url_for('events.list_events') }}" style="font-size:12px;font-weight:600;text-decoration:underline">View all</a></h3>
+          <div id="ccUpcomingEventsList" style="display:grid;gap:8px;font-size:13px"></div>
+        </section>
+        <section class="cc-card">
+          <h3>Popular Tags</h3>
+          <div id="ccPopularTags" class="cc-tags"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+
+{# ── Composer Modal (Full-screen on Mobile) ── #}
+<dialog class="cc-dialog" id="ccComposerModal">
+  <div class="cc-dialog-head">
+    <h2 id="ccComposerTitle">Create Post</h2>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button type="button" class="cc-btn ghost sm" id="ccPreviewPostBtn">Preview</button>
+      <button type="button" class="cc-btn ghost sm" id="ccComposerClose">✕</button>
+    </div>
+  </div>
+  <form id="ccComposerForm">
+    <input type="hidden" id="ccEditPostId">
+    <div class="cc-dialog-body">
+      <div class="cc-grid-2">
+        <div class="cc-field">
+          <label for="ccPostType">Mode</label>
+          <select id="ccPostType">
+            {% if perms.create_post %}<option value="POST">Post</option>{% endif %}
+            {% if perms.create_announcement %}<option value="ANNOUNCEMENT">Announcement</option>{% endif %}
+          </select>
+        </div>
+        <div class="cc-field">
+          <label for="ccPostCategory">Category</label>
+          <select id="ccPostCategory">
+            {% for cat in settings.categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="cc-field">
+        <label for="ccPostTitle">Title <span id="ccTitleReqHint" style="color:var(--muted)">(optional for posts, required for announcements)</span></label>
+        <input id="ccPostTitle" maxlength="180" placeholder="e.g. Semester Examination Schedule Released">
+      </div>
+
+      <div id="ccAnnouncementOpts" class="cc-grid-2" hidden>
+        <div class="cc-field">
+          <label for="ccPostPriority">Priority</label>
+          <select id="ccPostPriority">
+            <option value="NORMAL">Normal</option>
+            <option value="IMPORTANT">Important</option>
+            <option value="URGENT">Urgent</option>
+            <option value="CRITICAL">Critical</option>
+          </select>
+        </div>
+        <div class="cc-field">
+          <label for="ccPostExpires">Expiry date (optional)</label>
+          <input id="ccPostExpires" type="datetime-local">
+        </div>
+        {% if perms.pin_post %}
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer">
+          <input type="checkbox" id="ccPostPinned"> Pin to top of feed
+        </label>
+        {% endif %}
+      </div>
+
+      {# Word-Style Rich Text Editor #}
+      <div class="cc-field">
+        <label>Content *</label>
+        <div class="cc-rte-wrap">
+          <div class="cc-rte-toolbar" id="ccRteToolbar">
+            <select class="cc-rte-select" id="ccRteBlockSelect" aria-label="Text style">
+              <option value="P">Normal</option>
+              <option value="H1">Heading 1</option>
+              <option value="H2">Heading 2</option>
+              <option value="H3">Heading 3</option>
+              <option value="BLOCKQUOTE">Quote</option>
+            </select>
+            <select class="cc-rte-select" id="ccRteSizeSelect" aria-label="Font size">
+              <option value="3">Size: Normal</option>
+              <option value="2">Small</option>
+              <option value="4">Medium</option>
+              <option value="5">Large</option>
+              <option value="6">Title</option>
+            </select>
+            <span class="cc-rte-sep" aria-hidden="true"></span>
+            <button type="button" class="cc-rte-btn" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+            <button type="button" class="cc-rte-btn" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+            <button type="button" class="cc-rte-btn" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+            <button type="button" class="cc-rte-btn" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+            <button type="button" class="cc-rte-btn" data-action="highlight" title="Highlight text">🖍</button>
+            <span class="cc-rte-sep" aria-hidden="true"></span>
+            <button type="button" class="cc-rte-btn" data-cmd="insertUnorderedList" title="Bullet list">• List</button>
+            <button type="button" class="cc-rte-btn" data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+            <button type="button" class="cc-rte-btn" data-cmd="justifyLeft" title="Align left">≡L</button>
+            <button type="button" class="cc-rte-btn" data-cmd="justifyCenter" title="Align center">≡C</button>
+            <button type="button" class="cc-rte-btn" data-cmd="justifyRight" title="Align right">≡R</button>
+            <span class="cc-rte-sep" aria-hidden="true"></span>
+            <button type="button" class="cc-rte-btn" data-action="link" title="Insert hyperlink">🔗</button>
+            <button type="button" class="cc-rte-btn" data-action="table" title="Insert table">⊞ Table</button>
+            <button type="button" class="cc-rte-btn" data-cmd="insertHorizontalRule" title="Horizontal line">—</button>
+            <button type="button" class="cc-rte-btn" data-action="code" title="Inline code">&lt;/&gt;</button>
+            <span class="cc-rte-sep" aria-hidden="true"></span>
+            <button type="button" class="cc-rte-btn" data-cmd="undo" title="Undo">↶</button>
+            <button type="button" class="cc-rte-btn" data-cmd="redo" title="Redo">↷</button>
+            <button type="button" class="cc-rte-btn" data-cmd="removeFormat" title="Clear formatting">✕Fmt</button>
+          </div>
+          <div class="cc-rte-linkbar" id="ccRteLinkBar" hidden>
+            <input type="url" id="ccRteLinkUrl" placeholder="Paste link URL (https://…)">
+            <button type="button" class="cc-btn sm" id="ccRteLinkApply">Insert</button>
+            <button type="button" class="cc-btn ghost sm" id="ccRteLinkCancel">Cancel</button>
+          </div>
+          <div class="cc-rte-tablebar" id="ccRteTableBar" hidden>
+            <label>Rows <input type="number" id="ccRteTableRows" min="1" max="15" value="3"></label>
+            <label>Cols <input type="number" id="ccRteTableCols" min="1" max="8" value="3"></label>
+            <label class="cc-rte-check"><input type="checkbox" id="ccRteTableHeader" checked> Header row</label>
+            <button type="button" class="cc-btn sm" id="ccRteTableApply">Insert Table</button>
+            <span class="cc-rte-table-ctx" id="ccRteTableCtx" hidden>
+              <button type="button" class="cc-btn ghost sm" id="ccRteTableAddRow">+ Row</button>
+              <button type="button" class="cc-btn ghost sm" id="ccRteTableAddCol">+ Col</button>
+              <button type="button" class="cc-btn danger sm" id="ccRteTableDel">Delete Table</button>
+            </span>
+            <button type="button" class="cc-btn ghost sm" id="ccRteTableCancel">Close</button>
+          </div>
+          <div class="cc-rte-editor" id="ccRteEditor" contenteditable="true" data-placeholder="Select any text to format it like Word — headings, bold, lists, links, tables…"></div>
+          <div class="cc-rte-footer">
+            <span>Tip: Select any line or phrase and click toolbar styles to format</span>
+            <span id="ccRteWordCount">0 words · 0 chars</span>
+          </div>
+        </div>
+      </div>
+
+      {# Media & Photo Ratio #}
+      {% if perms.upload_attachments %}
+      <div class="cc-field">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <label>Media &amp; Attachments</label>
+          <div style="display:flex;align-items:center;gap:6px;font-size:12px">
+            <span style="color:var(--muted)">Photo ratio:</span>
+            <select id="ccPhotoRatio" style="width:auto;padding:4px 8px;font-size:12px">
+              <option value="original">Original</option>
+              <option value="1:1">1:1 Square</option>
+              <option value="4:5">4:5 Portrait</option>
+              <option value="16:9">16:9 Wide</option>
+            </select>
+          </div>
+        </div>
+        <div class="cc-dropzone" id="ccDropzone">
+          Drag &amp; drop images, PDFs, Office docs or click to select
+          <input type="file" id="ccFileInput" multiple accept="image/*,video/mp4,video/webm,.pdf,.docx,.xlsx,.pptx,.txt" hidden>
+        </div>
+        <div id="ccUploadProgress" style="font-size:12px;color:var(--muted)"></div>
+        <div class="cc-upload-grid" id="ccUploadGrid"></div>
+        <div id="ccUploadDocs" style="display:grid;gap:6px"></div>
+      </div>
+      {% endif %}
+
+      {# Tags & Event Link #}
+      <div class="cc-grid-2">
+        <div class="cc-field">
+          <label for="ccTagInput">Tags / #Hashtags (comma-separated)</label>
+          <input id="ccTagInput" placeholder="e.g. Examination, ComputerScience">
+        </div>
+        <div class="cc-field">
+          <label for="ccEventLinkSelect">Link Approved COREX Event (optional)</label>
+          <select id="ccEventLinkSelect"><option value="">None</option></select>
+        </div>
+      </div>
+
+      {# Target Audience Selector #}
+      <div class="cc-field">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <label>Target Audience</label>
+          <span id="ccAudienceEstimate" style="font-size:12px;font-weight:700;color:var(--ink)">Estimating…</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          {% if perms.target_all_campus %}
+          <label class="cc-chip"><input type="radio" name="ccAudType" value="all"> Everyone / All Campus</label>
+          {% endif %}
+          <label class="cc-chip"><input type="radio" name="ccAudType" value="selected" checked> Selected Audience</label>
+        </div>
+        <div id="ccAudienceBox">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
+            <input id="ccAudSearch" type="search" placeholder="Search departments, years, roles…" style="flex:1;min-width:160px">
+            <button type="button" class="cc-btn ghost sm" id="ccAudExpandAll">Expand all</button>
+            <button type="button" class="cc-btn ghost sm" id="ccAudCollapseAll">Collapse all</button>
+            <button type="button" class="cc-btn ghost sm" id="ccAudClear">Clear</button>
+          </div>
+          <div class="cc-aud-tree" id="ccAudienceTree">Loading hierarchy…</div>
+          <div id="ccAudChips" class="cc-tags" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      {% if perms.schedule_post %}
+      <div class="cc-field">
+        <label for="ccScheduleAt">Schedule publication (optional — leave blank to publish now)</label>
+        <input id="ccScheduleAt" type="datetime-local">
+      </div>
+      {% endif %}
+      <div id="ccComposerMsg" class="cc-error-banner" hidden></div>
+    </div>
+    <div class="cc-dialog-foot">
+      <button type="button" class="cc-btn ghost" id="ccSaveDraftBtn">Save Draft</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="cc-btn ghost" id="ccComposerCancel">Cancel</button>
+        <button type="submit" class="cc-btn" id="ccPublishBtn">Publish</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+{# ── Blurred Publishing Loading → Tick Overlay ── #}
+<div class="cc-pub-overlay" id="ccPublishOverlay" hidden aria-live="assertive">
+  <div class="cc-pub-card" id="ccPubCard">
+    <div class="cc-pub-visual">
+      <div class="cc-pub-grid" id="ccPubGrid" aria-hidden="true">
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+        <span></span><span></span><span></span>
+      </div>
+      <div class="cc-pub-tick" id="ccPubTick" hidden aria-hidden="true">
+        <svg viewBox="0 0 52 52" fill="none">
+          <circle class="cc-tick-circle" cx="26" cy="26" r="23" stroke="currentColor" stroke-width="3"/>
+          <path class="cc-tick-path" d="M15 27l7.5 7.5L37 19" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+    <strong id="ccPubTitle">Publishing your post…</strong>
+    <span id="ccPubSub">Delivering to your selected campus audience</span>
+  </div>
+</div>
+
+{# ── Preview Modal ── #}
+<dialog class="cc-dialog" id="ccPreviewModal">
+  <div class="cc-dialog-head">
+    <h2>Post Preview</h2>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button type="button" class="cc-btn ghost sm" id="ccPreviewDesktop">Desktop</button>
+      <button type="button" class="cc-btn ghost sm" id="ccPreviewMobile">Mobile</button>
+      <button type="button" class="cc-btn ghost sm" id="ccPreviewClose">✕</button>
+    </div>
+  </div>
+  <div class="cc-dialog-body" id="ccPreviewBody" style="background:var(--bg)"></div>
+</dialog>
+
+{# ── Comments / Likes / Viewers / Report Dialog ── #}
+<dialog class="cc-dialog" id="ccSheetModal" style="width:min(560px,calc(100vw - 24px))">
+  <div class="cc-dialog-head">
+    <h2 id="ccSheetTitle">Details</h2>
+    <button type="button" class="cc-btn ghost sm" id="ccSheetClose">✕</button>
+  </div>
+  <div class="cc-dialog-body" id="ccSheetBody"></div>
+</dialog>
+
+{# ── Full-screen Image Lightbox ── #}
+<div class="cc-lightbox" id="ccLightbox" hidden>
+  <button type="button" class="cc-lightbox-close" id="ccLightboxClose" aria-label="Close image">✕</button>
+  <img id="ccLightboxImg" alt="Full size attachment">
+</div>
+
+<script type="application/json" id="ccBootstrapData">
+{{ {
+  "user_id": user._id|string,
+  "role": user.role,
+  "perms": perms,
+  "settings": settings,
+  "all_roles": all_roles,
+  "role_labels": role_labels,
+  "role_permissions": role_permissions,
+  "report_reasons": report_reasons
+}|tojson }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/campus_connect.js') }}"></script>
+{% endblock %}

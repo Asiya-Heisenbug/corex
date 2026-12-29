@@ -8,74 +8,263 @@
 <style>
   [hidden] { display: none !important; }
   .hb { display: grid; gap: 18px; }
-  .hb-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-  .hb-tab { border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 9px 18px; border-radius: 999px; font-weight: 600; cursor: pointer; transition: all .2s var(--ease-out); }
-  .hb-tab:hover { border-color: var(--ink); transform: translateY(-1px); }
+  .hb-header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .hb-tabs { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex: 1; min-width: 0; }
+  .hb-tabs::-webkit-scrollbar { display: none; }
+  .hb-tab { flex: 0 0 auto; border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all .18s var(--ease-out); }
+  .hb-tab:hover { border-color: var(--ink); color: var(--ink); }
   .hb-tab.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  .hb-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
-  .hb-stack { display: grid; gap: 18px; align-content: start; min-width: 0; }
-  .hb-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); min-width: 0; }
-  .hb-card h2 { font-size: 16px; margin: 0 0 12px; color: var(--ink); }
-  .hb-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 12px; }
+
+  .hb-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+  .hb-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .hb-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); min-width: 0; }
+  .hb-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .hb-card h2 { font-size: 15.5px; font-weight: 700; margin: 0; color: var(--ink); letter-spacing: -0.015em; }
   .hb-muted { color: var(--muted); font-size: 13px; }
-  .hb-stat { font-weight: 700; color: var(--ink); }
-  .hb-dates { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
-  .hb-date { flex: 0 0 64px; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink); border-radius: 14px; padding: 9px 4px; cursor: pointer; text-align: center; display: grid; gap: 2px; transition: all .2s var(--ease-out); }
-  .hb-date b { font-size: 18px; font-family: var(--font-display); }
-  .hb-date.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  .hb-chip { border: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink); border-radius: 999px; padding: 7px 14px; cursor: pointer; transition: all .18s ease; }
-  .hb-chip.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  .hb-chip:disabled { opacity: .4; cursor: not-allowed; }
-  .hb-btn { background: var(--ink); color: var(--on-ink); border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 600; cursor: pointer; transition: all .2s var(--ease-out); }
-  .hb-btn:hover { background: var(--primary-hover); color: var(--on-ink); transform: translateY(-1px); }
+  .hb-small { font-size: 12px; }
+
+  .hb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--ink); color: var(--on-ink); border: 1px solid var(--ink); border-radius: 999px; padding: 9px 18px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity .15s, transform .15s; }
+  .hb-btn:hover { opacity: .88; transform: translateY(-1px); }
   .hb-btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong); }
-  .hb-btn.ghost:hover { border-color: var(--ink); color: var(--ink); }
+  .hb-btn.ghost:hover { border-color: var(--ink); background: var(--surface-subtle); }
   .hb-btn.danger { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
-  .hb-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
-  .hb-legend { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  .hb-key { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: middle; border-radius: 3px; }
-  .hb-stage { margin: 14px auto; text-align: center; background: var(--ink); color: var(--on-ink); border-radius: 999px; padding: 7px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; font-weight: 500; width: 70%; }
-  .hb-seats { display: grid; grid-template-columns: repeat(var(--cols, 14), minmax(0, 1fr)); gap: 4px; max-height: 340px; overflow: auto; }
-  .hb-seat { height: 12px; border-radius: 3px; background: var(--surface-muted); }
-  .hb-seat.available { background: var(--ink); }
-  .hb-seat.booked { background: var(--danger); }
-  .hb-seat.mine { background: var(--ok); }
-  .hb-hero { width: 100%; height: 170px; object-fit: cover; border-radius: 14px; margin-bottom: 10px; background: var(--surface-muted); filter: grayscale(20%); }
-  .hb-facilities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .hb-facilities span { border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 12px; background: var(--surface-subtle); color: var(--text-secondary); }
-  .hb-field { display: grid; gap: 6px; margin: 10px 0; }
-  .hb-field input, .hb-field textarea { border: 1px solid var(--border-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-subtle); color: var(--ink); font: inherit; outline: none; }
-  .hb-field input:focus, .hb-field textarea:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .hb-hall { display: grid; gap: 2px; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; transition: all .18s var(--ease-out); }
-  .hb-hall.on { border-color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm); }
-  .hb-hall:disabled { opacity: .5; cursor: not-allowed; }
-  .hb-hall em { font-style: normal; font-size: 12px; font-weight: 600; }
-  .hb-hall em.ok { color: var(--ok); }
-  .hb-hall em.no { color: var(--danger); }
-  .hb-item { border: 1px solid var(--border); background: var(--surface-subtle); border-radius: 14px; padding: 14px; margin-bottom: 10px; display: grid; gap: 6px; }
-  .hb-item small { color: var(--muted); }
-  .hb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-  .hb-msg { padding: 11px 14px; border-radius: 12px; background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); margin: 8px 0; }
+  .hb-btn.sm { padding: 6px 12px; font-size: 12px; }
+  .hb-btn:disabled { opacity: .42; cursor: not-allowed; transform: none; }
+
+  /* Clean date strip — zero ugly scrollbar! */
+  .hb-date-bar { display: flex; align-items: center; gap: 8px; }
+  .hb-dates { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex: 1; min-width: 0; }
+  .hb-dates::-webkit-scrollbar { display: none; }
+  .hb-date { flex: 0 0 58px; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink); border-radius: 14px; padding: 9px 4px; cursor: pointer; text-align: center; display: grid; gap: 1px; transition: all .16s ease; }
+  .hb-date span { font-size: 10.5px; color: var(--muted); font-weight: 500; text-transform: uppercase; }
+  .hb-date b { font-size: 18px; font-family: var(--font-display); line-height: 1.2; }
+  .hb-date:hover { border-color: var(--ink); }
+  .hb-date.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .hb-date.on span { color: inherit; opacity: .78; }
+  .hb-nav-circle { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font-size: 17px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .hb-nav-circle:hover:not(:disabled) { border-color: var(--ink); }
+  .hb-nav-circle:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* Session pills */
+  .hb-sessions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .hb-session-pill { border: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink); border-radius: 12px; padding: 9px 10px; cursor: pointer; text-align: left; display: grid; gap: 2px; transition: all .15s ease; }
+  .hb-session-pill strong { font-size: 12.5px; font-weight: 650; }
+  .hb-session-pill small { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+  .hb-session-pill:hover:not(:disabled) { border-color: var(--ink); }
+  .hb-session-pill.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .hb-session-pill.on small { color: inherit; opacity: .78; }
+  .hb-session-pill:disabled { opacity: .38; cursor: not-allowed; }
+
+  /* Dynamic Hall Hero Card */
+  .hb-hero-card { padding: 0; overflow: hidden; }
+  .hb-hero-wrap { position: relative; width: 100%; height: 240px; background: var(--surface-muted); overflow: hidden; }
+  .hb-hero-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .25s ease, transform .35s ease; }
+  .hb-hero-img.is-swapping { opacity: 0.35; }
+  .hb-hero-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.10) 0%, rgba(0,0,0,.20) 45%, rgba(0,0,0,.78) 100%); pointer-events: none; }
+  .hb-hero-badges { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hb-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 650; padding: 4px 10px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .hb-pill.glass { background: rgba(15,15,18,.68); color: #FAFAFA; border: 1px solid rgba(255,255,255,.18); }
+  .hb-pill.ok { background: rgba(16,185,129,.90); color: #FFFFFF; }
+  .hb-pill.busy { background: rgba(239,68,68,.90); color: #FFFFFF; }
+  .hb-hero-caption { position: absolute; bottom: 14px; left: 18px; right: 18px; color: #FFFFFF; }
+  .hb-hero-caption h2 { color: #FFFFFF; font-size: clamp(20px, 2.2vw, 25px); margin: 0 0 3px; text-shadow: 0 2px 10px rgba(0,0,0,.45); }
+  .hb-hero-caption p { margin: 0; font-size: 13px; color: rgba(255,255,255,.86); }
+  .hb-hero-body { padding: 18px 20px 20px; display: grid; gap: 16px; }
+  .hb-desc { margin: 0; font-size: 13.5px; color: var(--text-secondary); line-height: 1.55; }
+
+  /* Capacity fit meter */
+  .hb-fit { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; display: grid; gap: 7px; }
+  .hb-fit-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; }
+  .hb-fit-top strong { color: var(--ink); }
+  .hb-fit-track { height: 7px; background: var(--surface-muted); border-radius: 999px; overflow: hidden; }
+  .hb-fit-fill { height: 100%; border-radius: 999px; background: var(--ok); transition: width .25s ease, background .2s; }
+  .hb-fit-fill.tight { background: var(--warn); }
+  .hb-fit-fill.over { background: var(--danger); }
+  .hb-fit-note { font-size: 11.5px; color: var(--muted); }
+  .hb-fit-note.over { color: var(--danger); font-weight: 600; }
+
+  /* Facilities chips */
+  .hb-facilities { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hb-facilities span { border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 500; background: var(--surface-subtle); color: var(--text-secondary); }
+
+  /* Live Day Schedule (replaces fake non-interactive seat map!) */
+  .hb-schedule { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .hb-slot { border: 1px solid var(--border); background: var(--surface-subtle); border-radius: 14px; padding: 13px; display: grid; gap: 6px; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; color: var(--ink); }
+  .hb-slot:hover:not(:disabled) { border-color: var(--ink); transform: translateY(-1px); }
+  .hb-slot.is-selected { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent-soft); background: var(--surface); }
+  .hb-slot.is-booked { border-color: var(--danger-border); background: var(--danger-bg); }
+  .hb-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .hb-slot-head strong { font-size: 13px; }
+  .hb-slot-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+  .hb-slot.is-booked .hb-slot-dot { background: var(--danger); }
+  .hb-slot-time { font-size: 11.5px; font-family: var(--font-mono); color: var(--muted); }
+  .hb-slot-status { font-size: 12px; font-weight: 600; color: var(--ok); }
+  .hb-slot.is-booked .hb-slot-status { color: var(--danger); }
+
+  /* Right sidebar: Recommended + Browse Halls */
+  .hb-field { display: grid; gap: 5px; margin: 10px 0; }
+  .hb-field label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .hb-field input, .hb-field select, .hb-field textarea { border: 1px solid var(--border-strong); border-radius: 11px; padding: 9px 12px; background: var(--surface-subtle); color: var(--ink); font: inherit; font-size: 13.5px; outline: none; width: 100%; box-sizing: border-box; }
+  .hb-field input:focus, .hb-field select:focus, .hb-field textarea:focus { border-color: var(--ink); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .hb-filter-bar { display: grid; gap: 8px; margin-bottom: 10px; }
+  .hb-search-input { border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 11px; background: var(--surface-subtle); color: var(--ink); font: inherit; font-size: 13px; width: 100%; box-sizing: border-box; }
+  .hb-type-pills { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .hb-type-pills::-webkit-scrollbar { display: none; }
+  .hb-type-pill { flex: 0 0 auto; font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+  .hb-type-pill.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+
+  #hallList { display: grid; gap: 8px; max-height: 460px; overflow-y: auto; padding-right: 2px; }
+  .hb-hall-card { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 11px; align-items: center; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink); border-radius: 13px; padding: 8px; cursor: pointer; transition: all .15s ease; }
+  .hb-hall-card:hover { border-color: var(--ink); background: var(--surface); }
+  .hb-hall-card.on { border-color: var(--ink); background: var(--surface); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .hb-hall-thumb { width: 60px; height: 50px; border-radius: 9px; object-fit: cover; background: var(--surface-muted); display: block; }
+  .hb-hall-info { min-width: 0; display: grid; gap: 2px; }
+  .hb-hall-name { font-size: 13.5px; font-weight: 650; color: var(--ink); line-height: 1.25; overflow-wrap: break-word; }
+  .hb-hall-meta { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .hb-hall-state { font-size: 11px; font-weight: 700; }
+  .hb-hall-state.ok { color: var(--ok); }
+  .hb-hall-state.no { color: var(--danger); }
+
+  /* Request / Approval Cards */
+  .hb-item { border: 1px solid var(--border); background: var(--surface-subtle); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; display: grid; gap: 6px; }
+  .hb-item small { color: var(--muted); font-size: 12.5px; }
+  .hb-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .hb-msg { padding: 11px 14px; border-radius: 12px; background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); margin: 8px 0; font-size: 13px; }
   .hb-msg.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
-  .hb-empty { color: var(--muted); text-align: center; padding: 24px; }
-   #hallList { max-height: 420px; overflow-y: auto; padding-right: 4px; }
-  .hb-hall { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 6px; }
-  .hb-hall b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @media (max-width: 900px) { .hb-grid { grid-template-columns: 1fr; } }
+  .hb-empty { color: var(--muted); text-align: center; padding: 24px 14px; font-size: 13.5px; }
+
+  /* Admin Manage Halls Grid + Modal */
+  .hb-manage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .hb-manage-card { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+  .hb-manage-card img { width: 100%; height: 130px; object-fit: cover; background: var(--surface-muted); display: block; }
+  .hb-manage-body { padding: 14px; display: grid; gap: 6px; flex: 1; }
+  .hb-manage-body h3 { margin: 0; font-size: 15px; color: var(--ink); }
+  .hb-manage-foot { display: flex; gap: 6px; padding: 0 14px 14px; }
+
+  .hb-dialog { margin: auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 20px; width: min(560px, calc(100vw - 24px)); max-height: 90vh; overflow-y: auto; padding: 22px; color: var(--ink); box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+  .hb-dialog::backdrop { background: rgba(0,0,0,.52); backdrop-filter: blur(6px); }
+  .hb-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .hb-dialog-head h2 { margin: 0; font-size: 18px; }
+  .hb-form-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hb-fac-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .hb-fac-check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-subtle); cursor: pointer; }
+  .hb-fac-check input { width: auto; margin: 0; accent-color: var(--ink); }
+  .hb-photo-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+  .hb-photo-preset { border: 2px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; padding: 0; background: var(--surface-subtle); transition: border-color .15s; }
+  .hb-photo-preset img { width: 100%; height: 52px; object-fit: cover; display: block; }
+  .hb-photo-preset.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+  /* Responsive mobile polish */
+  @media (max-width: 960px) {
+    .hb-grid { grid-template-columns: 1fr; }
+    #hallList { max-height: 360px; }
+  }
+  @media (max-width: 640px) {
+    .hb-card { padding: 15px; border-radius: 16px; }
+    .hb-hero-wrap { height: 190px; }
+    .hb-hero-body { padding: 14px; }
+    .hb-sessions, .hb-schedule { grid-template-columns: 1fr; }
+    .hb-form-2 { grid-template-columns: 1fr; }
+    .hb-photo-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hb-header-row { align-items: stretch; }
+    #addHallTopBtn { width: 100%; }
+  }
 </style>
 
 <div class="hb">
-  <div class="hb-tabs" id="tabs"></div>
+  <div class="hb-header-row">
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <button class="hb-btn ghost sm" type="button" onclick="if(history.length>1){history.back();}else{location.assign('{{ url_for('dashboard') }}');}">← Back</button>
+      <a class="hb-btn ghost sm" href="{{ url_for('dashboard') }}" style="text-decoration:none">Dashboard</a>
+    </div>
+    <div class="hb-tabs" id="tabs"></div>
+    <button class="hb-btn" id="addHallTopBtn" type="button" hidden>+ Add Hall</button>
+  </div>
   <div id="view"></div>
 </div>
+
+{# Add / Edit Hall Modal (Super Admin & Campus Admin) #}
+<dialog class="hb-dialog" id="hallModal">
+  <div class="hb-dialog-head">
+    <h2 id="hallModalTitle">Add a new hall</h2>
+    <button class="hb-btn ghost sm" type="button" id="hallModalClose">✕</button>
+  </div>
+  <form id="hallModalForm">
+    <input type="hidden" id="hmId">
+    <div class="hb-form-2">
+      <div class="hb-field">
+        <label for="hmName">Hall name *</label>
+        <input id="hmName" required maxlength="120" placeholder="e.g. Ramanujan Seminar Hall">
+      </div>
+      <div class="hb-field">
+        <label for="hmType">Hall type *</label>
+        <select id="hmType">
+          <option value="seminar_hall">Seminar Hall</option>
+          <option value="auditorium">Auditorium</option>
+          <option value="workshop_hall">Workshop Hall</option>
+          <option value="conference_room">Conference Room</option>
+          <option value="lab">Lab / Studio</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="hb-form-2">
+      <div class="hb-field">
+        <label for="hmBlock">Building / Block *</label>
+        <select id="hmBlock"></select>
+      </div>
+      <div class="hb-field" id="hmNewBlockWrap" hidden>
+        <label for="hmNewBlock">New building / block name *</label>
+        <input id="hmNewBlock" maxlength="120" placeholder="e.g. Innovation Block">
+      </div>
+      <div class="hb-field">
+        <label for="hmFloor">Floor (optional)</label>
+        <input id="hmFloor" maxlength="60" placeholder="e.g. 2nd Floor">
+      </div>
+      <div class="hb-field">
+        <label for="hmCapacity">Seating capacity *</label>
+        <input id="hmCapacity" type="number" min="1" max="5000" required placeholder="e.g. 120">
+      </div>
+    </div>
+    <div class="hb-field">
+      <label>Amenities / Facilities</label>
+      <div class="hb-fac-checks" id="hmFacilities">
+        {% for fac in ['Projector','Sound system','Microphones','Air conditioning','Wi-Fi','Stage','Smart board','Video conferencing'] %}
+        <label class="hb-fac-check"><input type="checkbox" value="{{ fac }}">{{ fac }}</label>
+        {% endfor %}
+      </div>
+      <input id="hmExtraFacilities" placeholder="Extra facilities (comma-separated, optional)" style="margin-top:6px">
+    </div>
+    <div class="hb-field">
+      <label>Hall photo preset</label>
+      <div class="hb-photo-presets" id="hmPhotoPresets">
+        <button type="button" class="hb-photo-preset on" data-photo="/static/images/seminar-hall-1.jpg" title="Seminar Hall 1"><img src="/static/images/seminar-hall-1.jpg" alt="Seminar Hall 1"></button>
+        <button type="button" class="hb-photo-preset" data-photo="/static/images/seminar-hall-2.jpg" title="Seminar Hall 2"><img src="/static/images/seminar-hall-2.jpg" alt="Seminar Hall 2"></button>
+        <button type="button" class="hb-photo-preset" data-photo="/static/images/auditorium-1.jpg" title="Auditorium"><img src="/static/images/auditorium-1.jpg" alt="Auditorium"></button>
+        <button type="button" class="hb-photo-preset" data-photo="/static/images/sdnb-campus.jpg" title="Campus Venue"><img src="/static/images/sdnb-campus.jpg" alt="Campus Venue"></button>
+      </div>
+      <input id="hmPhotoUrl" placeholder="Or paste a custom image URL (https://…)" style="margin-top:6px">
+    </div>
+    <div class="hb-field">
+      <label for="hmDesc">Description (optional)</label>
+      <textarea id="hmDesc" rows="2" maxlength="1000" placeholder="Short note about acoustics, entrance, or ideal events"></textarea>
+    </div>
+    <div id="hmMsg"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button class="hb-btn ghost" type="button" id="hallModalCancel">Cancel</button>
+      <button class="hb-btn" type="submit" id="hallModalSave">Save hall</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/hallbooking-client.js') }}"></script>
 <script>
 const api = new HallBookingClient("/hall-booking", { onUnauthorized: () => location.replace("/auth/login") });
-const $ = selector => document.querySelector(selector);
-const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const FALLBACK = "/static/images/seminar-hall-1.jpg";
 const SESSIONS = [
   { key: "morning", label: "Morning", start: "08:00", end: "12:00" },
@@ -87,30 +276,34 @@ const STATUS_LABEL = {
   PENDING_HOD: "Pending HOD", PENDING_ADMIN: "Pending Admin", APPROVED: "Approved",
   REJECTED_BY_HOD: "Rejected by HOD", REJECTED_BY_ADMIN: "Rejected by Admin", CANCELLED: "Cancelled"
 };
+const TYPE_LABEL = {
+  auditorium: "Auditorium",
+  seminar_hall: "Seminar Hall",
+  workshop_hall: "Workshop Hall",
+  conference_room: "Conference Room",
+  lab: "Lab / Studio",
+  hall: "Hall",
+  other: "Venue"
+};
 const TABS = [
-  { id: "planner", label: "Hall planner", roles: ["super_admin", "campus_admin", "hod", "faculty", "event_coordinator"] },
+  { id: "planner", label: "Browse & Book", roles: ["super_admin", "campus_admin", "hod", "faculty", "event_coordinator"] },
   { id: "requests", label: "My requests", roles: ["super_admin", "campus_admin", "hod", "faculty", "event_coordinator"] },
-  { id: "hod", label: "HOD recommendations", roles: ["hod"] },
-  { id: "approvals", label: "Pending approvals", roles: ["super_admin", "campus_admin"] },
-  { id: "all", label: "All bookings", roles: ["super_admin", "campus_admin"] }
+  { id: "hod", label: "HOD queue", roles: ["hod"] },
+  { id: "approvals", label: "Approvals", roles: ["super_admin", "campus_admin"] },
+  { id: "all", label: "All bookings", roles: ["super_admin", "campus_admin"] },
+  { id: "manage", label: "Manage halls", roles: ["super_admin", "campus_admin"] }
 ];
 
-let user = null, allHalls = [], availableIds = null, availabilityError = "", availabilityReq = 0;
-let selectedHallId = null, layout = null, activeTab = "planner";
+let user = null, blocks = [], allHalls = [], rawAllHalls = [], availableIds = null, availabilityError = "", availabilityReq = 0;
+let selectedHallId = null, activeTab = "planner", hallSearch = "", hallTypeFilter = "ALL";
 let selectedDate = localDate(new Date()), dateStart = selectedDate, selectedSession = "morning";
+let selectedPhotoPreset = "/static/images/seminar-hall-1.jpg";
 
-function localDate(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+function localDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
-function parseLocal(value) {
-  const [y, m, d] = value.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-function addDays(value, count) {
-  const date = parseLocal(value);
-  date.setDate(date.getDate() + count);
-  return localDate(date);
-}
+function parseLocal(v) { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); }
+function addDays(v, n) { const d = parseLocal(v); d.setDate(d.getDate() + n); return localDate(d); }
 function sessionOpen(session, date) {
   if (date !== localDate(new Date())) return true;
   const [h, m] = session.start.split(":").map(Number);
@@ -119,14 +312,30 @@ function sessionOpen(session, date) {
 }
 function pickSlot() {
   if (!SESSIONS.some(s => sessionOpen(s, selectedDate))) selectedDate = addDays(localDate(new Date()), 1);
-  const current = SESSIONS.find(s => s.key === selectedSession);
-  if (!current || !sessionOpen(current, selectedDate)) {
-    selectedSession = SESSIONS.find(s => sessionOpen(s, selectedDate)).key;
-  }
+  const cur = SESSIONS.find(s => s.key === selectedSession);
+  if (!cur || !sessionOpen(cur, selectedDate)) selectedSession = SESSIONS.find(s => sessionOpen(s, selectedDate)).key;
+}
+function normalizeType(hall) {
+  const t = String(hall.type || "").toLowerCase();
+  const n = String(hall.name || "").toLowerCase();
+  if (t.includes("auditorium") || n.includes("auditorium")) return "auditorium";
+  if (t.includes("seminar") || n.includes("seminar")) return "seminar_hall";
+  if (t.includes("workshop") || n.includes("workshop")) return "workshop_hall";
+  if (t.includes("conference") || n.includes("conference")) return "conference_room";
+  if (t.includes("lab") || n.includes("lab")) return "lab";
+  return t || "other";
 }
 function hallImage(hall) {
-  const photo = Array.isArray(hall.photos) && hall.photos[0] ? String(hall.photos[0]) : "";
-  return photo ? photo.replace(/^\/client\/images\//, "/static/images/") : FALLBACK;
+  const photo = Array.isArray(hall.photos) && hall.photos[0] ? String(hall.photos[0]).trim() : "";
+  if (photo) return photo.replace(/^\/client\/images\//, "/static/images/");
+  const t = normalizeType(hall);
+  if (t === "auditorium") return "/static/images/auditorium-1.jpg";
+  if (t === "seminar_hall") {
+    const hash = String(hall.name || "").split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+    return hash % 2 === 0 ? "/static/images/seminar-hall-1.jpg" : "/static/images/seminar-hall-2.jpg";
+  }
+  if (t === "workshop_hall" || t === "conference_room") return "/static/images/seminar-hall-2.jpg";
+  return "/static/images/sdnb-campus.jpg";
 }
 function badge(status) {
   const cls = status.startsWith("APPROVED") ? "status-approved"
@@ -135,23 +344,24 @@ function badge(status) {
 }
 function bookingCard(b, actions = "") {
   return `<article class="hb-item">
-    <div><strong>${esc(b.title)}</strong> ${badge(b.status)}</div>
-    <small>${esc(b.hall.name)} · ${esc(b.date)} · ${esc(b.start_time)}–${esc(b.end_time)} · ${esc(b.attendees)} students</small>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>${esc(b.title)}</strong> ${badge(b.status)}</div>
+    <small>${esc(b.hall.name)} · ${esc(b.date)} · ${esc(b.start_time)}–${esc(b.end_time)} · ${esc(b.attendees)} attendees</small>
     ${b.requested_by ? `<small>Requested by ${esc(b.requested_by.name)}</small>` : ""}
     ${b.admin_remark ? `<small>Note: ${esc(b.admin_remark)}</small>` : ""}
     ${actions}
   </article>`;
 }
+function isAdmin() { return ["super_admin", "campus_admin"].includes(user.role); }
 
 function renderTabs() {
   const tabs = TABS.filter(t => t.roles.includes(user.role));
   $("#tabs").innerHTML = tabs.map(t => `<button class="hb-tab" data-tab="${t.id}" type="button">${t.label}</button>`).join("");
   $("#tabs").querySelectorAll("[data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  $("#addHallTopBtn").hidden = !isAdmin();
+  $("#addHallTopBtn").onclick = () => openHallModal(null);
 }
 
-const VIEWS = {
-  planner: renderPlanner, requests: renderRequests, hod: renderHod, approvals: renderApprovals, all: renderAll
-};
+const VIEWS = { planner: renderPlanner, requests: renderRequests, hod: renderHod, approvals: renderApprovals, all: renderAll, manage: renderManage };
 
 async function showTab(id) {
   activeTab = id;
@@ -161,237 +371,303 @@ async function showTab(id) {
   try {
     await VIEWS[id](box);
     if (id === "planner") await refreshPlanner();
-  } catch (error) {
-    box.innerHTML = `<div class="hb-msg">${esc(error.message)}</div>`;
+  } catch (err) {
+    box.innerHTML = `<div class="hb-msg">${esc(err.message)}</div>`;
   }
 }
 
 function renderPlanner(box) {
-  const canRequest = ["faculty", "event_coordinator"].includes(user.role);
+  const canRequest = ["faculty", "event_coordinator", "hod", "campus_admin", "super_admin"].includes(user.role);
   box.innerHTML = `
   <div class="hb-grid">
     <div class="hb-stack">
       <section class="hb-card">
-        <h2>Select date &amp; session</h2>
-        <div class="hb-row" style="margin-top:0">
-          <div class="hb-dates" id="dates" style="flex:1"></div>
-          <div style="display:flex;gap:6px">
-            <button class="hb-btn ghost" id="prevDates" type="button">‹</button>
-            <button class="hb-btn ghost" id="nextDates" type="button">›</button>
+        <div class="hb-card-head">
+          <h2>Date &amp; session</h2>
+          <span class="hb-muted hb-small" id="selectedDateLabel"></span>
+        </div>
+        <div class="hb-date-bar">
+          <button class="hb-nav-circle" id="prevDates" type="button" aria-label="Previous week">‹</button>
+          <div class="hb-dates" id="dates"></div>
+          <button class="hb-nav-circle" id="nextDates" type="button" aria-label="Next week">›</button>
+        </div>
+        <div class="hb-sessions" id="sessions"></div>
+      </section>
+
+      <section class="hb-card hb-hero-card" id="selectedHall">
+        <div class="hb-hero-wrap">
+          <img id="hallImg" class="hb-hero-img" alt="">
+          <div class="hb-hero-scrim"></div>
+          <div class="hb-hero-badges">
+            <span class="hb-pill glass" id="hallTypeBadge">Venue</span>
+            <span class="hb-pill ok" id="hallAvailBadge">Available</span>
+          </div>
+          <div class="hb-hero-caption">
+            <h2 id="hallName"></h2>
+            <p id="hallMeta"></p>
           </div>
         </div>
-        <div class="hb-row">
-          <div id="sessions" style="display:flex;gap:8px;flex-wrap:wrap"></div>
-          <button class="hb-btn" id="seatBtn" type="button">View seating plan →</button>
+        <div class="hb-hero-body">
+          <p class="hb-desc" id="hallDesc" hidden></p>
+          <div class="hb-fit">
+            <div class="hb-fit-top">
+              <strong>Capacity fit</strong>
+              <span id="fitRatio" class="hb-muted"></span>
+            </div>
+            <div class="hb-fit-track"><div class="hb-fit-fill" id="fitFill" style="width:0%"></div></div>
+            <div class="hb-fit-note" id="fitNote"></div>
+          </div>
+          <div>
+            <div class="hb-muted hb-small" style="font-weight:600;margin-bottom:8px">Day schedule · Click a session to select</div>
+            <div class="hb-schedule" id="daySchedule"></div>
+          </div>
+          <div id="hallFacilitiesWrap">
+            <div class="hb-muted hb-small" style="font-weight:600;margin-bottom:6px">Facilities</div>
+            <div class="hb-facilities" id="hallFacilities"></div>
+          </div>
         </div>
       </section>
-      <section class="hb-card" id="selectedHall">
-        <img id="hallImg" class="hb-hero" alt="">
-        <h2 id="hallName" style="margin-bottom:4px"></h2>
-        <div class="hb-muted" id="hallMeta"></div>
-        <div class="hb-stat" id="seatCount" style="margin-top:6px"></div>
-        <div class="hb-facilities" id="hallFacilities"></div>
-      </section>
-      <section class="hb-card" id="seatPanel">
-        <h2>Seating preview</h2>
-        <div class="hb-legend">
-          <span><i class="hb-seat available hb-key"></i>Available</span>
-          <span><i class="hb-seat booked hb-key"></i>Booked</span>
-          <span><i class="hb-seat mine hb-key"></i>Your seat</span>
-        </div>
-        <div class="hb-stage">STAGE</div>
-        <div id="seatMap" class="hb-seats"></div>
-        <p class="hb-muted" style="text-align:center;font-size:12px">Preview only. Seats cannot be booked here.</p>
-      </section>
+
       ${canRequest ? `
-      <section class="hb-card">
-        <h2>Request this hall</h2>
-        <p class="hb-muted" id="reqSummary"></p>
+      <section class="hb-card" id="requestCard">
+        <div class="hb-card-head">
+          <h2>Request this hall</h2>
+          <span class="hb-muted hb-small" id="reqSummary"></span>
+        </div>
         <form id="reqForm">
-          <div class="hb-field"><label for="reqTitle">Event title *</label><input id="reqTitle" maxlength="160" required></div>
-          <div class="hb-field"><label for="reqPurpose">Purpose (optional)</label><textarea id="reqPurpose" rows="2" maxlength="1000"></textarea></div>
-          <button class="hb-btn" id="reqBtn" type="submit" style="width:100%">Submit request for HOD review</button>
+          <div class="hb-field"><label for="reqTitle">Event title *</label><input id="reqTitle" maxlength="160" placeholder="e.g. AI Research Symposium" required></div>
+          <div class="hb-field"><label for="reqPurpose">Purpose / notes (optional)</label><textarea id="reqPurpose" rows="2" maxlength="1000" placeholder="Brief description of the event or setup needed"></textarea></div>
+          <button class="hb-btn" id="reqBtn" type="submit" style="width:100%;min-height:44px">Submit booking request</button>
           <div id="reqMsg"></div>
         </form>
       </section>` : ""}
     </div>
+
     <aside class="hb-stack">
       <section class="hb-card">
-        <h2>Recommended hall</h2>
-        <div class="hb-field"><label for="attendees">Students attending</label>
-          <input id="attendees" type="number" min="1" step="1" value="50"></div>
+        <h2>Best match for your crowd</h2>
+        <div class="hb-field" style="margin-bottom:8px">
+          <label for="attendees">Expected attendees</label>
+          <input id="attendees" type="number" min="1" step="1" value="50">
+        </div>
         <div id="recommendation" class="hb-muted"></div>
       </section>
-      <section class="hb-card"><h2>Halls</h2><div id="hallList"></div></section>
+
+      <section class="hb-card">
+        <div class="hb-card-head" style="margin-bottom:10px">
+          <h2>Browse halls</h2>
+          <span class="hb-muted hb-small" id="hallCountLabel"></span>
+        </div>
+        <div class="hb-filter-bar">
+          <input class="hb-search-input" id="hallSearchInput" type="search" placeholder="Search hall or block…" value="${esc(hallSearch)}">
+          <div class="hb-type-pills" id="hallTypePills">
+            <button type="button" class="hb-type-pill ${hallTypeFilter === "ALL" ? "on" : ""}" data-type="ALL">All</button>
+            <button type="button" class="hb-type-pill ${hallTypeFilter === "auditorium" ? "on" : ""}" data-type="auditorium">Auditorium</button>
+            <button type="button" class="hb-type-pill ${hallTypeFilter === "seminar_hall" ? "on" : ""}" data-type="seminar_hall">Seminar Hall</button>
+            <button type="button" class="hb-type-pill ${hallTypeFilter === "other" ? "on" : ""}" data-type="other">Other</button>
+          </div>
+        </div>
+        <div id="hallList"></div>
+      </section>
     </aside>
   </div>`;
+
   $("#prevDates").onclick = () => {
     const today = localDate(new Date());
     dateStart = addDays(dateStart, -7);
     if (dateStart < today) dateStart = today;
-    selectedDate = dateStart;
-    pickSlot();
-    refreshPlanner();
+    selectedDate = dateStart; pickSlot(); refreshPlanner();
   };
-  $("#nextDates").onclick = () => {
-    dateStart = addDays(dateStart, 7);
-    selectedDate = dateStart;
-    pickSlot();
-    refreshPlanner();
-  };
-  $("#seatBtn").onclick = () => $("#seatPanel").scrollIntoView({ behavior: "smooth", block: "start" });
-  $("#attendees").oninput = updateRecommendation;
+  $("#nextDates").onclick = () => { dateStart = addDays(dateStart, 7); selectedDate = dateStart; pickSlot(); refreshPlanner(); };
+  $("#attendees").oninput = () => { updateRecommendation(); updateCapacityFit(); };
+  $("#hallSearchInput").oninput = e => { hallSearch = e.target.value.trim(); renderHallList(); };
+  $("#hallTypePills").querySelectorAll("[data-type]").forEach(btn => {
+    btn.onclick = () => {
+      hallTypeFilter = btn.dataset.type;
+      $("#hallTypePills").querySelectorAll("[data-type]").forEach(b => b.classList.toggle("on", b === btn));
+      renderHallList();
+    };
+  });
   if (canRequest) $("#reqForm").onsubmit = submitRequest;
 }
 
 async function refreshPlanner() {
   if (activeTab !== "planner" || !$("#dates")) return;
-  renderDates();
-  renderSessions();
-  updateSummary();
+  renderDates(); renderSessions(); updateSummary();
   await loadAvailability();
   if (activeTab !== "planner" || !$("#dates")) return;
-  renderHallList();
-  updateRecommendation();
-  updateSummary();
-  await refreshLayout();
+  renderHallList(); updateRecommendation(); updateSummary();
+  await renderSelectedHallPanel();
 }
 
 function renderDates() {
   const today = localDate(new Date());
   $("#prevDates").disabled = dateStart <= today;
+  const dObj = parseLocal(selectedDate);
+  $("#selectedDateLabel").textContent = dObj.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
   const strip = $("#dates");
   strip.innerHTML = Array.from({ length: 14 }, (_, i) => {
-    const value = addDays(dateStart, i), d = parseLocal(value);
-    return `<button class="hb-date ${value === selectedDate ? "on" : ""}" data-date="${value}" type="button">
+    const v = addDays(dateStart, i), d = parseLocal(v);
+    return `<button class="hb-date ${v === selectedDate ? "on" : ""}" data-date="${v}" type="button">
       <span>${d.toLocaleDateString(undefined, { weekday: "short" })}</span>
       <b>${d.getDate()}</b>
-      <span>${d.toLocaleDateString(undefined, { month: "short" })}</span></button>`;
+      <span>${d.toLocaleDateString(undefined, { month: "short" })}</span>
+    </button>`;
   }).join("");
-  strip.querySelectorAll("[data-date]").forEach(b => b.onclick = () => {
-    selectedDate = b.dataset.date;
-    pickSlot();
-    refreshPlanner();
-  });
+  strip.querySelectorAll("[data-date]").forEach(b => b.onclick = () => { selectedDate = b.dataset.date; pickSlot(); refreshPlanner(); });
 }
 
 function renderSessions() {
   const box = $("#sessions");
-  box.innerHTML = SESSIONS.map(s => `<button class="hb-chip ${s.key === selectedSession ? "on" : ""}" data-session="${s.key}" type="button"
-    ${sessionOpen(s, selectedDate) ? "" : "disabled"}>${s.label} · ${s.start}–${s.end}</button>`).join("");
-  box.querySelectorAll("[data-session]").forEach(b => b.onclick = () => {
-    selectedSession = b.dataset.session;
-    refreshPlanner();
-  });
+  box.innerHTML = SESSIONS.map(s => `<button class="hb-session-pill ${s.key === selectedSession ? "on" : ""}" data-session="${s.key}" type="button" ${sessionOpen(s, selectedDate) ? "" : "disabled"}>
+    <strong>${s.label}</strong><small>${s.start}–${s.end}</small>
+  </button>`).join("");
+  box.querySelectorAll("[data-session]").forEach(b => b.onclick = () => { selectedSession = b.dataset.session; refreshPlanner(); });
 }
 
 function updateSummary() {
-  const el = $("#reqSummary");
-  if (!el) return;
+  const el = $("#reqSummary"); if (!el) return;
   const hall = allHalls.find(h => h.id === selectedHallId);
   const session = SESSIONS.find(s => s.key === selectedSession);
-  el.textContent = hall && session
-    ? `${hall.name} · ${selectedDate} · ${session.label} ${session.start}–${session.end}`
-    : "Choose a hall to request it.";
+  el.textContent = hall && session ? `${hall.name} · ${selectedDate} · ${session.label}` : "Choose a hall";
 }
 
 async function loadAvailability() {
   const session = SESSIONS.find(s => s.key === selectedSession);
   const req = ++availabilityReq;
-  availableIds = null;
-  availabilityError = "";
+  availableIds = null; availabilityError = "";
   try {
     const rows = await api.searchAvailableHalls({ date: selectedDate, start_time: session.start, end_time: session.end });
     if (req !== availabilityReq) return;
     availableIds = new Set(rows.map(h => h.id));
-  } catch (error) {
+  } catch (err) {
     if (req !== availabilityReq) return;
-    availableIds = new Set();
-    availabilityError = error.message;
+    availableIds = new Set(); availabilityError = err.message;
   }
-  if (!availableIds.has(selectedHallId)) {
-    const first = allHalls.find(h => availableIds.has(h.id));
+  if (!selectedHallId || !allHalls.some(h => h.id === selectedHallId)) {
+    const first = allHalls.find(h => availableIds.has(h.id)) || allHalls[0];
     selectedHallId = first ? first.id : null;
   }
 }
 
+function filteredHalls() {
+  const q = hallSearch.toLowerCase();
+  return allHalls.filter(h => {
+    const t = normalizeType(h);
+    if (hallTypeFilter === "auditorium" && t !== "auditorium") return false;
+    if (hallTypeFilter === "seminar_hall" && t !== "seminar_hall") return false;
+    if (hallTypeFilter === "other" && (t === "auditorium" || t === "seminar_hall")) return false;
+    if (q && !`${h.name} ${h.building || ""} ${h.block_name || ""} ${h.floor || ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
 function renderHallList() {
-  const box = $("#hallList");
-  if (!box) return;
+  const box = $("#hallList"); if (!box) return;
+  const list = filteredHalls();
+  if ($("#hallCountLabel")) $("#hallCountLabel").textContent = `${list.length} venue${list.length === 1 ? "" : "s"}`;
   if (availableIds === null) { box.innerHTML = '<div class="hb-empty">Checking availability…</div>'; return; }
   if (availabilityError) { box.innerHTML = `<div class="hb-msg">${esc(availabilityError)}</div>`; return; }
-  box.innerHTML = allHalls.map(h => {
+  if (!list.length) { box.innerHTML = '<div class="hb-empty">No halls match your search.</div>'; return; }
+  box.innerHTML = list.map(h => {
     const ok = availableIds.has(h.id);
-    return `<button class="hb-hall ${h.id === selectedHallId ? "on" : ""}" data-hall="${esc(h.id)}" type="button" ${ok ? "" : "disabled"}>
-      <b>${esc(h.name)}</b>
-      <span class="hb-muted">${h.capacity} seats</span>
-      <em class="${ok ? "ok" : "no"}">${ok ? "Available" : "Unavailable"}</em></button>`;
+    const tLabel = TYPE_LABEL[normalizeType(h)] || "Venue";
+    return `<button class="hb-hall-card ${h.id === selectedHallId ? "on" : ""}" data-hall="${esc(h.id)}" type="button">
+      <img class="hb-hall-thumb" src="${esc(hallImage(h))}" alt="" onerror="this.src='${FALLBACK}'">
+      <div class="hb-hall-info">
+        <span class="hb-hall-name">${esc(h.name)}</span>
+        <span class="hb-hall-meta">${esc(tLabel)} · ${h.capacity} seats · <span class="hb-hall-state ${ok ? "ok" : "no"}">${ok ? "Available" : "Booked"}</span></span>
+      </div>
+    </button>`;
   }).join("");
   box.querySelectorAll("[data-hall]").forEach(b => b.onclick = () => selectHall(b.dataset.hall));
 }
 
 async function selectHall(id) {
   selectedHallId = id;
-  renderHallList();
-  updateRecommendation();
-  updateSummary();
-  await refreshLayout();
+  renderHallList(); updateRecommendation(); updateSummary();
+  await renderSelectedHallPanel();
 }
 
 function updateRecommendation() {
-  const box = $("#recommendation");
-  if (!box) return;
+  const box = $("#recommendation"); if (!box) return;
   const count = Number($("#attendees").value);
   if (availableIds === null) { box.textContent = "Checking availability…"; return; }
-  if (availabilityError) { box.textContent = `Could not check availability: ${availabilityError}`; return; }
-  if (!Number.isInteger(count) || count < 1) { box.textContent = "Enter the number of students."; return; }
+  if (!Number.isInteger(count) || count < 1) { box.textContent = "Enter expected attendee count."; return; }
   const best = allHalls
     .filter(h => availableIds.has(h.id) && h.capacity >= count)
     .sort((a, b) => a.capacity - b.capacity || a.name.localeCompare(b.name))[0];
-  if (!best) { box.textContent = `No available hall fits ${count} students for this session.`; return; }
-  box.innerHTML = `<strong style="color:var(--text)">${esc(best.name)}</strong>
-    <div class="hb-muted">${best.capacity} seats · ${best.capacity - count} spare seats</div>
-    <button class="hb-btn" id="chooseBest" type="button" style="margin-top:8px;width:100%">Choose this hall</button>`;
+  if (!best) { box.textContent = `No available hall fits ${count} attendees in this session.`; return; }
+  box.innerHTML = `<strong style="color:var(--ink);font-size:15px">${esc(best.name)}</strong>
+    <div class="hb-muted" style="margin:2px 0 8px">${best.capacity} seats · ${best.capacity - count} spare</div>
+    <button class="hb-btn" id="chooseBest" type="button" style="width:100%">Select recommended hall</button>`;
   $("#chooseBest").onclick = () => selectHall(best.id);
 }
 
-async function refreshLayout() {
-  if (!$("#seatMap")) return;
+function updateCapacityFit() {
   const hall = allHalls.find(h => h.id === selectedHallId);
-  if (!hall) {
-    $("#selectedHall").hidden = true;
-    $("#seatMap").innerHTML = '<div class="hb-empty">No hall is available for this session.</div>';
-    return;
-  }
-  $("#selectedHall").hidden = false;
-  $("#seatMap").innerHTML = '<div class="hb-empty">Loading seat plan…</div>';
-  try {
-    const next = await api.getSeatLayout(hall.id, selectedDate, selectedSession);
-    if (!$("#seatMap") || selectedHallId !== hall.id) return;
-    layout = next;
-    renderHallDetails(hall);
-    renderSeats(hall);
-  } catch (error) {
-    if (!$("#seatMap")) return;
-    $("#seatMap").innerHTML = `<div class="hb-msg" style="grid-column:1/-1">${esc(error.message)}</div>`;
+  const fill = $("#fitFill"), ratio = $("#fitRatio"), note = $("#fitNote");
+  if (!hall || !fill || !ratio || !note) return;
+  const count = Math.max(0, Number($("#attendees")?.value || 0));
+  const pct = Math.min(100, Math.round((count / hall.capacity) * 100));
+  fill.style.width = `${pct}%`;
+  fill.className = "hb-fit-fill" + (count > hall.capacity ? " over" : pct >= 85 ? " tight" : "");
+  ratio.textContent = `${count} / ${hall.capacity} seats (${pct}%)`;
+  if (count > hall.capacity) {
+    note.textContent = `Over capacity by ${count - hall.capacity} seats — choose a larger venue.`;
+    note.className = "hb-fit-note over";
+  } else {
+    note.textContent = `${hall.capacity - count} spare seats available for your event.`;
+    note.className = "hb-fit-note";
   }
 }
 
-function renderHallDetails(hall) {
-  $("#hallName").textContent = hall.name;
+async function renderSelectedHallPanel() {
+  const card = $("#selectedHall");
+  const hall = allHalls.find(h => h.id === selectedHallId);
+  if (!card || !hall) { if (card) card.hidden = true; return; }
+  card.hidden = false;
+
   const img = $("#hallImg");
-  img.onerror = () => { if (!img.src.endsWith(FALLBACK)) img.src = FALLBACK; };
-  img.src = hallImage(hall);
-  img.alt = `${hall.name} seating`;
+  const nextSrc = hallImage(hall);
+  if (img.getAttribute("src") !== nextSrc) {
+    img.classList.add("is-swapping");
+    img.onload = () => img.classList.remove("is-swapping");
+    img.onerror = () => { img.src = FALLBACK; img.classList.remove("is-swapping"); };
+    img.src = nextSrc;
+  }
+  img.alt = hall.name;
+  $("#hallName").textContent = hall.name;
+  $("#hallTypeBadge").textContent = TYPE_LABEL[normalizeType(hall)] || "Venue";
+  const isOk = availableIds ? availableIds.has(hall.id) : true;
+  const ab = $("#hallAvailBadge");
+  ab.textContent = isOk ? "Available" : "Booked";
+  ab.className = `hb-pill ${isOk ? "ok" : "busy"}`;
   $("#hallMeta").textContent = `${hall.capacity} seats · ${hall.building || hall.block_name || "Campus"}${hall.floor ? " · " + hall.floor : ""}`;
-  $("#seatCount").textContent = `${layout.available_count} of ${hall.capacity} seats free for ${layout.session.label}`;
-  $("#hallFacilities").innerHTML = (hall.facilities || []).map(f => `<span>${esc(f)}</span>`).join("");
-}
+  const descEl = $("#hallDesc");
+  if (hall.description) { descEl.textContent = hall.description; descEl.hidden = false; } else { descEl.hidden = true; }
+  const facs = hall.facilities || [];
+  $("#hallFacilitiesWrap").hidden = !facs.length;
+  $("#hallFacilities").innerHTML = facs.map(f => `<span>${esc(f)}</span>`).join("");
+  updateCapacityFit();
 
-function renderSeats(hall) {
-  const box = $("#seatMap");
-  box.style.setProperty("--cols", Math.min(25, Math.max(14, Math.ceil(hall.capacity / 10))));
-  box.innerHTML = layout.seats.map(s => `<span class="hb-seat ${esc(s.status)}" title="Seat ${s.number}"></span>`).join("");
+  const schedBox = $("#daySchedule");
+  schedBox.innerHTML = '<div class="hb-muted" style="grid-column:1/-1">Loading schedule…</div>';
+  try {
+    const data = await api.request("GET", `/halls/${hall.id}/day-schedule`, { params: { date: selectedDate } });
+    if (!$("#daySchedule") || selectedHallId !== hall.id) return;
+    schedBox.innerHTML = (data.slots || []).map(slot => {
+      const sel = slot.key === selectedSession;
+      return `<button type="button" class="hb-slot ${sel ? "is-selected" : ""} ${slot.available ? "" : "is-booked"}" data-slot="${slot.key}" ${sessionOpen(slot, selectedDate) ? "" : "disabled"}>
+        <div class="hb-slot-head"><strong>${esc(slot.label)}</strong><span class="hb-slot-dot"></span></div>
+        <span class="hb-slot-time">${esc(slot.start_time)}–${esc(slot.end_time)}</span>
+        <span class="hb-slot-status">${slot.available ? "Available" : (slot.booking_title ? esc(slot.booking_title) : "Booked")}</span>
+      </button>`;
+    }).join("");
+    schedBox.querySelectorAll("[data-slot]").forEach(b => b.onclick = () => { selectedSession = b.dataset.slot; refreshPlanner(); });
+  } catch (err) {
+    if ($("#daySchedule")) schedBox.innerHTML = `<div class="hb-muted" style="grid-column:1/-1">${esc(err.message)}</div>`;
+  }
 }
 
 async function submitRequest(event) {
@@ -401,128 +677,244 @@ async function submitRequest(event) {
   const session = SESSIONS.find(s => s.key === selectedSession);
   const msg = $("#reqMsg");
   if (!title) { msg.innerHTML = '<div class="hb-msg">Enter an event title.</div>'; return; }
-  if (!selectedHallId) { msg.innerHTML = '<div class="hb-msg">Choose an available hall first.</div>'; return; }
-  if (!Number.isInteger(attendees) || attendees < 1) { msg.innerHTML = '<div class="hb-msg">Enter a valid student count.</div>'; return; }
-  const button = $("#reqBtn");
-  button.disabled = true;
+  if (!selectedHallId) { msg.innerHTML = '<div class="hb-msg">Choose a hall first.</div>'; return; }
+  if (!availableIds || !availableIds.has(selectedHallId)) { msg.innerHTML = '<div class="hb-msg">This hall is already booked for the selected session.</div>'; return; }
+  if (!Number.isInteger(attendees) || attendees < 1) { msg.innerHTML = '<div class="hb-msg">Enter a valid attendee count.</div>'; return; }
+  const btn = $("#reqBtn"); btn.disabled = true;
   try {
     const booking = await api.createBooking({
-      hall_id: selectedHallId,
-      title,
-      purpose: $("#reqPurpose").value.trim(),
-      attendees,
-      date: selectedDate,
-      start_time: session.start,
-      end_time: session.end
+      hall_id: selectedHallId, title, purpose: $("#reqPurpose").value.trim(),
+      attendees, date: selectedDate, start_time: session.start, end_time: session.end
     });
-    msg.innerHTML = `<div class="hb-msg ok">Request submitted for HOD review (${esc(STATUS_LABEL[booking.status] || booking.status)}).</div>`;
-    $("#reqTitle").value = "";
-    $("#reqPurpose").value = "";
+    msg.innerHTML = `<div class="hb-msg ok">Submitted! Status: ${esc(STATUS_LABEL[booking.status] || booking.status)}.</div>`;
+    $("#reqTitle").value = ""; $("#reqPurpose").value = "";
     await refreshPlanner();
-  } catch (error) {
-    msg.innerHTML = `<div class="hb-msg">${esc(error.message)}</div>`;
-  } finally {
-    button.disabled = false;
-  }
+  } catch (err) {
+    msg.innerHTML = `<div class="hb-msg">${esc(err.message)}</div>`;
+  } finally { btn.disabled = false; }
 }
 
 async function renderRequests(box) {
-  box.innerHTML = '<section class="hb-card"><h2>My requests</h2><div class="list"></div></section>';
+  box.innerHTML = '<section class="hb-card"><div class="hb-card-head"><h2>My requests</h2></div><div class="list"></div></section>';
   const rows = await api.getBookings({ mine: "1", per_page: 50 });
   const list = box.querySelector(".list");
-  if (!rows.length) { list.innerHTML = '<div class="hb-empty">You have not submitted any requests yet.</div>'; return; }
+  if (!rows.length) { list.innerHTML = '<div class="hb-empty">No booking requests yet.</div>'; return; }
   list.innerHTML = rows.map(b => bookingCard(b, OPEN.includes(b.status)
-    ? `<div class="hb-actions"><button class="hb-btn danger" data-cancel="${esc(b.id)}" type="button">Cancel request</button></div>` : "")).join("");
+    ? `<div class="hb-actions"><button class="hb-btn danger sm" data-cancel="${esc(b.id)}" type="button">Cancel request</button></div>` : "")).join("");
   list.querySelectorAll("[data-cancel]").forEach(btn => btn.onclick = async () => {
     if (!confirm("Cancel this request?")) return;
-    try {
-      await api.cancelBooking(btn.dataset.cancel, "Cancelled by requester");
-      await renderRequests(box);
-    } catch (error) { alert(error.message); }
+    try { await api.cancelBooking(btn.dataset.cancel, "Cancelled by requester"); await renderRequests(box); }
+    catch (err) { alert(err.message); }
   });
 }
 
 async function renderHod(box) {
-  box.innerHTML = '<section class="hb-card"><h2>Pending recommendations</h2><p class="hb-muted">Requests from your department awaiting HOD review.</p><div class="list"></div></section>';
+  box.innerHTML = '<section class="hb-card"><div class="hb-card-head"><h2>HOD recommendations</h2></div><div class="list"></div></section>';
   const list = box.querySelector(".list");
   const rows = await api.getHodPendingBookings({ per_page: 50 });
-  if (!rows.length) { list.innerHTML = '<div class="hb-empty">Nothing is waiting for your recommendation.</div>'; return; }
+  if (!rows.length) { list.innerHTML = '<div class="hb-empty">Nothing waiting for your recommendation.</div>'; return; }
   list.innerHTML = rows.map(b => bookingCard(b, `<div class="hb-actions">
-    <button class="hb-btn" data-act="recommend" data-id="${esc(b.id)}" type="button">Recommend</button>
-    <button class="hb-btn danger" data-act="reject" data-id="${esc(b.id)}" type="button">Reject</button></div>`)).join("");
+    <button class="hb-btn sm" data-act="recommend" data-id="${esc(b.id)}" type="button">Recommend</button>
+    <button class="hb-btn danger sm" data-act="reject" data-id="${esc(b.id)}" type="button">Reject</button></div>`)).join("");
   list.querySelectorAll("[data-act]").forEach(btn => btn.onclick = async () => {
     let reason = "";
-    if (btn.dataset.act === "reject") {
-      reason = (prompt("Reason for rejecting this request:") || "").trim();
-      if (!reason) return;
-    }
-    try {
-      await api.hodReview(btn.dataset.id, btn.dataset.act, reason || undefined);
-      await renderHod(box);
-    } catch (error) { alert(error.message); }
+    if (btn.dataset.act === "reject") { reason = (prompt("Reason for rejecting:") || "").trim(); if (!reason) return; }
+    try { await api.hodReview(btn.dataset.id, btn.dataset.act, reason || undefined); await renderHod(box); }
+    catch (err) { alert(err.message); }
   });
 }
 
 async function renderApprovals(box) {
-  box.innerHTML = '<section class="hb-card"><h2>Pending approvals</h2><p class="hb-muted">HOD-recommended requests awaiting your decision.</p><div class="list"></div></section>';
+  box.innerHTML = '<section class="hb-card"><div class="hb-card-head"><h2>Pending approvals</h2></div><div class="list"></div></section>';
   const list = box.querySelector(".list");
   const rows = await api.getCampusAdminPendingBookings({ per_page: 50 });
-  if (!rows.length) { list.innerHTML = '<div class="hb-empty">Nothing is waiting for Campus Admin approval.</div>'; return; }
+  if (!rows.length) { list.innerHTML = '<div class="hb-empty">Nothing waiting for approval.</div>'; return; }
   list.innerHTML = rows.map(b => bookingCard(b, `<div class="hb-actions">
-    <button class="hb-btn" data-act="approve" data-id="${esc(b.id)}" type="button">Approve</button>
-    <button class="hb-btn danger" data-act="reject" data-id="${esc(b.id)}" type="button">Reject</button></div>`)).join("");
+    <button class="hb-btn sm" data-act="approve" data-id="${esc(b.id)}" type="button">Approve</button>
+    <button class="hb-btn danger sm" data-act="reject" data-id="${esc(b.id)}" type="button">Reject</button></div>`)).join("");
   list.querySelectorAll("[data-act]").forEach(btn => btn.onclick = async () => {
     try {
-      if (btn.dataset.act === "approve") {
-        if (!confirm("Approve this hall booking?")) return;
-        await api.approveBooking(btn.dataset.id);
-      } else {
-        const reason = (prompt("Reason for rejecting this request:") || "").trim();
-        if (!reason) return;
-        await api.rejectBooking(btn.dataset.id, reason);
-      }
+      if (btn.dataset.act === "approve") { if (!confirm("Approve this hall booking?")) return; await api.approveBooking(btn.dataset.id); }
+      else { const reason = (prompt("Reason for rejecting:") || "").trim(); if (!reason) return; await api.rejectBooking(btn.dataset.id, reason); }
       await renderApprovals(box);
-    } catch (error) { alert(error.message); }
+    } catch (err) { alert(err.message); }
   });
 }
 
 async function renderAll(box) {
-  box.innerHTML = `<section class="hb-card"><h2>All bookings</h2>
-    <div class="hb-row" style="margin-top:0">
-      <select id="fStatus" style="padding:8px;border-radius:8px">
+  box.innerHTML = `<section class="hb-card">
+    <div class="hb-card-head"><h2>All bookings</h2></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <select id="fStatus" style="padding:8px 11px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--ink)">
         <option value="">All statuses</option>
         ${Object.keys(STATUS_LABEL).map(k => `<option value="${k}">${STATUS_LABEL[k]}</option>`).join("")}
       </select>
-      <input id="fDate" type="date" style="padding:8px;border-radius:8px">
-      <button class="hb-btn ghost" id="fGo" type="button">Apply</button>
+      <input id="fDate" type="date" style="padding:8px 11px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--ink)">
+      <button class="hb-btn ghost sm" id="fGo" type="button">Apply</button>
     </div>
-    <div class="list" style="margin-top:12px"></div></section>`;
+    <div class="list"></div>
+  </section>`;
   const load = async () => {
     const params = { per_page: 50 };
     if (box.querySelector("#fStatus").value) params.status = box.querySelector("#fStatus").value;
     if (box.querySelector("#fDate").value) params.date = box.querySelector("#fDate").value;
     const rows = await api.getBookings(params);
-    box.querySelector(".list").innerHTML = rows.length
-      ? rows.map(b => bookingCard(b)).join("")
-      : '<div class="hb-empty">No bookings match these filters.</div>';
+    box.querySelector(".list").innerHTML = rows.length ? rows.map(b => bookingCard(b)).join("") : '<div class="hb-empty">No bookings match these filters.</div>';
   };
   box.querySelector("#fGo").onclick = load;
   await load();
 }
 
+async function renderManage(box) {
+  blocks = await api.getBlocks();
+  rawAllHalls = blocks.flatMap(b => (b.halls || []));
+  allHalls = rawAllHalls.filter(h => h.is_active);
+  box.innerHTML = `<section class="hb-card">
+    <div class="hb-card-head">
+      <div><h2>Manage halls</h2><span class="hb-muted hb-small">${rawAllHalls.length} total venues configured</span></div>
+      <button class="hb-btn sm" type="button" id="manageAddBtn">+ Add new hall</button>
+    </div>
+    <div class="hb-manage-grid" id="manageGrid"></div>
+  </section>`;
+  $("#manageAddBtn").onclick = () => openHallModal(null);
+  const grid = $("#manageGrid");
+  if (!rawAllHalls.length) { grid.innerHTML = '<div class="hb-empty" style="grid-column:1/-1">No halls yet. Click "+ Add new hall" to create one.</div>'; return; }
+  grid.innerHTML = rawAllHalls.map(h => `
+    <article class="hb-manage-card">
+      <img src="${esc(hallImage(h))}" alt="" onerror="this.src='${FALLBACK}'">
+      <div class="hb-manage-body">
+        <div style="display:flex;justify-content:space-between;align-items:start;gap:6px">
+          <h3>${esc(h.name)}</h3>
+          <span class="status-badge ${h.is_active ? "status-approved" : "status-rejected"}">${h.is_active ? "Active" : "Hidden"}</span>
+        </div>
+        <span class="hb-muted hb-small">${esc(TYPE_LABEL[normalizeType(h)] || "Venue")} · ${h.capacity} seats · ${esc(h.building || h.block_name || "Campus")}${h.floor ? " · " + esc(h.floor) : ""}</span>
+      </div>
+      <div class="hb-manage-foot">
+        <button class="hb-btn ghost sm" type="button" data-edit-hall="${esc(h.id)}" style="flex:1">Edit</button>
+        <button class="hb-btn ${h.is_active ? "danger" : "sm"} sm" type="button" data-toggle-hall="${esc(h.id)}" data-active="${h.is_active ? "1" : "0"}">${h.is_active ? "Hide" : "Activate"}</button>
+      </div>
+    </article>`).join("");
+  grid.querySelectorAll("[data-edit-hall]").forEach(btn => {
+    btn.onclick = () => openHallModal(rawAllHalls.find(h => h.id === btn.dataset.editHall));
+  });
+  grid.querySelectorAll("[data-toggle-hall]").forEach(btn => {
+    btn.onclick = async () => {
+      const next = btn.dataset.active !== "1";
+      try {
+        await api.updateHall(btn.dataset.toggleHall, { is_active: next });
+        await renderManage(box);
+      } catch (err) { alert(err.message); }
+    };
+  });
+}
+
+// Add / Edit Hall Modal logic
+function populateBlockSelect(selectedId) {
+  const sel = $("#hmBlock");
+  sel.innerHTML = blocks.map(b => `<option value="${esc(b.id)}" ${b.id === selectedId ? "selected" : ""}>${esc(b.name)}</option>`).join("")
+    + `<option value="__NEW__">+ Add new building / block…</option>`;
+  if (!blocks.length) sel.value = "__NEW__";
+  $("#hmNewBlockWrap").hidden = sel.value !== "__NEW__";
+}
+function openHallModal(hall) {
+  const modal = $("#hallModal");
+  $("#hmMsg").innerHTML = "";
+  $("#hmId").value = hall ? hall.id : "";
+  $("#hallModalTitle").textContent = hall ? "Edit hall" : "Add a new hall";
+  $("#hmName").value = hall ? hall.name : "";
+  $("#hmType").value = hall ? normalizeType(hall) : "seminar_hall";
+  populateBlockSelect(hall ? hall.block_id : (blocks[0]?.id || "__NEW__"));
+  $("#hmNewBlock").value = "";
+  $("#hmFloor").value = hall ? (hall.floor || "") : "";
+  $("#hmCapacity").value = hall ? hall.capacity : "";
+  $("#hmDesc").value = hall ? (hall.description || "") : "";
+  const facs = new Set((hall?.facilities || []).map(f => f.toLowerCase()));
+  const presetVals = new Set();
+  $("#hmFacilities").querySelectorAll("input[type=checkbox]").forEach(chk => {
+    presetVals.add(chk.value.toLowerCase());
+    chk.checked = facs.has(chk.value.toLowerCase());
+  });
+  const extras = (hall?.facilities || []).filter(f => !presetVals.has(f.toLowerCase()));
+  $("#hmExtraFacilities").value = extras.join(", ");
+  const photo = hall?.photos?.[0] || "/static/images/seminar-hall-1.jpg";
+  selectedPhotoPreset = photo;
+  let matchedPreset = false;
+  $("#hmPhotoPresets").querySelectorAll(".hb-photo-preset").forEach(btn => {
+    const match = btn.dataset.photo === photo;
+    if (match) matchedPreset = true;
+    btn.classList.toggle("on", match);
+  });
+  $("#hmPhotoUrl").value = matchedPreset ? "" : (hall?.photos?.[0] || "");
+  modal.showModal();
+}
+
+$("#hmBlock")?.addEventListener("change", () => {
+  $("#hmNewBlockWrap").hidden = $("#hmBlock").value !== "__NEW__";
+});
+$("#hmPhotoPresets")?.querySelectorAll(".hb-photo-preset").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedPhotoPreset = btn.dataset.photo;
+    $("#hmPhotoUrl").value = "";
+    $("#hmPhotoPresets").querySelectorAll(".hb-photo-preset").forEach(b => b.classList.toggle("on", b === btn));
+  });
+});
+$("#hallModalClose")?.addEventListener("click", () => $("#hallModal").close());
+$("#hallModalCancel")?.addEventListener("click", () => $("#hallModal").close());
+$("#hallModalForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = $("#hmMsg"); msg.innerHTML = "";
+  const saveBtn = $("#hallModalSave"); saveBtn.disabled = true;
+  try {
+    const checkedFacs = Array.from($("#hmFacilities").querySelectorAll("input:checked")).map(i => i.value);
+    const extraFacs = $("#hmExtraFacilities").value.split(",").map(s => s.trim()).filter(Boolean);
+    const facilities = Array.from(new Set([...checkedFacs, ...extraFacs]));
+    const customUrl = $("#hmPhotoUrl").value.trim();
+    const photos = [customUrl || selectedPhotoPreset].filter(Boolean);
+    const payload = {
+      name: $("#hmName").value.trim(),
+      type: $("#hmType").value,
+      floor: $("#hmFloor").value.trim(),
+      capacity: Number($("#hmCapacity").value),
+      facilities,
+      photos,
+      description: $("#hmDesc").value.trim()
+    };
+    if ($("#hmBlock").value === "__NEW__") {
+      const nb = $("#hmNewBlock").value.trim();
+      if (!nb) throw new Error("Enter the new building / block name.");
+      payload.block_name = nb;
+      payload.building = nb;
+    } else {
+      payload.block_id = $("#hmBlock").value;
+      const bObj = blocks.find(b => b.id === payload.block_id);
+      if (bObj) payload.building = bObj.name;
+    }
+    const id = $("#hmId").value;
+    const saved = id ? await api.updateHall(id, payload) : await api.createHall(payload);
+    blocks = await api.getBlocks();
+    rawAllHalls = blocks.flatMap(b => b.halls || []);
+    allHalls = rawAllHalls.filter(h => h.is_active);
+    selectedHallId = saved.id;
+    $("#hallModal").close();
+    if (activeTab === "manage") await renderManage($("#view"));
+    else await refreshPlanner();
+  } catch (err) {
+    msg.innerHTML = `<div class="hb-msg">${esc(err.message)}</div>`;
+  } finally { saveBtn.disabled = false; }
+});
+
 async function boot() {
   try {
     user = await api.me();
-    const blocks = await api.getBlocks();
-    allHalls = blocks.flatMap(b => b.halls || []).filter(h => h.is_active);
-    if (!allHalls.length) throw new Error("No halls are set up yet. Ask the admin to add halls.");
-    selectedHallId = allHalls[0].id;
-    pickSlot();
-    renderTabs();
-    await showTab("planner");
-  } catch (error) {
-    console.error("Hall Booking failed to start", error);
-    $("#view").innerHTML = `<div class="hb-msg">${esc(error.message)}</div><button class="hb-btn" id="retry" type="button">Retry</button>`;
+    blocks = await api.getBlocks();
+    rawAllHalls = blocks.flatMap(b => b.halls || []);
+    allHalls = rawAllHalls.filter(h => h.is_active);
+    selectedHallId = allHalls[0]?.id || null;
+    pickSlot(); renderTabs();
+    await showTab(allHalls.length ? "planner" : (isAdmin() ? "manage" : "planner"));
+  } catch (err) {
+    console.error("Hall Booking failed to start", err);
+    $("#view").innerHTML = `<div class="hb-msg">${esc(err.message)}</div><button class="hb-btn" id="retry" type="button">Retry</button>`;
     $("#retry").onclick = boot;
   }
 }

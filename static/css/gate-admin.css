@@ -1033,3 +1033,723 @@ a.gp-admin-kpi:hover {
   border-color: rgba(255, 255, 255, 0.12) !important;
   color: #FAFAFA !important;
 }
+
+/* ============================================================
+   GATE PASS v2 — DARK MODE FIXES + CLICKABLE LISTS + MOBILE UX
+   ============================================================ */
+
+/* High-contrast status pills (light + dark) */
+.gp-status {
+  align-items: center;
+  background: #F4F4F5;
+  border: 1px solid #E4E4E7;
+  border-radius: 999px;
+  color: #3F3F46;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 5px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.gp-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.75;
+}
+.gp-status.pending-mentor,
+.gp-status.pending-faculty,
+.gp-status.pending-hod,
+.gp-status.pending-admin,
+.gp-status.pending { background: #FFFBEB; border-color: #FDE68A; color: #B45309; }
+.gp-status.approved,
+.gp-status.returned,
+.gp-status.closed { background: #ECFDF5; border-color: #A7F3D0; color: #047857; }
+.gp-status.out,
+.gp-status.exited { background: #EFF6FF; border-color: #BFDBFE; color: #1D4ED8; }
+.gp-status.rejected,
+.gp-status.expired,
+.gp-status.revoked,
+.gp-status.overdue { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+.gp-status.cancelled { background: #F4F4F5; border-color: #D4D4D8; color: #52525B; }
+
+[data-theme="dark"] .gp-status { background: rgba(161,161,170,0.16); border-color: rgba(161,161,170,0.30); color: #E4E4E7; }
+[data-theme="dark"] .gp-status.pending-mentor,
+[data-theme="dark"] .gp-status.pending-faculty,
+[data-theme="dark"] .gp-status.pending-hod,
+[data-theme="dark"] .gp-status.pending-admin,
+[data-theme="dark"] .gp-status.pending { background: rgba(245,158,11,0.18); border-color: rgba(251,191,36,0.38); color: #FCD34D; }
+[data-theme="dark"] .gp-status.approved,
+[data-theme="dark"] .gp-status.returned,
+[data-theme="dark"] .gp-status.closed { background: rgba(16,185,129,0.18); border-color: rgba(52,211,153,0.36); color: #6EE7B7; }
+[data-theme="dark"] .gp-status.out,
+[data-theme="dark"] .gp-status.exited { background: rgba(59,130,246,0.18); border-color: rgba(96,165,250,0.38); color: #93C5FD; }
+[data-theme="dark"] .gp-status.rejected,
+[data-theme="dark"] .gp-status.expired,
+[data-theme="dark"] .gp-status.revoked,
+[data-theme="dark"] .gp-status.overdue { background: rgba(239,68,68,0.18); border-color: rgba(248,113,113,0.38); color: #FCA5A5; }
+[data-theme="dark"] .gp-status.cancelled { background: rgba(113,113,122,0.18); border-color: rgba(161,161,170,0.28); color: #D4D4D8; }
+
+/* Fix Dark Mode Filters + "Clear all" + Filter Chips! */
+[data-theme="dark"] .gp-filter-panel input,
+[data-theme="dark"] .gp-filter-panel select {
+  background: #16161B !important;
+  border-color: rgba(255,255,255,0.14) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-filter-panel label {
+  color: #A1A1AA !important;
+}
+[data-theme="dark"] .gp-filter-advanced {
+  border-top-color: rgba(255,255,255,0.08) !important;
+}
+[data-theme="dark"] .gp-filter-advanced summary {
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-filter-footer a {
+  color: #FAFAFA !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-theme="dark"] .gp-filter-footer a:hover {
+  color: #93C5FD !important;
+}
+[data-theme="dark"] .gp-filter-chip {
+  background: #1C1C22 !important;
+  border-color: rgba(255,255,255,0.14) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-admin-role {
+  background: #1C1C22 !important;
+  border-color: rgba(255,255,255,0.14) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-admin-page-intro-mark {
+  background: #1E1E24 !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-admin-kpi-icon {
+  background: rgba(255,255,255,0.08) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-admin-empty {
+  background: #141418 !important;
+  border-color: rgba(255,255,255,0.10) !important;
+  color: #A1A1AA !important;
+}
+[data-theme="dark"] .gp-admin-activity-row {
+  border-bottom-color: rgba(255,255,255,0.07) !important;
+}
+[data-theme="dark"] .gp-admin-table th,
+[data-theme="dark"] .gp-admin-table td {
+  border-bottom-color: rgba(255,255,255,0.07) !important;
+}
+
+/* Fix Dark Mode Buttons on Gate Pass Detail + Workspace! */
+.gp-detail-back,
+.gp-dash-back {
+  align-items: center;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border-strong);
+  border-radius: 999px;
+  color: var(--cx-text);
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color .15s, background .15s;
+}
+.gp-detail-back:hover,
+.gp-dash-back:hover {
+  border-color: var(--cx-text);
+  background: var(--cx-blue-50);
+}
+[data-theme="dark"] .gp-detail-back,
+[data-theme="dark"] .gp-dash-back {
+  background: #18181D !important;
+  border-color: rgba(255,255,255,0.18) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-detail-back:hover,
+[data-theme="dark"] .gp-dash-back:hover {
+  border-color: #FAFAFA !important;
+  background: #24242C !important;
+}
+[data-theme="dark"] .gp-workspace-page .cx-btn:not(.secondary):not(.gp-btn-approve):not(.gp-btn-reject),
+[data-theme="dark"] .gp-workspace-page button[type="submit"]:not(.cx-logout):not(.gp-btn-approve):not(.gp-btn-reject) {
+  background: #FAFAFA !important;
+  border-color: #FAFAFA !important;
+  color: #09090B !important;
+}
+[data-theme="dark"] .gp-workspace-page .cx-btn.secondary {
+  background: #18181D !important;
+  border-color: rgba(255,255,255,0.18) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workspace-page .cx-btn.secondary:hover {
+  border-color: #FAFAFA !important;
+  background: #24242C !important;
+}
+.gp-btn-approve {
+  background: #059669 !important;
+  border: 1px solid #059669 !important;
+  color: #FFFFFF !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  min-height: 40px !important;
+  padding: 0 18px !important;
+  cursor: pointer;
+}
+.gp-btn-approve:hover { background: #047857 !important; border-color: #047857 !important; }
+.gp-btn-reject {
+  background: #DC2626 !important;
+  border: 1px solid #DC2626 !important;
+  color: #FFFFFF !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  min-height: 40px !important;
+  padding: 0 18px !important;
+  cursor: pointer;
+}
+.gp-btn-reject:hover { background: #B91C1C !important; border-color: #B91C1C !important; }
+
+[data-theme="dark"] .gp-timeline li {
+  border-left-color: rgba(255,255,255,0.14) !important;
+}
+[data-theme="dark"] .gp-timeline li strong {
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-approval-step {
+  border-left-color: rgba(255,255,255,0.14) !important;
+}
+[data-theme="dark"] .gp-approval-step::before {
+  background: #141418 !important;
+  border-color: rgba(255,255,255,0.28) !important;
+}
+[data-theme="dark"] .gp-approval-step.is-complete::before {
+  background: #10B981 !important;
+  border-color: #10B981 !important;
+}
+[data-theme="dark"] .gp-approval-step.is-rejected::before {
+  background: #EF4444 !important;
+  border-color: #EF4444 !important;
+}
+[data-theme="dark"] .gp-approval-step.is-active::before {
+  background: #FAFAFA !important;
+  border-color: #FAFAFA !important;
+  box-shadow: 0 0 0 4px rgba(255,255,255,0.12) !important;
+}
+[data-theme="dark"] .gp-approval-dialog h2,
+[data-theme="dark"] .gp-approval-dialog p {
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-detail-link {
+  color: #FAFAFA !important;
+}
+
+/* Rich Clickable Table Rows (Desktop) + Tappable Mobile Cards! */
+.gp-rich-table tbody tr[data-href] {
+  cursor: pointer;
+  transition: background .14s ease, box-shadow .14s ease;
+}
+.gp-rich-table tbody tr[data-href]:hover td {
+  background: var(--cx-blue-50) !important;
+}
+[data-theme="dark"] .gp-rich-table tbody tr[data-href]:hover td {
+  background: #1A1A22 !important;
+}
+.gp-rich-table tbody tr[data-href]:hover .gp-inspect-pill {
+  background: var(--cx-text);
+  border-color: var(--cx-text);
+  color: var(--cx-canvas);
+}
+[data-theme="dark"] .gp-rich-table tbody tr[data-href]:hover .gp-inspect-pill {
+  background: #FAFAFA;
+  border-color: #FAFAFA;
+  color: #09090B;
+}
+.gp-student-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gp-avatar {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--cx-text);
+  color: var(--cx-canvas);
+  letter-spacing: 0.02em;
+}
+[data-theme="dark"] .gp-avatar {
+  background: #27272F;
+  color: #FAFAFA;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.gp-pass-code {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cx-text);
+  text-decoration: none;
+  display: inline-block;
+}
+.gp-dept-chip {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--cx-text-secondary);
+  background: var(--cx-blue-50);
+  border: 1px solid var(--cx-border);
+  border-radius: 8px;
+  padding: 3px 8px;
+}
+[data-theme="dark"] .gp-dept-chip {
+  background: #1A1A22;
+  border-color: rgba(255,255,255,0.09);
+  color: #D4D4D8;
+}
+.gp-inspect-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cx-text);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border-strong);
+  border-radius: 999px;
+  padding: 5px 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all .14s ease;
+}
+[data-theme="dark"] .gp-inspect-pill {
+  background: #18181D;
+  border-color: rgba(255,255,255,0.16);
+  color: #FAFAFA;
+}
+
+/* Mobile tappable pass cards (shown ≤ 768px) */
+.gp-mobile-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+.gp-mobile-card {
+  display: block;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 15px;
+  padding: 14px 15px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .14s, transform .12s;
+}
+.gp-mobile-card:active { transform: scale(0.99); }
+[data-theme="dark"] .gp-mobile-card {
+  background: #141419;
+  border-color: rgba(255,255,255,0.10);
+}
+.gp-mobile-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.gp-mobile-card-mid {
+  font-size: 13px;
+  color: var(--cx-text-secondary);
+  margin: 0 0 8px;
+  line-height: 1.4;
+}
+.gp-mobile-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cx-border);
+  font-size: 12px;
+  color: var(--cx-muted-color);
+}
+.gp-mobile-card-cta {
+  font-weight: 600;
+  color: var(--cx-text);
+}
+
+/* Clean QR Card on detail page */
+.gp-qr-card-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border-radius: 14px;
+  background: var(--cx-blue-50);
+  border: 1px dashed var(--cx-border-strong);
+  color: var(--cx-muted-color);
+}
+[data-theme="dark"] .gp-qr-card-placeholder {
+  background: #16161C;
+  border-color: rgba(255,255,255,0.14);
+}
+.gp-qr-card-placeholder svg {
+  opacity: 0.55;
+}
+.gp-qr-card-placeholder p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+  .gp-desktop-table { display: none !important; }
+  .gp-mobile-list { display: flex !important; }
+}
+
+/* ============================================================
+   GATE PASS WORKFLOW DARK MODE + APPROVER DIRECTORY + DIALOGS
+   ============================================================ */
+
+.gp-approval-dialog,
+.gp-workflow-dialog {
+  margin: auto !important;
+}
+
+/* Spacious Approver Assignment & Directory */
+.gp-approver-form .gp-admin-grid {
+  gap: 16px;
+}
+.gp-approver-form label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cx-text-secondary);
+}
+.gp-approver-form select,
+.gp-approver-form input {
+  min-height: 44px !important;
+  font-size: 14px !important;
+  padding: 9px 12px !important;
+}
+.gp-approver-submit-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.gp-approver-submit-row .cx-btn {
+  min-height: 42px;
+  padding: 10px 22px;
+  font-size: 13.5px;
+}
+.gp-approver-dir {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+.gp-approver-card {
+  background: var(--cx-blue-50);
+  border: 1px solid var(--cx-border);
+  border-radius: 14px;
+  padding: 15px 16px;
+  display: grid;
+  gap: 12px;
+}
+[data-theme="dark"] .gp-approver-card {
+  background: #16161C;
+  border-color: rgba(255,255,255,0.10);
+}
+.gp-approver-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.gp-approver-assignments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cx-border);
+}
+.gp-assignment-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+[data-theme="dark"] .gp-assignment-item {
+  background: #111114;
+  border-color: rgba(255,255,255,0.10);
+}
+.gp-deactivate-details summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #DC2626;
+  cursor: pointer;
+  list-style: none;
+}
+[data-theme="dark"] .gp-deactivate-details summary {
+  color: #FCA5A5;
+}
+.gp-deactivate-details[open] {
+  width: 100%;
+  margin-top: 6px;
+}
+.gp-deactivate-details form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.gp-deactivate-details input {
+  flex: 1 1 180px;
+  min-height: 34px;
+}
+
+/* Workflow Designer — Clean Light & Full Obsidian Dark Mode */
+[data-theme="dark"] .gp-workflow-toolbar,
+[data-theme="dark"] .gp-workflow-panel,
+[data-theme="dark"] .gp-workflow-lifecycle {
+  background: #141418 !important;
+  border-color: rgba(255,255,255,0.10) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-canvas-head {
+  border-bottom-color: rgba(255,255,255,0.08) !important;
+}
+[data-theme="dark"] .gp-workflow-viewport {
+  background-color: #0B0B0E !important;
+  background-image: radial-gradient(rgba(255,255,255,0.11) 0.8px, transparent 0.8px) !important;
+}
+[data-theme="dark"] .gp-workflow-toolbar button,
+[data-theme="dark"] .gp-workflow-node button,
+[data-theme="dark"] .gp-workflow-library button,
+[data-theme="dark"] .gp-workflow-dialog button {
+  background: #1C1C22 !important;
+  border-color: rgba(255,255,255,0.14) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-toolbar button:hover,
+[data-theme="dark"] .gp-workflow-node button:hover,
+[data-theme="dark"] .gp-workflow-library button:hover {
+  border-color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-toolbar .gp-primary-button,
+[data-theme="dark"] .gp-workflow-dialog .gp-primary-button {
+  background: #FAFAFA !important;
+  border-color: #FAFAFA !important;
+  color: #09090B !important;
+}
+[data-theme="dark"] .gp-workflow-toolbar .gp-danger-button,
+[data-theme="dark"] .gp-workflow-dialog .gp-danger-button {
+  background: #DC2626 !important;
+  border-color: #DC2626 !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .gp-workflow-library-item {
+  background: #1A1A20 !important;
+  border-color: rgba(255,255,255,0.10) !important;
+  border-left-color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-library-item .gp-workflow-drag-hint {
+  background: #24242C !important;
+  color: #E4E4E7 !important;
+}
+[data-theme="dark"] .gp-workflow-node {
+  background: #18181E !important;
+  border-color: rgba(255,255,255,0.12) !important;
+  border-left-color: #FAFAFA !important;
+  color: #FAFAFA !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45) !important;
+}
+[data-theme="dark"] .gp-workflow-node.is-selected {
+  border-color: #FAFAFA !important;
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.16) !important;
+}
+[data-theme="dark"] .gp-workflow-node-icon {
+  background: #24242C !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-node-drag-hint,
+[data-theme="dark"] .gp-workflow-node-meta,
+[data-theme="dark"] .gp-workflow-config a {
+  color: #D4D4D8 !important;
+}
+[data-theme="dark"] .gp-workflow-decisions {
+  border-top-color: rgba(255,255,255,0.09) !important;
+}
+[data-theme="dark"] .gp-workflow-decision.is-approve {
+  background: rgba(16,185,129,0.18) !important;
+  color: #6EE7B7 !important;
+}
+[data-theme="dark"] .gp-workflow-decision.is-reject {
+  background: rgba(239,68,68,0.18) !important;
+  color: #FCA5A5 !important;
+}
+[data-theme="dark"] .gp-workflow-endpoint {
+  background: #1A1A20 !important;
+  border-color: rgba(255,255,255,0.18) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-endpoint.is-start {
+  background: rgba(16,185,129,0.18) !important;
+  border-color: #34D399 !important;
+  color: #6EE7B7 !important;
+}
+[data-theme="dark"] .gp-workflow-endpoint.is-rejected {
+  background: rgba(239,68,68,0.18) !important;
+  border-color: #F87171 !important;
+  color: #FCA5A5 !important;
+}
+[data-theme="dark"] .gp-workflow-connector::before {
+  background: rgba(255,255,255,0.35) !important;
+}
+[data-theme="dark"] .gp-workflow-connector::after {
+  border-bottom-color: rgba(255,255,255,0.45) !important;
+}
+[data-theme="dark"] .gp-workflow-connector span {
+  background: #0B0B0E !important;
+  color: #A1A1AA !important;
+}
+[data-theme="dark"] .gp-workflow-reject-branch {
+  color: #FCA5A5 !important;
+}
+[data-theme="dark"] .gp-workflow-lifecycle-step {
+  background: #1C1C22 !important;
+  border-color: rgba(255,255,255,0.12) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-config .gp-config-note {
+  background: #1B1B22 !important;
+  color: #A1A1AA !important;
+}
+[data-theme="dark"] .gp-workflow-dialog {
+  background: #141418 !important;
+  border-color: rgba(255,255,255,0.14) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-dialog input {
+  background: #1B1B22 !important;
+  border-color: rgba(255,255,255,0.16) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-workflow-validation.is-valid {
+  background: rgba(16,185,129,0.16) !important;
+  color: #6EE7B7 !important;
+}
+[data-theme="dark"] .gp-workflow-validation.is-error {
+  background: rgba(239,68,68,0.16) !important;
+  color: #FCA5A5 !important;
+}
+[data-theme="dark"] .gp-workflow-validation.is-warning {
+  background: rgba(245,158,11,0.16) !important;
+  color: #FCD34D !important;
+}
+
+/* Role & Permissions Dark Mode + Crisp Dividers */
+[data-theme="dark"] .gp-permission-panel {
+  background: #141418 !important;
+  border-color: rgba(255,255,255,0.12) !important;
+}
+[data-theme="dark"] .gp-permission-panel legend {
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-admin-page .gp-permission-option {
+  background: #1B1B22 !important;
+  border: 1px solid rgba(255,255,255,0.08) !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-admin-page .gp-permission-option:hover {
+  border-color: rgba(255,255,255,0.22) !important;
+}
+[data-theme="dark"] .gp-admin-page hr,
+[data-theme="dark"] .gp-workspace-page hr,
+[data-theme="dark"] .gp-scanner-page hr {
+  border: 0;
+  border-top: 1px solid rgba(255,255,255,0.10);
+}
+[data-theme="dark"] .gp-admin-page h2,
+[data-theme="dark"] .gp-admin-page h3,
+[data-theme="dark"] .gp-workspace-page h2,
+[data-theme="dark"] .gp-workspace-page h3,
+[data-theme="dark"] .gp-scanner-page h2,
+[data-theme="dark"] .gp-scanner-page h3 {
+  color: #FAFAFA !important;
+}
+
+/* Security Gate Scanner Dark Mode */
+[data-theme="dark"] .gp-scan-steps li {
+  background: #16161C !important;
+  border-color: rgba(255,255,255,0.10) !important;
+  color: #A1A1AA !important;
+}
+[data-theme="dark"] .gp-scan-steps li > span {
+  background: #24242C !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-scan-steps li.is-active {
+  background: #1E1E26 !important;
+  border-color: #FAFAFA !important;
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-scan-steps li.is-active > span {
+  background: #FAFAFA !important;
+  color: #09090B !important;
+}
+[data-theme="dark"] .gp-scan-steps li.is-complete {
+  background: rgba(16,185,129,0.16) !important;
+  border-color: rgba(52,211,153,0.35) !important;
+  color: #6EE7B7 !important;
+}
+[data-theme="dark"] .gp-camera-prompt {
+  background: #141418 !important;
+  border-color: rgba(255,255,255,0.14) !important;
+  color: #A1A1AA !important;
+}
+[data-theme="dark"] .gp-manual-fallback {
+  border-top-color: rgba(255,255,255,0.10) !important;
+}
+[data-theme="dark"] .gp-manual-fallback summary {
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .gp-confirm-heading {
+  background: #18181E !important;
+  border-color: rgba(255,255,255,0.12) !important;
+}
+[data-theme="dark"] .gp-confirm-heading span,
+[data-theme="dark"] .gp-confirm-heading strong {
+  color: #FAFAFA !important;
+}
+[data-theme="dark"] .scan-result.allowed {
+  background: rgba(16,185,129,0.16) !important;
+  border-color: rgba(52,211,153,0.35) !important;
+  color: #6EE7B7 !important;
+}
+[data-theme="dark"] .scan-result.denied {
+  background: rgba(239,68,68,0.16) !important;
+  border-color: rgba(248,113,113,0.35) !important;
+  color: #FCA5A5 !important;
+}

@@ -51,6 +51,55 @@ def _admin_only():
         abort(403)
 
 
+def _hall_admin_only():
+    if _role() not in {"super_admin", "campus_admin"}:
+        abort(403)
+
+
+def _clean_photos(raw_photos):
+    if isinstance(raw_photos, str):
+        raw_photos = [raw_photos.strip()] if raw_photos.strip() else []
+    if not isinstance(raw_photos, list):
+        return []
+    cleaned = []
+    for item in raw_photos:
+        val = str(item or "").strip()
+        if not val:
+            continue
+        if val.startswith(("/static/", "https://", "http://")):
+            cleaned.append(val[:500])
+    return cleaned[:10]
+
+
+def _resolve_block_id(data):
+    blocks_col = _db()["hall_blocks"]
+    raw_block_id = str(data.get("block_id") or "").strip()
+    if raw_block_id:
+        block_id = _oid(raw_block_id)
+        if not blocks_col.find_one({"_id": block_id, "is_active": True}):
+            raise ValueError("The selected building/block is unavailable.")
+        return block_id
+    block_name = str(data.get("block_name") or data.get("building") or "").strip()[:120]
+    if not block_name:
+        raise ValueError("Choose a building/block or enter a new building name.")
+    existing = None
+    for row in blocks_col.find({}):
+        if str(row.get("name", "")).strip().lower() == block_name.lower():
+            existing = row
+            break
+    if existing:
+        if existing.get("is_active") is False:
+            blocks_col.update_one({"_id": existing["_id"]}, {"$set": {"is_active": True}})
+        return existing["_id"]
+    new_block = {
+        "name": block_name,
+        "description": "",
+        "is_active": True,
+        "created_at": datetime.utcnow(),
+    }
+    return blocks_col.insert_one(new_block).inserted_id
+
+
 def _oid(value):
     try:
         return ObjectId(value)
@@ -209,7 +258,7 @@ def index():
 @hall_booking_bp.route("/admin/halls", methods=["GET"])
 @login_required
 def admin_halls():
-    _admin_only()
+    _hall_admin_only()
     return render_template("modules/hall_booking.html")
 
 
@@ -233,7 +282,7 @@ def blocks():
     if request.method == "GET":
         _role()
         return _json(_block_and_halls())
-    _admin_only()
+    _hall_admin_only()
     data = request.get_json(silent=True) or {}
     name = str(data.get("name", "")).strip()
     if not name:
@@ -259,28 +308,28 @@ def halls():
         _role()
         return _json([hall for block in _block_and_halls(active_only=True)
                       for hall in block["halls"]])
-    _admin_only()
+    _hall_admin_only()
     data = request.get_json(silent=True) or {}
     try:
-        block_id = _oid(data.get("block_id"))
+        block_id = _resolve_block_id(data)
         capacity = int(data.get("capacity"))
-    except (TypeError, ValueError):
-        return _error("A valid block and positive capacity are required.")
-    name = str(data.get("name", "")).strip()
+    except (TypeError, ValueError) as exc:
+        return _error(str(exc) or "A valid building/block and positive capacity are required.")
+    name = str(data.get("name", "")).strip()[:120]
     if not name or capacity < 1:
         return _error("Hall name and positive capacity are required.")
-    if not _db()["hall_blocks"].find_one({"_id": block_id, "is_active": True}):
-        return _error("The selected block is unavailable.", 404, "not_found")
+    block_doc = _db()["hall_blocks"].find_one({"_id": block_id}) or {}
+    facilities = [str(f).strip()[:60] for f in (data.get("facilities") or []) if str(f).strip()] if isinstance(data.get("facilities"), list) else []
     hall = {
         "block_id": block_id,
         "name": name,
-        "type": str(data.get("type") or "hall").strip(),
+        "type": str(data.get("type") or "seminar_hall").strip()[:60],
         "capacity": capacity,
-        "building": str(data.get("building", "")).strip(),
-        "floor": str(data.get("floor", "")).strip(),
-        "facilities": data.get("facilities") if isinstance(data.get("facilities"), list) else [],
-        "description": str(data.get("description", "")).strip(),
-        "photos": [],
+        "building": str(data.get("building") or block_doc.get("name") or "").strip()[:120],
+        "floor": str(data.get("floor", "")).strip()[:60],
+        "facilities": facilities[:20],
+        "description": str(data.get("description", "")).strip()[:1000],
+        "photos": _clean_photos(data.get("photos")),
         "is_active": True,
         "created_at": datetime.utcnow(),
     }
@@ -294,12 +343,21 @@ def hall_detail(hall_id):
     if request.method == "GET":
         _role()
         return _json(_hall(hall_id, active_only=False))
-    _admin_only()
+    _hall_admin_only()
     data = request.get_json(silent=True) or {}
     updates = {}
     for key in ("name", "type", "building", "floor", "description"):
         if key in data:
             updates[key] = str(data[key]).strip()
+    if "block_id" in data or "block_name" in data:
+        try:
+            updates["block_id"] = _resolve_block_id(data)
+        except ValueError as exc:
+            return _error(str(exc))
+    if "facilities" in data and isinstance(data["facilities"], list):
+        updates["facilities"] = [str(f).strip()[:60] for f in data["facilities"] if str(f).strip()][:20]
+    if "photos" in data:
+        updates["photos"] = _clean_photos(data["photos"])
     if "is_active" in data:
         if not isinstance(data["is_active"], bool):
             return _error("is_active must be a boolean.")
@@ -311,8 +369,44 @@ def hall_detail(hall_id):
             return _error("Capacity must be a positive integer.")
         if updates["capacity"] < 1:
             return _error("Capacity must be a positive integer.")
-    _db()["hall_halls"].update_one({"_id": _oid(hall_id)}, {"$set": updates})
+    if updates:
+        _db()["hall_halls"].update_one({"_id": _oid(hall_id)}, {"$set": updates})
     return _json(_hall(hall_id, active_only=False))
+
+
+@hall_booking_bp.route("/api/halls/<hall_id>/day-schedule", methods=["GET"])
+@login_required
+def hall_day_schedule(hall_id):
+    role = _role()
+    hall = _hall(hall_id, active_only=False)
+    booking_date = request.args.get("date", "")
+    try:
+        date.fromisoformat(booking_date)
+    except ValueError:
+        return _error("Provide a valid date.")
+    sessions = (
+        ("morning", "Morning", "08:00", "12:00"),
+        ("afternoon", "Afternoon", "12:00", "16:00"),
+        ("evening", "Evening", "16:00", "20:00"),
+    )
+    is_privileged = role in {"super_admin", "campus_admin", "hod"}
+    slots = []
+    hall_oid = _oid(hall["id"])
+    for key, label, start_time, end_time in sessions:
+        conflict = _db()["hall_bookings"].find_one(
+            _slot_query(hall_oid, booking_date, start_time, end_time)
+        )
+        slots.append({
+            "key": key,
+            "label": label,
+            "start_time": start_time,
+            "end_time": end_time,
+            "available": conflict is None,
+            "status": None if not conflict else conflict.get("status", "APPROVED"),
+            "booking_title": (conflict.get("title") if conflict and is_privileged else None),
+            "attendees": (conflict.get("attendees") if conflict and is_privileged else None),
+        })
+    return _json({"hall_id": hall["id"], "date": booking_date, "slots": slots})
 
 
 @hall_booking_bp.route("/api/availability/search", methods=["GET"])

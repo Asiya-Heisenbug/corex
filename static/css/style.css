@@ -185,6 +185,10 @@ html.theme-transitioning .hb-card {
     padding: 0;
 }
 
+dialog {
+    margin: auto;
+}
+
 html {
     scroll-behavior: smooth;
     scrollbar-color: var(--border-strong) var(--bg);

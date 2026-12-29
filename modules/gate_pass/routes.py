@@ -150,12 +150,14 @@ def gate_passes_page():
     if g.current_user.get("role") == STUDENT:
         requested_view = request.args.get("view", "dashboard")
         student_view = requested_view if requested_view in {
-            "dashboard", "pending", "approved", "qr",
+            "dashboard", "pending", "approved", "all", "qr",
         } else "dashboard"
         if student_view == "pending":
             filters = {"view": student_view, "status": "PENDING"}
         elif student_view == "approved":
             filters = {"view": student_view, "status": "ACTIVE,COMPLETED"}
+        elif student_view == "all":
+            filters = {"view": student_view}
         elif student_view == "qr":
             filters = {
                 "view": student_view,
@@ -175,15 +177,16 @@ def gate_passes_page():
             ),
             None,
         )
-        qr_kind = None
-        if qr_pass and qr_pass["status"] == "APPROVED" and qr_pass["token_validity"] == "Valid":
-            qr_kind = "exit"
-        elif qr_pass and qr_pass["status"] == "OUT" and qr_pass["token_validity"] == "Exit recorded":
-            qr_kind = "return"
-        if qr_kind:
-            qr_document = services.get_visible_document(qr_pass["id"], g.current_user)
-            qr_token_value = services.qr_token(qr_document, qr_kind)
-        if student_view == "qr" and qr_pass is None:
+        if student_view == "qr":
+            qr_kind = None
+            if qr_pass and qr_pass["status"] == "APPROVED" and qr_pass["token_validity"] == "Valid":
+                qr_kind = "exit"
+            elif qr_pass and qr_pass["status"] == "OUT" and qr_pass["token_validity"] == "Exit recorded":
+                qr_kind = "return"
+            if qr_kind:
+                qr_document = services.get_visible_document(qr_pass["id"], g.current_user)
+                qr_token_value = services.qr_token(qr_document, qr_kind)
+        if student_view in {"dashboard", "qr"} and qr_pass is None:
             pending_page = services.list_passes(
                 g.current_user,
                 {"status": "PENDING", "limit": "1"},
@@ -575,7 +578,6 @@ def admin_workspace(section):
         ("security", "Security & Verification"), ("checkpoints", "Gate Configuration"),
         ("policies", "Gate Pass Policies"), ("reports", "Reports & Analytics"),
         ("audit", "Audit Logs"), ("notifications", "System Notifications"),
-        ("system-settings", "System Settings"),
     ]
     if role in {FACULTY_STAFF, HOD}:
         campus_sections = [

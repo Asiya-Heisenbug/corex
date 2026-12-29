@@ -21,11 +21,11 @@
     .gp-admin-form input,.gp-admin-form select,.gp-admin-form textarea{max-width:100%}
     .gp-admin-inline{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
     .gp-admin-inline>*{flex:1}
-    .gp-admin-muted{color:var(--cx-muted);font-size:12px}
-    .gp-admin-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#F4F4F5;border:1px solid #E4E4E7;color:#0A0A0A;font-size:11px;font-weight:600}
+    .gp-admin-muted{color:var(--cx-muted-color);font-size:12px}
+    .gp-admin-badge{display:inline-block;padding:4px 10px;border-radius:999px;background:var(--cx-blue-50);border:1px solid var(--cx-border);color:var(--cx-text);font-size:11px;font-weight:600}
     .gp-admin-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-    .gp-admin-output{min-height:18px;color:var(--cx-muted);font-size:12px}
-    .gp-admin-nav a[aria-current=page]{font-weight:600;background:#0A0A0A;color:#FFFFFF}
+    .gp-admin-output{min-height:18px;color:var(--cx-muted-color);font-size:12px}
+    .gp-admin-nav a[aria-current=page]{font-weight:600;background:var(--cx-text);color:var(--cx-canvas)}
     @media(max-width:760px){.gp-admin-grid{grid-template-columns:1fr}.gp-admin-table{min-width:720px}}
   </style>
 <script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
@@ -41,11 +41,11 @@
     </a>
     <span class="cx-nav-label">{{ role_label }}</span>
     <nav class="cx-nav gp-admin-nav">
-      {% for key,label in sections %}
-      <a href="{{ url_for('gate.admin_workspace', section=key) }}" title="{{ label }}" {% if section == key %}aria-current="page"{% endif %}><span class="gp-admin-nav-icon" aria-hidden="true">{{ {'overview':'OV','passes':'GP','pending':'PQ','outside':'OUT','lookup':'ID','activity':'ACT','approvers':'AP','checkpoints':'GT','settings':'SET','reports':'REP','workflows':'WF','permissions':'ACL','security':'SEC','policies':'POL','audit':'LOG','notifications':'NTF','system-settings':'SYS'}.get(key,'GP') }}</span><span class="cx-nav-text">{{ label }}</span></a>
+      <a href="{{ url_for('dashboard') }}"><span class="gp-admin-nav-icon" aria-hidden="true">←</span><span class="cx-nav-text">Dashboard</span></a>
+      {% for key,label in sections if key != 'activity' %}
+      <a href="{{ url_for('gate.admin_workspace', section=key) }}" title="{{ label }}" {% if section == key %}aria-current="page"{% endif %}><span class="gp-admin-nav-icon" aria-hidden="true">{{ {'overview':'OV','passes':'GP','pending':'PQ','outside':'OUT','lookup':'ID','approvers':'AP','checkpoints':'GT','settings':'SET','reports':'REP','workflows':'WF','permissions':'ACL','security':'SEC','policies':'POL','audit':'LOG','notifications':'NTF','system-settings':'SYS'}.get(key,'GP') }}</span><span class="cx-nav-text">{{ label }}</span></a>
       {% endfor %}
       <a href="{{ url_for('gate.gate_passes_page') }}"><span class="cx-nav-text">Requester workspace</span></a>
-      <a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Gate activity</span></a>
     </nav>
     <div class="cx-sidebar-bottom"><span class="cx-role-chip">{{ role_label }}</span><button class="cx-sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse navigation">☰</button></div>
   </aside>
@@ -56,7 +56,7 @@
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
         <div class="cx-topbar-title"><h1>{{ current_page_title }}</h1><p>{{ page_descriptions.get(section, 'Gate Pass operations and administration.') }}</p></div>
       </div>
-      <div class="cx-topbar-actions"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button><span class="gp-admin-role">{{ role_label|upper }}</span><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
+      <div class="cx-topbar-actions"><button type="button" class="gp-dash-back" onclick="if(history.length>1){history.back();}else{location.assign('{{ url_for('dashboard') }}');}">← Back</button><a class="gp-dash-back" href="{{ url_for('dashboard') }}">Dashboard</a><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button><span class="gp-admin-role">{{ role_label|upper }}</span><span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') }}</span><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form></div>
     </header>
     {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}{% endwith %}
     <nav class="gp-admin-breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('gate.admin_workspace', section=workspace_home_section) }}">Gate Pass</a><span aria-hidden="true">/</span><span>{{ current_page_title }}</span></nav>
@@ -140,11 +140,64 @@
     {% elif section in ['passes','pending','outside'] %}
       {% set result=data.result %}
       <section class="cx-card cx-card-pad">
-        <div class="cx-section-heading"><div><h3>{{ result.total }} matching requests</h3><p class="gp-admin-muted">A request is not counted as outside until an EXIT movement has been recorded.</p></div></div>
-        <div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Pass / student</th><th>Department</th>{% if section == 'pending' %}<th>Waiting stage / approver</th>{% endif %}<th>Reason & destination</th><th>Departure</th><th>Expected return</th>{% if section == 'pending' %}<th>Waiting</th>{% endif %}<th>Status</th><th>Actions</th></tr></thead><tbody>
-        {% for row in result['items'] %}<tr><td><a href="{{ url_for('gate.pass_detail', pass_id=row.id) }}">{{ row.pass_no }}</a><br>{{ row.student_name }}<br><span class="gp-admin-muted">{{ row.reg_no or '' }}</span></td><td>{{ row.department }}</td>{% if section == 'pending' %}<td>{{ row.approval_stage|replace('_',' ')|title if row.approval_stage else 'Unassigned' }}<br><span class="gp-admin-muted">{{ row.assigned_approver_name or 'Unassigned' }}</span></td>{% endif %}<td>{{ row.reason_type or 'Other' }} · {{ row.destination }}</td><td>{{ row.from_time_display }}</td><td>{{ row.to_time_display }}</td>{% if section == 'pending' %}<td><span class="gp-admin-badge {% if row.delayed %}gp-admin-badge-overdue{% endif %}">{{ (row.waiting_minutes // 60) }}h {{ (row.waiting_minutes % 60) }}m</span>{% if row.delayed %}<br><span class="gp-admin-muted">Over 24 hours</span>{% endif %}</td>{% endif %}<td><span class="gp-admin-badge">{{ row.status }}</span>{% if section != 'pending' and row.status.startswith('PENDING') %}<br><span class="gp-admin-muted">{{ row.approval_stage|replace('_',' ')|title }} · {{ row.assigned_approver_name or 'Unassigned' }}</span>{% endif %}</td><td><a href="{{ url_for('gate.pass_detail', pass_id=row.id) }}">Inspect</a>{% if row.status.startswith('PENDING') and can_manage_approvers %}<details><summary>Reassign</summary><form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_reassign_api', pass_id=row.id) }}" data-method="POST"><label>Approver ID<input name="approver_id" required></label><label>Reason<input name="reason" required maxlength="300"></label><button type="submit">Reassign</button><output class="gp-admin-output"></output></form></details>{% endif %}</td></tr>{% else %}<tr><td colspan="{{ 9 if section == 'pending' else 7 }}">No matching requests.</td></tr>{% endfor %}
+        <div class="cx-section-heading"><div><h3>{{ result.total }} matching requests</h3><p class="gp-admin-muted">Click any row or card to inspect full request details and take action.</p></div></div>
+        <div class="gp-admin-table-wrap gp-desktop-table"><table class="gp-admin-table gp-rich-table"><thead><tr><th>Pass / student</th><th>Department</th>{% if section == 'pending' %}<th>Waiting stage / approver</th>{% endif %}<th>Reason &amp; destination</th><th>Departure</th><th>Expected return</th>{% if section == 'pending' %}<th>Waiting</th>{% endif %}<th>Status</th><th></th></tr></thead><tbody>
+        {% for row in result['items'] %}
+        {% set detail_url = url_for('gate.pass_detail', pass_id=row.id) %}
+        {% set initials = ((row.student_name or 'ST').split()|map('first')|join(''))[:2]|upper %}
+        <tr data-href="{{ detail_url }}">
+          <td>
+            <div class="gp-student-cell">
+              <span class="gp-avatar" aria-hidden="true">{{ initials }}</span>
+              <div>
+                <a class="gp-pass-code" href="{{ detail_url }}">{{ row.pass_no }}</a><br>
+                <strong>{{ row.student_name }}</strong>
+                {% if row.reg_no %}<br><span class="gp-admin-muted">{{ row.reg_no }}</span>{% endif %}
+              </div>
+            </div>
+          </td>
+          <td><span class="gp-dept-chip">{{ row.department or '—' }}</span></td>
+          {% if section == 'pending' %}<td><strong>{{ row.approval_stage|replace('_',' ')|title if row.approval_stage else 'Unassigned' }}</strong><br><span class="gp-admin-muted">{{ row.assigned_approver_name or 'Unassigned' }}</span></td>{% endif %}
+          <td><strong>{{ row.reason_type or 'Other' }}</strong> · {{ row.destination }}</td>
+          <td style="white-space:nowrap">{{ row.from_time_display }}</td>
+          <td style="white-space:nowrap">{{ row.to_time_display }}</td>
+          {% if section == 'pending' %}<td><span class="gp-admin-badge {% if row.delayed %}gp-admin-badge-overdue{% endif %}">{{ (row.waiting_minutes // 60) }}h {{ (row.waiting_minutes % 60) }}m</span>{% if row.delayed %}<br><span class="gp-admin-muted">Over 24h</span>{% endif %}</td>{% endif %}
+          <td><span class="gp-status {{ row.status|lower|replace('_','-') }}">{{ row.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>{% if section != 'pending' and row.status.startswith('PENDING') %}<br><span class="gp-admin-muted">{{ row.approval_stage|replace('_',' ')|title }} · {{ row.assigned_approver_name or 'Unassigned' }}</span>{% endif %}</td>
+          <td style="text-align:right">
+            <a class="gp-inspect-pill" href="{{ detail_url }}">Inspect →</a>
+            {% if row.status.startswith('PENDING') and can_manage_approvers %}
+            <details style="margin-top:6px;text-align:left"><summary style="cursor:pointer;font-size:11px;font-weight:600;color:var(--cx-muted-color)">Reassign</summary><form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_reassign_api', pass_id=row.id) }}" data-method="POST" style="margin-top:6px"><label>Approver ID<input name="approver_id" required></label><label>Reason<input name="reason" required maxlength="300"></label><button type="submit">Save</button><output class="gp-admin-output"></output></form></details>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}<tr><td colspan="{{ 9 if section == 'pending' else 7 }}" class="gp-admin-empty">No matching requests.</td></tr>{% endfor %}
         </tbody></table></div>
-        <div class="gp-admin-actions"><p class="gp-admin-muted">Showing {{ result['items']|length }} of {{ result.total }} records.</p>{% if data.previous_url %}<a class="cx-btn secondary" href="{{ data.previous_url }}">Previous</a>{% endif %}{% if data.next_url %}<a class="cx-btn secondary" href="{{ data.next_url }}">Next</a>{% endif %}</div>
+        <div class="gp-mobile-list">
+        {% for row in result['items'] %}
+          {% set detail_url = url_for('gate.pass_detail', pass_id=row.id) %}
+          {% set initials = ((row.student_name or 'ST').split()|map('first')|join(''))[:2]|upper %}
+          <a class="gp-mobile-card" href="{{ detail_url }}">
+            <div class="gp-mobile-card-top">
+              <div class="gp-student-cell">
+                <span class="gp-avatar" aria-hidden="true">{{ initials }}</span>
+                <div>
+                  <strong style="display:block;font-size:14px">{{ row.student_name }}</strong>
+                  <span class="gp-pass-code">{{ row.pass_no }}</span>
+                </div>
+              </div>
+              <span class="gp-status {{ row.status|lower|replace('_','-') }}">{{ row.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>
+            </div>
+            <p class="gp-mobile-card-mid"><strong>{{ row.reason_type or 'Other' }}</strong> · {{ row.destination }}<br><span class="gp-admin-muted">{{ row.department or '—' }}</span></p>
+            <div class="gp-mobile-card-foot">
+              <span>{{ row.from_time_display }}</span>
+              <span class="gp-mobile-card-cta">Inspect ›</span>
+            </div>
+          </a>
+        {% else %}
+          <div class="gp-admin-empty">No matching requests.</div>
+        {% endfor %}
+        </div>
+        <div class="gp-admin-actions" style="margin-top:14px"><p class="gp-admin-muted" style="margin:0">Showing {{ result['items']|length }} of {{ result.total }} records.</p>{% if data.previous_url %}<a class="cx-btn secondary" href="{{ data.previous_url }}">Previous</a>{% endif %}{% if data.next_url %}<a class="cx-btn secondary" href="{{ data.next_url }}">Next</a>{% endif %}</div>
       </section>
     {% elif section == 'lookup' %}
       <form class="cx-card cx-card-pad gp-admin-inline cx-section" method="get"><label>Pass ID, student name or register number<input name="q" value="{{ data.filters.get('q','') }}" minlength="2" required></label><button type="submit">Search</button></form>
@@ -160,16 +213,74 @@
       {% for row in data.verification %}<tr><td>{{ row.at }}</td><td>{{ row.pass_no }}</td><td>{{ row.actor }}</td><td>{{ 'Success' if row.success else 'Failed' }}</td><td>{{ row.reason }}</td></tr>{% else %}<tr><td colspan="5">No verification attempts recorded.</td></tr>{% endfor %}
       </tbody></table></div></section>
     {% elif section == 'approvers' %}
-      <section class="cx-card cx-card-pad cx-section"><h3>Assign existing COREX approver</h3><p class="gp-admin-muted">This does not create user accounts. Category assignments are selected by reason type, then fall back to the department-wide assignment.</p>
-        <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_approvers_api') }}" data-method="POST">
-          <div class="gp-admin-grid"><label>Department<select name="department_id" required>{% for department in data.departments %}<option value="{{ department._id }}">{{ department.name }}</option>{% endfor %}</select></label><label>Approver<select name="user_id" required>{% for person in data.approvers if person.active %}<option value="{{ person.id }}">{{ person.name }} · {{ person.role }}{% if person.department %} · {{ person.department }}{% endif %}</option>{% endfor %}</select></label><label>Approval stage<select name="level"><option>FACULTY</option><option>HOD</option><option>CAMPUS_ADMIN</option></select></label><label>Request category<select name="category"><option value="all">All categories</option>{% for reason in data.settings.reason_types %}<option>{{ reason }}</option>{% endfor %}</select></label></div>
-          <label>Change reason<input name="reason" maxlength="300" required></label>
-          <button type="submit">Save approver assignment</button><output class="gp-admin-output"></output>
+      <section class="cx-card cx-card-pad cx-section gp-approver-assign-card">
+        <div class="cx-section-heading"><div><h3>Assign existing COREX approver</h3><p class="gp-admin-muted">Category assignments are selected by reason type, then fall back to the department-wide assignment.</p></div></div>
+        <form class="gp-admin-form gp-approver-form js-admin-form" data-api="{{ url_for('gate.admin_approvers_api') }}" data-method="POST">
+          <div class="gp-admin-grid">
+            <label>Department
+              <select name="department_id" required>{% for department in data.departments %}<option value="{{ department._id }}">{{ department.name }}</option>{% endfor %}</select>
+            </label>
+            <label>Approver
+              <select name="user_id" required>{% for person in data.approvers if person.active %}<option value="{{ person.id }}">{{ person.name }} · {{ person.role|replace('_',' ')|title }}{% if person.department %} ({{ person.department }}){% endif %}</option>{% endfor %}</select>
+            </label>
+            <label>Approval stage
+              <select name="level"><option>FACULTY</option><option>HOD</option><option>CAMPUS_ADMIN</option></select>
+            </label>
+            <label>Request category
+              <select name="category"><option value="all">All categories</option>{% for reason in data.settings.reason_types %}<option>{{ reason }}</option>{% endfor %}</select>
+            </label>
+          </div>
+          <label>Change reason<input name="reason" maxlength="300" required placeholder="e.g. Assigning department HOD for semester"></label>
+          <div class="gp-approver-submit-row">
+            <button type="submit" class="cx-btn">Save approver assignment</button>
+            <output class="gp-admin-output"></output>
+          </div>
         </form>
       </section>
-      <section class="cx-card cx-card-pad"><h3>Approver directory</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Approver</th><th>Department</th><th>Status</th><th>Pending</th><th>Average decision time</th><th>Assignments</th></tr></thead><tbody>
-      {% for person in data.approvers %}<tr><td>{{ person.name }}<br><span class="gp-admin-muted">{{ person.id }} · {{ person.role }}</span></td><td>{{ person.department }}</td><td>{{ 'Active' if person.active else 'Inactive' }}</td><td>{{ person.pending_count }}</td><td>{{ person.average_approval_hours if person.average_approval_hours is not none else '—' }}{% if person.average_approval_hours is not none %} h{% endif %}</td><td>{% for assignment in person.assignments %}{{ assignment.department }} · {{ assignment.level }} · {{ assignment.category }} <form class="js-admin-form" data-api="{{ url_for('gate.admin_deactivate_approver_api', department_id=assignment.department_id, level=assignment.level) }}" data-method="POST" data-confirm="Deactivate this assignment? Existing approvals will be preserved."><input type="hidden" name="category" value="{{ assignment.category }}"><label>Reason<input name="reason" maxlength="300" required></label><button type="submit">Deactivate</button><output class="gp-admin-output"></output></form>{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td></tr>{% else %}<tr><td colspan="6">No approvers found.</td></tr>{% endfor %}
-      </tbody></table></div></section>
+      <section class="cx-card cx-card-pad">
+        <div class="cx-section-heading"><div><h3>Approver directory</h3><p class="gp-admin-muted">{{ data.approvers|length }} active &amp; inactive approver accounts</p></div></div>
+        <div class="gp-approver-dir">
+          {% for person in data.approvers %}
+          {% set p_initials = ((person.name or 'AP').split()|map('first')|join(''))[:2]|upper %}
+          <article class="gp-approver-card">
+            <div class="gp-approver-card-head">
+              <div class="gp-student-cell">
+                <span class="gp-avatar" aria-hidden="true">{{ p_initials }}</span>
+                <div>
+                  <strong style="font-size:14px;display:block">{{ person.name }}</strong>
+                  <span class="gp-admin-muted">{{ person.role|replace('_',' ')|title }} · {{ person.department or 'No department' }}</span>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="gp-status {{ 'approved' if person.active else 'rejected' }}">{{ 'Active' if person.active else 'Inactive' }}</span>
+                <span class="gp-admin-badge">{{ person.pending_count }} pending</span>
+                <span class="gp-admin-badge">{{ (person.average_approval_hours|string + ' h avg') if person.average_approval_hours is not none else 'No avg' }}</span>
+              </div>
+            </div>
+            <div class="gp-approver-assignments">
+              {% for assignment in person.assignments %}
+              <div class="gp-assignment-item">
+                <span class="gp-dept-chip">{{ assignment.department }} · {{ assignment.level }} · {{ assignment.category }}</span>
+                <details class="gp-deactivate-details">
+                  <summary>Deactivate</summary>
+                  <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_deactivate_approver_api', department_id=assignment.department_id, level=assignment.level) }}" data-method="POST" data-confirm="Deactivate this assignment? Existing approvals will be preserved.">
+                    <input type="hidden" name="category" value="{{ assignment.category }}">
+                    <input name="reason" maxlength="300" required placeholder="Reason for deactivation">
+                    <button type="submit" class="gp-btn-reject" style="min-height:32px;padding:4px 12px;font-size:12px">Confirm</button>
+                    <output class="gp-admin-output"></output>
+                  </form>
+                </details>
+              </div>
+              {% else %}
+              <span class="gp-admin-muted">No active stage assignments yet.</span>
+              {% endfor %}
+            </div>
+          </article>
+          {% else %}
+          <div class="gp-admin-empty">No approvers found.</div>
+          {% endfor %}
+        </div>
+      </section>
     {% elif section in ['checkpoints'] %}
       <section class="cx-card cx-card-pad cx-section"><h3>Add or update checkpoint</h3><form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_checkpoints_api') }}" data-method="POST">
         <label>Checkpoint ID <span class="gp-admin-muted">Leave blank to create a checkpoint.</span><input name="id"></label>
@@ -276,12 +387,18 @@
       <section class="cx-card cx-card-pad cx-section"><h3>QR verification controls</h3><p class="gp-admin-muted">Secrets and raw QR tokens are never returned by these interfaces.</p>
         <form class="gp-admin-form js-admin-form" data-api="{{ url_for('gate.admin_security_api') }}" data-method="PUT"><div class="gp-admin-grid"><label>QR return validity (days)<input type="number" name="return_qr_validity_days" min="1" max="365" value="{{ data.settings.return_qr_validity_days }}"></label><label>Maximum GPS accuracy (metres)<input type="number" name="max_gps_accuracy_m" min="1" max="5000" value="{{ data.settings.max_gps_accuracy_m }}"></label><label class="gp-admin-checkbox"><input type="checkbox" name="require_gate_geofence" {% if data.settings.require_gate_geofence %}checked{% endif %}> Require active geofence</label></div><label>Reason<input name="change_reason" maxlength="300" required></label><button type="submit">Save verification policy</button><output class="gp-admin-output"></output></form>
       </section>
-      <form class="cx-card cx-card-pad gp-admin-inline cx-section" method="get">
-        <label>Verification result<select name="success"><option value="">All results</option><option value="true" {% if data.filters.get('success') == 'true' %}selected{% endif %}>Successful</option><option value="false" {% if data.filters.get('success') == 'false' %}selected{% endif %}>Failed</option></select></label>
-        <label>Security account ID<input name="security_id" value="{{ data.filters.get('security_id','') }}" placeholder="Filter by COREX account ID"></label>
-        <label>From<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label>
-        <label>To<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label>
-        <button type="submit">Filter verification attempts</button><a href="{{ url_for('gate.admin_workspace',section='security') }}">Clear filters</a>
+      <form class="cx-card cx-card-pad gp-filter-panel cx-section" method="get">
+        <div class="gp-filter-main">
+          <label>Verification result<select name="success"><option value="">All results</option><option value="true" {% if data.filters.get('success') == 'true' %}selected{% endif %}>Successful</option><option value="false" {% if data.filters.get('success') == 'false' %}selected{% endif %}>Failed</option></select></label>
+          <label>Security account ID<input name="security_id" value="{{ data.filters.get('security_id','') }}" placeholder="COREX account ID"></label>
+          <label>From<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label>
+          <label>To<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label>
+          <button type="submit" class="cx-btn">Filter</button>
+        </div>
+        <div class="gp-filter-footer">
+          <span>Showing up to 200 latest matching verification attempts</span>
+          <a href="{{ url_for('gate.admin_workspace',section='security') }}">Clear filters</a>
+        </div>
       </form>
       <section class="cx-card cx-card-pad"><div class="cx-section-heading"><div><h3>Verification attempts</h3><p class="gp-admin-muted">Showing {{ data.verification|length }} of up to 200 latest matching records.</p></div></div><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Time</th><th>Pass reference</th><th>Security user</th><th>Result</th><th>Method</th><th>Reason</th></tr></thead><tbody>{% for row in data.verification %}<tr><td>{{ row.at }}</td><td>{{ row.pass_no }}</td><td>{{ row.actor }}</td><td>{{ 'Success' if row.success else 'Failed' }}</td><td>{{ row.method }}</td><td>{{ row.reason }}</td></tr>{% else %}<tr><td colspan="6">No verification attempts found. Try clearing or adjusting the filters.</td></tr>{% endfor %}</tbody></table></div></section>
     {% elif section == 'notifications' %}
@@ -292,7 +409,19 @@
         </form>
       </section>
     {% elif section == 'audit' %}
-      <form class="cx-card cx-card-pad gp-admin-inline cx-section" method="get"><label>Search actor, action, entity<input name="q" value="{{ data.filters.get('q','') }}"></label><label>Actor ID<input name="actor_id" value="{{ data.filters.get('actor_id','') }}"></label><label>Role<select name="role"><option value="">All roles</option>{% for role in ['student','faculty_staff','hod','campus_admin','super_admin','security'] %}<option value="{{ role }}" {% if data.filters.get('role') == role %}selected{% endif %}>{{ role|replace('_',' ')|title }}</option>{% endfor %}</select></label><label>Action<input name="action" value="{{ data.filters.get('action','') }}"></label><label>From<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label><label>To<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label><button type="submit">Search audit</button></form>
+      <form class="cx-card cx-card-pad gp-filter-panel cx-section" method="get">
+        <div class="gp-filter-main">
+          <label class="gp-filter-search">Search actor, action, entity<input name="q" value="{{ data.filters.get('q','') }}"></label>
+          <label>Role<select name="role"><option value="">All roles</option>{% for role in ['student','faculty_staff','hod','campus_admin','super_admin','security'] %}<option value="{{ role }}" {% if data.filters.get('role') == role %}selected{% endif %}>{{ role|replace('_',' ')|title }}</option>{% endfor %}</select></label>
+          <label>From<input type="date" name="from" value="{{ data.filters.get('from','') }}"></label>
+          <label>To<input type="date" name="to" value="{{ data.filters.get('to','') }}"></label>
+          <button type="submit" class="cx-btn">Search audit</button>
+        </div>
+        <div class="gp-filter-footer">
+          <span>Append-only audit trail</span>
+          <a href="{{ url_for('gate.admin_workspace',section='audit') }}">Clear filters</a>
+        </div>
+      </form>
       <section class="cx-card cx-card-pad"><h3>Append-only administrative history</h3><div class="gp-admin-table-wrap"><table class="gp-admin-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead><tbody>{% for row in data.audit %}<tr><td>{{ row.at_display }}</td><td>{{ row.actor_name }}<br><span class="gp-admin-muted">{{ row.actor_role }} · {{ row.actor_id }}</span></td><td>{{ row.action }}</td><td>{{ row.collection }}<br>{{ row.target_id }}</td><td><details><summary>Inspect</summary><pre>{{ row.details|tojson(indent=2) }}</pre></details></td></tr>{% else %}<tr><td colspan="5">No audit records match the filters.</td></tr>{% endfor %}</tbody></table></div><p class="gp-admin-muted">Audit records are displayed from the existing append-only audit collection. Existing legacy records may not include a separate reason or before/after fields.</p></section>
     {% elif section == 'reports' %}
       <p class="gp-admin-muted">CSV export is available and follows the current request filters and campus scope. PDF generation is not installed in COREX.</p>
@@ -408,6 +537,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+<script src="{{ url_for('static', filename='js/gate-pass.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

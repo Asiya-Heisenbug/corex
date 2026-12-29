@@ -37,10 +37,26 @@ gate_pass_settings = db["gate_pass_settings"]
 gate_pass_approver_assignments = db["gate_pass_approver_assignments"]
 geofences = db["geofences"]
 gate_verification_attempts = db["gate_verification_attempts"]
-gate_pass_settings = db["gate_pass_settings"]
-gate_pass_approver_assignments = db["gate_pass_approver_assignments"]
-geofences = db["geofences"]
-gate_verification_attempts = db["gate_verification_attempts"]
+
+# Campus Connect collections
+campus_posts = db["campus_posts"]
+campus_post_media = db["campus_post_media"]
+campus_post_audiences = db["campus_post_audiences"]
+campus_tags = db["campus_tags"]
+campus_post_tags = db["campus_post_tags"]
+campus_post_likes = db["campus_post_likes"]
+campus_post_comments = db["campus_post_comments"]
+campus_post_views = db["campus_post_views"]
+campus_saved_posts = db["campus_saved_posts"]
+campus_post_reports = db["campus_post_reports"]
+campus_connect_settings = db["campus_connect_settings"]
+campus_connect_prefs = db["campus_connect_prefs"]
+
+# Faculty Workspace collections
+faculty_profiles = db["faculty_profiles"]
+faculty_attendance = db["faculty_attendance"]
+class_attendance = db["class_attendance"]
+faculty_leaves = db["faculty_leaves"]
 
 def to_oid(value):
     if value is None or isinstance(value, ObjectId):

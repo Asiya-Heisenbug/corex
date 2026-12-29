@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/complaints.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-admin.css') }}">
+  {% if g.current_user.get('role') == 'student' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gate-pass.css') }}">
+  {% endif %}
   <style>
     .gp-intro { align-items:center; display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; }
     .gp-intro p { color:var(--cx-muted); margin:5px 0 0; }
@@ -16,19 +19,19 @@
     .gp-status.pending-mentor,.gp-status.pending-faculty,.gp-status.pending-hod,.gp-status.pending-admin { background:#FFFBEB; border-color:#FDE68A; color:#B45309; }
     .gp-status.approved,.gp-status.out,.gp-status.exited,.gp-status.closed { background:#ECFDF5; border-color:#A7F3D0; color:#047857; }
     .gp-status.rejected,.gp-status.expired,.gp-status.revoked { background:#FEF2F2; border-color:#FECACA; color:#B91C1C; }
-    .gp-note { background:#FAFAFA; border:1px solid var(--cx-border); border-radius:12px; color:var(--cx-muted); font-size:12px; padding:11px 14px; }
+    .gp-note { background:var(--cx-blue-50); border:1px solid var(--cx-border); border-radius:12px; color:var(--cx-text-secondary); font-size:12px; padding:11px 14px; }
     .gp-filter { align-items:end; display:grid; gap:10px; grid-template-columns:repeat(4,minmax(120px,1fr)) auto; }
-    .gp-filter label,.gp-action-form label { color:var(--cx-muted); font-size:12px; }
+    .gp-filter label,.gp-action-form label { color:var(--cx-muted-color); font-size:12px; font-weight:600; }
     .gp-filter input,.gp-filter select,.gp-action-form textarea { box-sizing:border-box; margin-top:5px; width:100%; }
     .gp-action-form { display:flex; flex-wrap:wrap; gap:6px; min-width:190px; }
     .gp-action-form textarea { min-height:40px; }
-    .gp-detail-link { font-weight:600; color:var(--ink,#09090B); }
+    .gp-detail-link { font-weight:600; color:var(--cx-text); }
     .gp-date-control { margin-top:5px; position:relative; }
     .gp-date-control input[type="text"] { box-sizing:border-box; padding-right:46px; width:100%; }
     .gp-date-picker { cursor:pointer; height:100%; opacity:0; position:absolute; right:0; top:0; width:44px; }
-    .gp-date-icon { align-items:center; background:#F4F4F5; border:1px solid var(--cx-border); border-radius:10px; color:#0A0A0A; display:flex; height:38px; justify-content:center; pointer-events:none; position:absolute; right:0; top:0; width:42px; }
+    .gp-date-icon { align-items:center; background:var(--cx-blue-50); border:1px solid var(--cx-border); border-radius:10px; color:var(--cx-text); display:flex; height:38px; justify-content:center; pointer-events:none; position:absolute; right:0; top:0; width:42px; }
     .gp-map-search { align-items:center; display:flex; flex-wrap:wrap; gap:8px; margin-top:7px; }
-    .gp-map-search a { color:var(--ink,#09090B); font-size:12px; font-weight:600; }
+    .gp-map-search a { color:var(--cx-text); font-size:12px; font-weight:600; text-decoration:underline; }
     .gp-map-frame { border:1px solid var(--cx-border); border-radius:12px; height:320px; margin-top:10px; width:100%; }
     .gp-workspace-page #request-form .cx-form-grid { align-items:start; }
     .gp-workspace-page #request-form .gp-reason-type { align-self:start; }
@@ -43,7 +46,7 @@
   </style>
 <script>(function(){try{var t=localStorage.getItem('corex-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 </head>
-<body class="gp-workspace-page">
+<body class="gp-workspace-page{% if g.current_user.get('role') == 'student' %} gp-student-page{% endif %}">
 <div class="cx-app">
   <aside class="cx-sidebar" id="gate-sidebar">
     <a class="cx-brand" href="{{ url_for('gate.gate_passes_page') }}">
@@ -53,17 +56,14 @@
     <span class="cx-nav-label">Workspace</span>
     <nav class="cx-nav" aria-label="Gate pass navigation">
       {% if g.current_user.get('role') == 'student' %}
-      <a href="{{ url_for('gate.gate_passes_page', view='dashboard') }}" {% if student_view == 'dashboard' %}aria-current="page"{% endif %}><span class="cx-nav-text">Dashboard</span></a>
-      <a href="{{ url_for('gate.gate_passes_page', view='pending') }}" {% if student_view == 'pending' %}aria-current="page"{% endif %}><span class="cx-nav-text">Pending</span></a>
-      <a href="{{ url_for('gate.gate_passes_page', view='approved') }}" {% if student_view == 'approved' %}aria-current="page"{% endif %}><span class="cx-nav-text">Approved</span></a>
+      <a href="{{ url_for('gate.gate_passes_page', view='dashboard') }}" {% if student_view == 'dashboard' %}aria-current="page"{% endif %}><span class="cx-nav-text">Home</span></a>
+      <a href="{{ url_for('gate.gate_passes_page', view='all') }}" {% if student_view in ['pending', 'approved', 'all'] %}aria-current="page"{% endif %}><span class="cx-nav-text">My passes</span></a>
       <a href="{{ url_for('gate.gate_passes_page', view='qr') }}" {% if student_view == 'qr' %}aria-current="page"{% endif %}><span class="cx-nav-text">Pass QR</span></a>
       {% else %}
+      <a href="{{ url_for('dashboard') }}"><span class="cx-nav-text">← Dashboard</span></a>
       <a href="{{ url_for('gate.gate_passes_page') }}" aria-current="page"><span class="cx-nav-text">Gate passes</span></a>
       {% if g.current_user.get('role') == 'security' %}
       <a href="{{ url_for('gate.scan') }}"><span class="cx-nav-text">Gate scan</span></a>
-      {% endif %}
-      {% if g.current_user.get('role') in ['security', 'super_admin', 'campus_admin'] %}
-      <a href="{{ url_for('gate.activity') }}"><span class="cx-nav-text">Activity</span></a>
       {% endif %}
       {% if admin_console_section %}
       <a href="{{ url_for('gate.admin_workspace', section=admin_console_section) }}"><span class="cx-nav-text">Admin console</span></a>
@@ -77,20 +77,22 @@
   </aside>
   <button class="cx-scrim cx-hidden" id="sidebar-scrim" type="button" aria-label="Close navigation"></button>
   <main class="cx-main">
-    <header class="cx-topbar">
+    <header class="cx-topbar gp-student-topbar">
       <div style="align-items:center;display:flex;gap:12px">
         <button class="cx-mobile-toggle" id="sidebar-toggle-mobile" type="button" aria-label="Open navigation">☰</button>
         <div class="cx-topbar-title">
           {% if g.current_user.get('role') == 'student' %}
-          <h1>{% if student_view == 'pending' %}Pending requests{% elif student_view == 'approved' %}Approved passes{% elif student_view == 'qr' %}Your pass QR{% else %}Student dashboard{% endif %}</h1>
-          <p>{% if student_view == 'qr' %}Show your active pass QR to Security at the gate.{% else %}Request and track your campus exit passes.{% endif %}</p>
+          <h1>{% if student_view == 'dashboard' %}Hi, {{ student_profile.name or g.current_user.get('name') or 'Student' }}{% elif student_view == 'qr' and qr_pass and qr_pass.status == 'OUT' %}Your return QR{% elif student_view == 'qr' %}Your exit QR{% else %}My passes{% endif %}</h1>
+          <p>{% if student_view == 'dashboard' %}{{ student_profile.reg_no or 'Register number not set' }}{% if student_profile.department %} · {{ student_profile.department }}{% endif %}{% if student_profile.year %} · Year {{ student_profile.year }}{% endif %}{% elif student_view == 'qr' and qr_pass and qr_pass.status == 'OUT' %}Show this to Security when you come back to campus.{% elif student_view == 'qr' %}Show this exit code to Security when leaving campus.{% else %}Your requests and approval progress.{% endif %}</p>
           {% else %}
           <h1>Gate Pass Workspace</h1><p>Request, review, and track campus exit passes.</p>
           {% endif %}
         </div>
       </div>
-      <div class="cx-topbar-actions"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
-        <span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span>
+      <div class="cx-topbar-actions">
+        <a class="gp-dash-back" href="{{ url_for('dashboard') if student_view == 'dashboard' or g.current_user.get('role') != 'student' else url_for('gate.gate_passes_page', view='dashboard') }}">← {{ 'Dashboard' if student_view == 'dashboard' or g.current_user.get('role') != 'student' else 'Back' }}</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle theme" aria-pressed="false" title="Toggle theme"><span class="theme-toggle-thumb" aria-hidden="true"></span><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg></button>
+        {% if g.current_user.get('role') != 'student' %}<span class="cx-user-name">{{ g.current_user.get('name') or g.current_user.get('email') or 'COREX user' }}</span>{% endif %}
         <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-logout" type="submit">Log out</button></form>
       </div>
     </header>
@@ -99,7 +101,42 @@
       {% for category, message in messages %}<div class="cx-flash" role="status">{{ message }}</div>{% endfor %}
     {% endwith %}
 
-    {% if g.current_user.get('role') != 'student' or student_view == 'dashboard' %}
+    {% if g.current_user.get('role') == 'student' and student_view == 'dashboard' %}
+    <section class="gp-student-welcome">
+      {% if qr_pass %}
+      <div class="gp-student-alert{% if qr_pass.status == 'OUT' %} is-out{% endif %}">
+        <div>
+          <span class="gp-student-eyebrow">{% if qr_pass.status == 'OUT' %}RETURN TO CAMPUS{% if qr_pass.overdue %} · OVERDUE {{ qr_pass.overdue_display }}{% endif %}{% else %}ACTIVE PASS{% endif %}</span>
+          <h3>{% if qr_pass.status == 'OUT' %}Please return to campus{% else %}Your pass is approved{% endif %}</h3>
+          <p>{{ qr_pass.to_time_display or qr_pass.from_time_display }}{% if qr_pass.destination %} · {{ qr_pass.destination|title }}{% endif %}</p>
+        </div>
+        {% if qr_pass.can_show_qr %}<a class="gp-student-button" href="{{ url_for('gate.gate_passes_page', view='qr') }}">{% if qr_pass.status == 'OUT' %}Show return QR{% else %}Show pass QR{% endif %}<span aria-hidden="true">↗</span></a>{% else %}<a class="gp-student-button" href="{{ url_for('gate.pass_detail', pass_id=qr_pass.id) }}">View pass details<span aria-hidden="true">↗</span></a>{% endif %}
+      </div>
+      {% elif pending_pass %}
+      <div class="gp-student-alert is-pending">
+        <div>
+          <span class="gp-student-eyebrow">AWAITING APPROVAL</span>
+          <h3>Your request is being reviewed</h3>
+          <p>{{ pending_pass.pass_no }}{% if pending_pass.destination %} · {{ pending_pass.destination|title }}{% endif %}</p>
+        </div>
+        <a class="gp-student-button" href="{{ url_for('gate.gate_passes_page', view='pending') }}">Track request<span aria-hidden="true">↗</span></a>
+      </div>
+      {% endif %}
+      <div class="gp-student-new-pass">
+        <div>
+          <h3>New gate pass</h3>
+          <p {% if qr_pass or pending_pass %}id="gp-new-pass-disabled-note"{% endif %}>{% if qr_pass %}You can request one after your current pass is closed.{% elif pending_pass %}You can request another pass after this request is closed.{% else %}Tell us where you’re going and when you’ll return.{% endif %}</p>
+        </div>
+        {% if qr_pass or pending_pass %}
+          <button class="gp-student-button" type="button" disabled aria-disabled="true" aria-describedby="gp-new-pass-disabled-note" title="Available after your current pass or request is closed">+ New gate pass</button>
+        {% else %}
+        <a class="gp-student-button" href="#request-form">+ New gate pass</a>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if g.current_user.get('role') != 'student' %}
     <section class="cx-kpis" aria-label="Gate pass summary">
       <div class="cx-card cx-kpi"><span class="cx-kpi-top">Total requests</span><strong class="cx-kpi-value">{{ stats.total }}</strong><span class="cx-kpi-note">In your access scope</span></div>
       <div class="cx-card cx-kpi"><span class="cx-kpi-top">Awaiting approval</span><strong class="cx-kpi-value">{{ stats.pending }}</strong><span class="cx-kpi-note">Needs an approver</span></div>
@@ -108,8 +145,8 @@
     </section>
     {% endif %}
 
-    {% if g.current_user.get('role') == 'student' and student_view == 'dashboard' %}
-    <section class="cx-card cx-card-pad cx-section" id="request-form">
+    {% if g.current_user.get('role') == 'student' and student_view == 'dashboard' and not qr_pass and not pending_pass %}
+    <section class="cx-card cx-card-pad cx-section gp-student-request" id="request-form">
       <div class="cx-section-heading"><h2>Request a gate pass</h2><span class="cx-muted cx-small">All times use campus local time</span></div>
       <div class="gp-note" style="margin-bottom:14px"><strong>{{ student_profile.name }}</strong> · {{ student_profile.reg_no or 'Register number not set' }} · {{ student_profile.department or 'Department not set' }}{% if student_profile.year %} · Year {{ student_profile.year }}{% endif %}{% if student_profile.phone %} · {{ student_profile.phone }}{% endif %}</div>
       <form class="cx-form" method="post" action="{{ url_for('gate.gate_passes_page') }}">
@@ -144,7 +181,7 @@
           <label>Expected return time<input id="return-time" name="return_time" type="time" value="{{ form_defaults.return_time }}" required></label>
         </div>
         <label>Reason details<textarea name="reason" required maxlength="500" rows="3" placeholder="Briefly explain why you need to leave"></textarea></label>
-        <div class="gp-intro"><p class="gp-note">Your pass remains pending until every configured approver has approved it. Only one active request can be held at a time.</p><button type="submit">Review request</button></div>
+        <div class="gp-intro"><p class="gp-note">Your pass remains pending until every configured approver has approved it. Only one active request can be held at a time.</p><button type="submit">Review request <span aria-hidden="true">↗</span></button></div>
       </form>
     </section>
     <dialog id="gate-request-confirm" class="cx-card cx-card-pad" style="border:1px solid var(--cx-border);border-radius:14px;max-width:480px;width:calc(100% - 32px)">
@@ -330,33 +367,33 @@
     </script>
     {% endif %}
 
-    {% if g.current_user.get('role') == 'student' and (student_view == 'qr' or (student_view == 'dashboard' and qr_pass)) %}
-    <section class="cx-card cx-card-pad cx-section">
-      <div class="cx-section-heading"><h2>Your active pass QR</h2><span class="cx-muted cx-small">Security scans this code at the gate</span></div>
+    {% if g.current_user.get('role') == 'student' and student_view == 'qr' %}
+    <section class="cx-card cx-card-pad cx-section gp-student-qr-panel">
       {% if qr_pass %}
       <div class="gp-student-qr">
-        <div>
+        <div class="gp-student-qr-code">
           {% if qr_pass.status == 'APPROVED' and qr_pass.token_validity == 'Valid' %}
           <img src="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='exit') }}" alt="Exit QR code for pass {{ qr_pass.pass_no }}">
           <p class="cx-muted cx-small">Show this exit code to Security when leaving campus. It becomes scannable at {{ qr_pass.qr_active_from_display }}.</p>
-          {% if qr_token_value %}<label class="gp-qr-token-label">QR token for manual scanner entry<span class="gp-qr-token-row"><input id="student-exit-qr-token" type="text" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" onclick="document.getElementById('student-exit-qr-token').select()">Select token</button></span><span>Copy the selected token and paste it into the scanner if the camera cannot read the QR.</span></label>{% endif %}
-          <a class="cx-btn secondary" href="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='exit') }}" download="{{ qr_pass.pass_no }}-exit.svg">Download exit QR</a>
           {% elif qr_pass.status == 'OUT' and qr_pass.token_validity == 'Exit recorded' %}
           <img src="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='return') }}" alt="Return QR code for pass {{ qr_pass.pass_no }}">
           <p class="cx-muted cx-small">Show this return code to Security when coming back to campus.</p>
-          {% if qr_token_value %}<label class="gp-qr-token-label">Return QR token for manual scanner entry<span class="gp-qr-token-row"><input id="student-return-qr-token" type="text" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" onclick="document.getElementById('student-return-qr-token').select()">Select token</button></span><span>Copy the selected token and paste it into the scanner if the camera cannot read the QR.</span></label>{% endif %}
-          <a class="cx-btn secondary" href="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='return') }}" download="{{ qr_pass.pass_no }}-return.svg">Download return QR</a>
           {% else %}
           <p class="gp-note">The QR for this pass is {{ qr_pass.token_validity|lower }}. Open the pass details for more information.</p>
           {% endif %}
         </div>
-        <div>
-          <h3>{{ qr_pass.pass_no }}</h3>
+        <div class="gp-student-qr-meta">
+          <span class="gp-student-eyebrow">{{ qr_pass.status|replace('_',' ')|upper }}{% if qr_pass.overdue %} · OVERDUE {{ qr_pass.overdue_display }}{% endif %}</span>
+          <h2>{{ qr_pass.pass_no }}</h2>
           <p><span class="gp-status {{ qr_pass.status|lower|replace('_','-') }}">{{ qr_pass.status|replace('_',' ')|title }}</span></p>
-          <p><strong>Destination:</strong> {{ qr_pass.destination }}</p>
+          <p><strong>Destination:</strong> {{ qr_pass.destination|title }}</p>
           <p><strong>Departure:</strong> {{ qr_pass.from_time_display or '-' }}</p>
           <p><strong>Expected return:</strong> {{ qr_pass.to_time_display or '-' }}</p>
-          <a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=qr_pass.id) }}">Pass details</a>
+          {% if qr_token_value and qr_pass.status == 'APPROVED' and qr_pass.token_validity == 'Valid' %}<label class="gp-qr-token-label">QR token for manual scanner entry<span class="gp-qr-token-row"><input id="student-exit-qr-token" type="password" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" data-copy-token="student-exit-qr-token" data-copy-status="student-exit-qr-status">Copy token</button><button class="cx-btn secondary" type="button" data-reveal-token="student-exit-qr-token" aria-controls="student-exit-qr-token" aria-pressed="false">Reveal</button></span><span id="student-exit-qr-status" class="gp-token-status" role="status" aria-live="polite">Token hidden. Copy it for manual scanner entry if needed.</span></label>{% elif qr_token_value and qr_pass.status == 'OUT' and qr_pass.token_validity == 'Exit recorded' %}<label class="gp-qr-token-label">Return QR token for manual scanner entry<span class="gp-qr-token-row"><input id="student-return-qr-token" type="password" readonly autocomplete="off" value="{{ qr_token_value }}"><button class="cx-btn secondary" type="button" data-copy-token="student-return-qr-token" data-copy-status="student-return-qr-status">Copy token</button><button class="cx-btn secondary" type="button" data-reveal-token="student-return-qr-token" aria-controls="student-return-qr-token" aria-pressed="false">Reveal</button></span><span id="student-return-qr-status" class="gp-token-status" role="status" aria-live="polite">Token hidden. Copy it for manual scanner entry if needed.</span></label>{% endif %}
+          <div class="gp-student-qr-actions">
+            {% if qr_pass.status == 'APPROVED' and qr_pass.token_validity == 'Valid' %}<a class="cx-btn secondary" href="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='exit') }}" download="{{ qr_pass.pass_no }}-exit.svg">Download QR</a>{% elif qr_pass.status == 'OUT' and qr_pass.token_validity == 'Exit recorded' %}<a class="cx-btn secondary" href="{{ url_for('gate.qr_code', pass_id=qr_pass.id, kind='return') }}" download="{{ qr_pass.pass_no }}-return.svg">Download QR</a>{% endif %}
+            <a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=qr_pass.id) }}">Pass details</a>
+          </div>
         </div>
       </div>
       {% else %}
@@ -369,12 +406,23 @@
       {% endif %}
       {% endif %}
     </section>
-    {% else %}
-    <section class="cx-card cx-card-pad cx-section">
+    {% endif %}
+
+    {% if g.current_user.get('role') != 'student' or student_view != 'qr' %}
+    <section class="cx-card cx-card-pad cx-section gp-student-pass-shell{% if student_view != 'dashboard' %} is-list-page{% endif %}">
+      {% if g.current_user.get('role') != 'student' or student_view == 'dashboard' %}
       <div class="gp-intro">
-        <div><h2 style="font-size:18px;margin:0">{% if student_view == 'pending' %}Pending requests{% elif student_view == 'approved' %}Approved passes{% elif g.current_user.get('role') == 'student' %}Your gate passes{% else %}Gate passes{% endif %}</h2><p>{% if g.current_user.get('role') == 'hod' %}Requests in your department.{% elif g.current_user.get('role') == 'faculty_staff' %}Requests assigned to you.{% elif g.current_user.get('role') in ['super_admin', 'campus_admin'] %}Campus-wide requests and decisions.{% else %}Your requests and approval progress.{% endif %}</p></div>
-        <div class="gp-actions">{% if g.current_user.get('role') == 'security' %}<a class="cx-btn secondary" href="{{ url_for('gate.scan') }}">Open security scan</a>{% endif %}{% if admin_console_section %}<a class="cx-btn secondary" href="{{ url_for('gate.admin_workspace', section=admin_console_section) }}">Admin console</a>{% endif %}</div>
+        <div><h2 style="font-size:18px;margin:0">{% if g.current_user.get('role') == 'student' and student_view == 'dashboard' %}Recent passes{% elif student_view == 'pending' %}Pending requests{% elif student_view == 'approved' %}Approved passes{% elif g.current_user.get('role') == 'student' %}Your gate passes{% else %}Gate passes{% endif %}</h2><p>{% if g.current_user.get('role') == 'student' %}Your requests and approval progress.{% elif g.current_user.get('role') == 'hod' %}Requests in your department.{% elif g.current_user.get('role') == 'faculty_staff' %}Requests assigned to you.{% elif g.current_user.get('role') in ['super_admin', 'campus_admin'] %}Campus-wide requests and decisions.{% else %}Your requests and approval progress.{% endif %}</p></div>
+        <div class="gp-actions">{% if g.current_user.get('role') == 'student' and student_view == 'dashboard' %}<a class="gp-student-text-link" href="{{ url_for('gate.gate_passes_page', view='all') }}">View all passes ↗</a>{% endif %}{% if g.current_user.get('role') == 'security' %}<a class="cx-btn secondary" href="{{ url_for('gate.scan') }}">Open security scan</a>{% endif %}{% if admin_console_section %}<a class="cx-btn secondary" href="{{ url_for('gate.admin_workspace', section=admin_console_section) }}">Admin console</a>{% endif %}</div>
       </div>
+      {% endif %}
+      {% if g.current_user.get('role') == 'student' and student_view != 'dashboard' %}
+      <nav class="gp-student-pass-tabs" aria-label="Filter passes">
+        <a href="{{ url_for('gate.gate_passes_page', view='pending') }}" {% if student_view == 'pending' %}aria-current="page"{% endif %}>Pending <span>{{ stats.pending }}</span></a>
+        <a href="{{ url_for('gate.gate_passes_page', view='approved') }}" {% if student_view == 'approved' %}aria-current="page"{% endif %}>Approved <span>{{ stats.approved + stats.outside + stats.returned }}</span></a>
+        <a href="{{ url_for('gate.gate_passes_page', view='all') }}" {% if student_view == 'all' %}aria-current="page"{% endif %}>All passes</a>
+      </nav>
+      {% endif %}
       {% if g.current_user.get('role') != 'student' %}
       <form class="gp-filter" method="get" action="{{ url_for('gate.gate_passes_page') }}" style="margin-top:18px">
         <label>Search<input type="search" name="q" value="{{ filters.get('q','') }}" placeholder="Pass, student, reason"></label>
@@ -385,43 +433,117 @@
         <button type="submit">Filter</button>
       </form>
       {% endif %}
-      <div class="cx-table-wrap" style="margin-top:16px">
-        <table class="cx-table">
-          <thead><tr>{% if g.current_user.get('role') != 'student' %}<th>Student</th>{% endif %}<th>Pass / status</th><th>Reason</th><th>Destination</th><th>Departure</th><th>Expected return</th><th>Actions</th></tr></thead>
+      {% if g.current_user.get('role') == 'student' %}
+      <div class="gp-student-pass-list">
+        {% set visible_student_passes = passes[:3] if student_view == 'dashboard' else passes %}
+        {% for pass_record in visible_student_passes %}
+        <article class="gp-student-pass-card{% if pass_record.status in ['APPROVED', 'OUT', 'EXITED', 'OVERDUE'] %} is-active{% endif %}">
+          <div class="gp-student-pass-heading">
+            <div>
+              <h3><a href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">{{ (pass_record.reason_type or 'Gate pass')|title }}</a></h3>
+              <p>{{ pass_record.destination|title }}{% if pass_record.pass_no %} · {{ pass_record.pass_no }}{% endif %}</p>
+            </div>
+            <span class="gp-status {{ pass_record.status|lower|replace('_','-') }}">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}{% if pass_record.overdue %} · Overdue {{ pass_record.overdue_display }}{% endif %}</span>
+          </div>
+          <div class="gp-student-pass-times">
+            <span><small>Departure</small>{{ pass_record.from_time_display or '-' }}</span>
+            <span><small>Expected return</small>{{ pass_record.to_time_display or '-' }}</span>
+          </div>
+          <div class="gp-student-pass-actions">
+            {% if pass_record.can_show_qr %}<a class="gp-student-text-link" href="{{ url_for('gate.qr_code', pass_id=pass_record.id, kind='return' if pass_record.status == 'OUT' else 'exit') }}">View QR ↗</a>{% endif %}
+            <a class="gp-student-text-link" href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">Pass details ↗</a>
+            {% if pass_record.can_cancel %}<form method="post" action="{{ url_for('gate.cancel', pass_id=pass_record.id) }}" onsubmit="return confirm('Delete this request? It will be cancelled and kept in the audit history.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="gp-student-text-link gp-student-cancel" type="submit">Delete request</button></form>{% endif %}
+          </div>
+        </article>
+        {% else %}
+        <div class="gp-student-empty">
+          <h3>{% if student_view == 'pending' %}No pending requests{% elif student_view == 'approved' %}No approved passes{% else %}No passes yet{% endif %}</h3>
+          <p>{% if student_view == 'pending' %}Requests waiting for approval will show here. Close any active pass before requesting another.{% elif student_view == 'approved' %}Approved passes will appear here.{% else %}Submit a request above to get started.{% endif %}</p>
+          {% if student_view == 'dashboard' %}<a class="gp-student-text-link" href="#request-form">Request a gate pass ↗</a>{% endif %}
+          {% if student_view == 'pending' %}          <a class="gp-student-button" href="{{ url_for('gate.gate_passes_page', view='qr') }}">View pass QR</a>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="cx-table-wrap gp-desktop-table" style="margin-top:16px">
+        <table class="cx-table gp-rich-table">
+          <thead><tr><th>Student</th><th>Pass / status</th><th>Reason &amp; destination</th><th>Departure</th><th>Expected return</th><th></th></tr></thead>
           <tbody>
           {% for pass_record in passes %}
-            <tr>
-              {% if g.current_user.get('role') != 'student' %}<td><strong>{{ pass_record.student_name }}</strong><br><span class="cx-muted cx-small">{{ pass_record.reg_no or pass_record.department or '' }}</span></td>{% endif %}
-              <td><a class="gp-detail-link" href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">{{ pass_record.pass_no }}</a><br><span class="gp-status {{ pass_record.status|lower|replace('_','-') }}">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>{% if pass_record.overdue %}<br><span class="cx-small" style="color:#9a4545">Overdue {{ pass_record.minutes_overdue }} min</span>{% endif %}</td>
-              <td>{{ pass_record.reason_type or 'Other' }}<br><span class="cx-muted cx-small">{{ pass_record.reason }}</span></td>
-              <td>{{ pass_record.destination }}</td>
-              <td>{{ pass_record.from_time_display or '-' }}</td>
-              <td>{{ pass_record.to_time_display or '-' }}</td>
+            {% set detail_url = url_for('gate.pass_detail', pass_id=pass_record.id) %}
+            {% set initials = ((pass_record.student_name or 'ST').split()|map('first')|join(''))[:2]|upper %}
+            <tr data-href="{{ detail_url }}">
               <td>
-                <div class="gp-actions">
-                  {% if g.current_user.get('role') == 'student' and pass_record.can_cancel %}
-                  <form method="post" action="{{ url_for('gate.cancel', pass_id=pass_record.id) }}" onsubmit="return confirm('Delete this request? It will be cancelled and kept in the audit history.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="cx-btn secondary" type="submit">Delete request</button></form>
-                  {% endif %}
-                  {% if pass_record.can_show_qr and g.current_user.get('role') == 'student' %}<a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">View QR</a>{% endif %}
-                  <a class="cx-btn secondary" href="{{ url_for('gate.pass_detail', pass_id=pass_record.id) }}">Details</a>
+                <div class="gp-student-cell">
+                  <span class="gp-avatar" aria-hidden="true">{{ initials }}</span>
+                  <div>
+                    <strong>{{ pass_record.student_name }}</strong><br>
+                    <span class="cx-muted cx-small">{{ pass_record.reg_no or pass_record.department or '' }}</span>
+                  </div>
                 </div>
+              </td>
+              <td>
+                <a class="gp-pass-code" href="{{ detail_url }}">{{ pass_record.pass_no }}</a><br>
+                <span class="gp-status {{ pass_record.status|lower|replace('_','-') }}" style="margin-top:4px">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>
+                {% if pass_record.overdue %}<br><span class="cx-small" style="color:#EF4444;font-weight:600">Overdue {{ pass_record.overdue_display }}</span>{% endif %}
+              </td>
+              <td><strong>{{ pass_record.reason_type or 'Other' }}</strong> · {{ pass_record.destination }}<br><span class="cx-muted cx-small">{{ pass_record.reason }}</span></td>
+              <td style="white-space:nowrap">{{ pass_record.from_time_display or '-' }}</td>
+              <td style="white-space:nowrap">{{ pass_record.to_time_display or '-' }}</td>
+              <td style="text-align:right">
+                <a class="gp-inspect-pill" href="{{ detail_url }}">Inspect →</a>
               </td>
             </tr>
           {% else %}
-            <tr><td class="cx-empty" colspan="{{ 6 if g.current_user.get('role') == 'student' else 7 }}"><strong>{% if student_view == 'pending' %}No pending requests{% elif student_view == 'approved' %}No approved passes{% else %}No gate passes found{% endif %}</strong>{% if g.current_user.get('role') == 'student' and student_view == 'dashboard' %}Submit a request above to get started.{% elif g.current_user.get('role') != 'student' %}Try changing your filters or check back later.{% endif %}</td></tr>
+            <tr><td class="cx-empty" colspan="6"><strong>No gate passes found</strong>Try changing your filters or check back later.</td></tr>
           {% endfor %}
           </tbody>
         </table>
       </div>
+      <div class="gp-mobile-list" style="margin-top:14px">
+        {% for pass_record in passes %}
+        {% set detail_url = url_for('gate.pass_detail', pass_id=pass_record.id) %}
+        {% set initials = ((pass_record.student_name or 'ST').split()|map('first')|join(''))[:2]|upper %}
+        <a class="gp-mobile-card" href="{{ detail_url }}">
+          <div class="gp-mobile-card-top">
+            <div class="gp-student-cell">
+              <span class="gp-avatar" aria-hidden="true">{{ initials }}</span>
+              <div>
+                <strong style="display:block;font-size:14px">{{ pass_record.student_name }}</strong>
+                <span class="gp-pass-code">{{ pass_record.pass_no }}</span>
+              </div>
+            </div>
+            <span class="gp-status {{ pass_record.status|lower|replace('_','-') }}">{{ pass_record.status|replace('PENDING_MENTOR','PENDING_FACULTY')|replace('_',' ')|title }}</span>
+          </div>
+          <p class="gp-mobile-card-mid"><strong>{{ pass_record.reason_type or 'Other' }}</strong> · {{ pass_record.destination }}{% if pass_record.overdue %} · <span style="color:#EF4444;font-weight:600">Overdue {{ pass_record.overdue_display }}</span>{% endif %}</p>
+          <div class="gp-mobile-card-foot">
+            <span>{{ pass_record.from_time_display or '-' }} → {{ pass_record.to_time_display or '-' }}</span>
+            <span class="gp-mobile-card-cta">Open ›</span>
+          </div>
+        </a>
+        {% else %}
+        <div class="cx-empty"><strong>No gate passes found</strong>Try changing your filters or check back later.</div>
+        {% endfor %}
+      </div>
+      {% endif %}
       <div class="gp-intro" style="margin-top:12px">
-        <p class="cx-muted cx-small" style="margin:0">Showing {{ page_data.offset + 1 if total else 0 }}–{{ page_data.offset + passes|length }} of {{ total }} matching requests.</p>
-        <div class="gp-actions">{% if page_data.previous_url %}<a class="cx-btn secondary" href="{{ page_data.previous_url }}">Previous</a>{% endif %}{% if page_data.next_url %}<a class="cx-btn secondary" href="{{ page_data.next_url }}">Next</a>{% endif %}</div>
+        {% if g.current_user.get('role') == 'student' and student_view != 'dashboard' %}<p class="gp-student-result-count">{{ total }} {% if student_view == 'pending' %}{% if total == 1 %}pending request{% else %}pending requests{% endif %}{% elif student_view == 'approved' %}{% if total == 1 %}approved pass{% else %}approved passes{% endif %}{% else %}{% if total == 1 %}pass{% else %}passes{% endif %}{% endif %}</p>{% elif g.current_user.get('role') != 'student' %}<p class="cx-muted cx-small" style="margin:0">Showing {{ page_data.offset + 1 if total else 0 }}–{{ page_data.offset + passes|length }} of {{ total }} matching requests.</p>{% endif %}
+        {% if g.current_user.get('role') != 'student' or student_view != 'dashboard' %}
+        <div class="gp-actions">{% if page_data.previous_url %}<a class="cx-btn secondary" href="{{ page_data.previous_url }}">Previous</a>{% endif %}{% if page_data.next_url %}<a class="cx-btn secondary" href="{{ page_data.next_url }}">Next</a>{% endif %}</div>{% endif %}
       </div>
     </section>
     {% endif %}
   </main>
 </div>
+{% if g.current_user.get('role') == 'student' %}
+<nav class="gp-student-mobile-nav" aria-label="Student gate pass navigation">
+  <a href="{{ url_for('gate.gate_passes_page', view='dashboard') }}" {% if student_view == 'dashboard' %}aria-current="page"{% endif %}>Home</a>
+  <a href="{{ url_for('gate.gate_passes_page', view='all') }}" {% if student_view in ['pending', 'approved', 'all'] %}aria-current="page"{% endif %}>My passes</a>
+  <a href="{{ url_for('gate.gate_passes_page', view='qr') }}" {% if student_view == 'qr' %}aria-current="page"{% endif %}>Pass QR</a>
+</nav>
+{% endif %}
 <script src="{{ url_for('static', filename='js/complaints.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/gate-pass.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 
+{% if request.path.startswith('/gate-pass') %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gate-pass.css') }}">
+{% endif %}
+
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -88,11 +93,19 @@
                     {% if unread_count %}<span class="count-badge">{{ unread_count }}</span>{% endif %}
                 </a>
 
+                {% if g.current_user.get('role') in ('faculty_staff', 'hod', 'campus_admin', 'super_admin') %}
+                <a href="{{ url_for('faculty_profile.index') }}" class="user-chip" style="text-decoration:none" title="Profile & Settings">
+                    <span class="avatar">{{ (g.current_user.get('name') or g.current_user.get('email') or 'U')[0]|upper }}</span>
+                    <span>{{ g.current_user.get('name') or g.current_user.get('email') }}</span>
+                    <small>{{ g.current_user.get('role')|replace('_', ' ')|title }}</small>
+                </a>
+                {% else %}
                 <span class="user-chip">
                     <span class="avatar">{{ (g.current_user.get('name') or g.current_user.get('email') or 'U')[0]|upper }}</span>
                     <span>{{ g.current_user.get('name') or g.current_user.get('email') }}</span>
                     <small>{{ g.current_user.get('role')|replace('_', ' ')|title }}</small>
                 </span>
+                {% endif %}
 
                 <form method="post" action="{{ url_for('auth.logout') }}">
                     <button class="secondary-button" type="submit">Log out</button>

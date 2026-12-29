@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Faculty Attendance{% endblock %}
+{% block page_heading %}Faculty Attendance{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/faculty_hub.css') }}">
+
+<div class="fh-shell">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+    <div class="fh-alert {{ 'err' if cat == 'err' else 'ok' }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  {# ── Today's Check-In / Out Strip ── #}
+  <section class="fh-card">
+    <div class="fh-profile-hero">
+      <div>
+        <h2 style="margin:0;font-family:var(--font-display);font-size:19px;color:var(--ink)">Today · {{ today_str }}</h2>
+        <p class="fh-sub">
+          {% if today_rec and today_rec.get('check_in_at') %}
+            Checked in ({{ today_rec.status|replace('_',' ')|title }}) · {{ today_rec.location_note or 'Campus' }}
+            {% if today_rec.get('check_out_at') %} · Checked out{% endif %}
+          {% elif today_rec %}
+            Status: {{ today_rec.status|replace('_',' ')|title }}
+          {% else %}
+            You haven't checked in yet today (Late cutoff: 09:15 AM).
+          {% endif %}
+        </p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        {% if not today_rec or not today_rec.get('check_in_at') %}
+        <form method="post" action="{{ url_for('faculty_attendance.checkin') }}" style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" name="location_note" placeholder="Campus / Block (optional)" style="padding:7px 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--ink);font-size:12.5px">
+          <button type="submit" class="fh-btn">Check In Now</button>
+        </form>
+        {% elif not today_rec.get('check_out_at') %}
+        <form method="post" action="{{ url_for('faculty_attendance.checkout') }}">
+          <button type="submit" class="fh-btn gold">Check Out</button>
+        </form>
+        {% else %}
+        <span class="fh-badge ok">Day Complete</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# ── Monthly KPIs ── #}
+  <div class="fh-grid-4">
+    <div class="fh-kpi"><span>Attendance Rate</span><strong>{{ pct }}%</strong><small>{{ month_label }}</small></div>
+    <div class="fh-kpi"><span>Present</span><strong>{{ counts.present }}</strong><small>On-time days</small></div>
+    <div class="fh-kpi"><span>Late / OD</span><strong>{{ counts.late + counts.on_duty }}</strong><small>{{ counts.late }} late · {{ counts.on_duty }} OD</small></div>
+    <div class="fh-kpi"><span>On Leave</span><strong>{{ counts.on_leave }}</strong><small>Approved leaves</small></div>
+  </div>
+
+  {# ── Monthly Calendar Heatmap ── #}
+  <section class="fh-card">
+    <div class="fh-card-head">
+      <div>
+        <h3>{{ month_label }} Register</h3>
+        <p class="fh-sub">Green = Present · Amber = Late · Gold = On Duty · Blue = Leave</p>
+      </div>
+      <form method="get" style="display:flex;gap:6px;align-items:center">
+        <input type="month" name="month" value="{{ ym }}" onchange="this.form.submit()" style="padding:5px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--ink);font-size:12px">
+      </form>
+    </div>
+    <div class="fh-cal-grid">
+      {% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+      <div class="fh-cal-head">{{ d }}</div>
+      {% endfor %}
+      {% for cell in cells %}
+        {% if cell is none %}
+        <div class="fh-cal-cell empty"></div>
+        {% else %}
+        <div class="fh-cal-cell {{ 'st-' + cell.status if cell.status else '' }}" title="{{ cell.date_str }} {{ cell.in_time }}">
+          <strong>{{ cell.day }}{% if cell.is_today %} ·{% endif %}</strong>
+          <span>{{ cell.status|replace('_',' ')|title if cell.status else '—' }}</span>
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  {# ── HOD / Admin Department Presence Board ── #}
+  {% if team_board %}
+  <section class="fh-card">
+    <div class="fh-card-head">
+      <div>
+        <h3>Department Faculty Presence · {{ today_str }}</h3>
+        <p class="fh-sub">Live campus presence &amp; manual override for HOD / Admin.</p>
+      </div>
+      <a class="fh-btn ghost sm" href="{{ url_for('faculty_attendance.export_csv', month=ym) }}">Export CSV</a>
+    </div>
+    <div class="fh-list">
+      {% for m in team_board %}
+      <div class="fh-row-card">
+        <div class="fh-row-main">
+          <strong>{{ m.name }}</strong>
+          <small>{{ m.department }} · In: {{ m.in_time }} · Out: {{ m.out_time }}</small>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="fh-badge {{ 'ok' if m.status == 'present' else ('warn' if m.status in ('late','on_duty') else ('danger' if m.status == 'absent' else '')) }}">
+            {{ m.status|replace('_',' ')|title }}
+          </span>
+          <form method="post" action="{{ url_for('faculty_attendance.team_mark') }}" style="display:flex;gap:6px">
+            <input type="hidden" name="user_id" value="{{ m.id }}">
+            <select name="status" style="padding:5px 9px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-size:12px">
+              <option value="present">Present</option>
+              <option value="late">Late</option>
+              <option value="on_duty">On Duty</option>
+              <option value="on_leave">On Leave</option>
+              <option value="absent">Absent</option>
+            </select>
+            <button type="submit" class="fh-btn ghost sm">Set</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,572 @@
+/* ============================================================
+   COREX Student Gate Pass — Clean Monochrome Design System
+   Matches the core COREX shell (proper 256px sidebar, crisp
+   light/obsidian dark themes, high-contrast clickable cards).
+   ============================================================ */
+
+.gp-student-page {
+  background: var(--cx-canvas);
+  color: var(--cx-text);
+}
+
+.gp-student-page .cx-app {
+  background: var(--cx-canvas);
+}
+
+/* Restore proper full-size COREX sidebar (fixes skinny 82px bug!) */
+.gp-student-page .cx-sidebar {
+  width: 256px;
+}
+
+.gp-student-page .cx-main {
+  margin-left: 256px;
+  max-width: 1280px;
+}
+
+.gp-student-page .cx-app.sidebar-collapsed .cx-sidebar {
+  width: 68px;
+}
+
+.gp-student-page .cx-app.sidebar-collapsed .cx-main {
+  margin-left: 68px;
+}
+
+.gp-student-back {
+  align-items: center;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border-strong);
+  border-radius: 999px;
+  color: var(--cx-text);
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .15s, border-color .15s;
+}
+
+.gp-student-back:hover {
+  border-color: var(--cx-text);
+  background: var(--cx-blue-50);
+}
+
+/* Welcome cards — crisp black & white (NO loud pastel/yellow!) */
+.gp-student-welcome {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  margin: 0 0 20px;
+}
+
+.gp-student-eyebrow {
+  color: var(--cx-muted-color);
+  display: block;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+}
+
+.gp-student-alert,
+.gp-student-new-pass {
+  align-items: center;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 18px;
+  box-shadow: var(--cx-shadow-sm);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 20px 22px;
+}
+
+.gp-student-alert.is-out {
+  border-left: 4px solid #DC2626;
+}
+
+.gp-student-alert.is-out .gp-student-eyebrow {
+  color: #B91C1C;
+}
+
+.gp-student-alert.is-pending {
+  border-left: 4px solid #D97706;
+}
+
+.gp-student-alert.is-pending .gp-student-eyebrow {
+  color: #B45309;
+}
+
+.gp-student-alert:not(.is-out):not(.is-pending) {
+  border-left: 4px solid #059669;
+}
+
+.gp-student-alert:not(.is-out):not(.is-pending) .gp-student-eyebrow {
+  color: #047857;
+}
+
+.gp-student-alert h3,
+.gp-student-new-pass h3 {
+  color: var(--cx-text);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.gp-student-alert p,
+.gp-student-new-pass p {
+  color: var(--cx-muted-color);
+  font-size: 13px;
+  margin: 0;
+}
+
+.gp-student-button {
+  align-items: center;
+  background: var(--cx-text);
+  border: 1px solid var(--cx-text);
+  border-radius: 999px;
+  color: var(--cx-surface);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  text-decoration: none;
+  transition: opacity .15s, transform .15s;
+}
+
+.gp-student-button:hover {
+  opacity: 0.88;
+  transform: translateY(-1px);
+}
+
+.gp-student-button:disabled {
+  background: var(--cx-blue-50);
+  border-color: var(--cx-border);
+  color: var(--cx-muted-color);
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
+}
+
+/* Request form card */
+.gp-student-request {
+  scroll-margin-top: 20px;
+}
+
+.gp-student-request .cx-form {
+  gap: 16px;
+}
+
+.gp-student-request .gp-note {
+  background: var(--cx-blue-50);
+  border: 1px solid var(--cx-border);
+  border-radius: 12px;
+  color: var(--cx-text-secondary);
+}
+
+/* Pass filter tabs */
+.gp-student-pass-shell.is-list-page {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.gp-student-pass-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.gp-student-pass-tabs a {
+  align-items: center;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border-strong);
+  border-radius: 999px;
+  color: var(--cx-text-secondary);
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 6px;
+  padding: 7px 14px;
+  text-decoration: none;
+  transition: all .15s;
+}
+
+.gp-student-pass-tabs a:hover {
+  border-color: var(--cx-text);
+  color: var(--cx-text);
+}
+
+.gp-student-pass-tabs a[aria-current="page"] {
+  background: var(--cx-text);
+  border-color: var(--cx-text);
+  color: var(--cx-surface);
+}
+
+.gp-student-pass-tabs span {
+  background: rgba(128, 128, 128, 0.18);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 18px;
+  padding: 1px 6px;
+  text-align: center;
+}
+
+/* Student pass cards — crisp, clickable, monochrome */
+.gp-student-pass-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.gp-student-pass-card {
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+
+.gp-student-pass-card:hover {
+  border-color: var(--cx-border-strong);
+  box-shadow: var(--cx-shadow-sm);
+  transform: translateY(-1px);
+}
+
+.gp-student-pass-card.is-active {
+  border-left: 4px solid var(--cx-text);
+}
+
+.gp-student-pass-heading {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.gp-student-pass-heading h3 {
+  color: var(--cx-text);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 3px;
+}
+
+.gp-student-pass-heading h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.gp-student-pass-heading h3 a:hover {
+  text-decoration: underline;
+}
+
+.gp-student-pass-heading p {
+  color: var(--cx-muted-color);
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gp-student-pass-times {
+  border-bottom: 1px solid var(--cx-border);
+  border-top: 1px solid var(--cx-border);
+  display: grid;
+  gap: 10px 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 14px 0 12px;
+  padding: 11px 0;
+}
+
+.gp-student-pass-times span {
+  color: var(--cx-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.gp-student-pass-times small {
+  color: var(--cx-muted-color);
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+}
+
+.gp-student-pass-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gp-student-pass-actions form {
+  margin: 0;
+}
+
+.gp-student-text-link {
+  align-items: center;
+  background: var(--cx-blue-50);
+  border: 1px solid var(--cx-border);
+  border-radius: 999px;
+  color: var(--cx-text);
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 5px;
+  padding: 6px 13px;
+  text-decoration: none;
+  transition: border-color .14s, background .14s;
+}
+
+.gp-student-text-link:hover {
+  border-color: var(--cx-text);
+}
+
+.gp-student-cancel {
+  background: transparent;
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #B91C1C;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.gp-student-cancel:hover {
+  background: #FEF2F2;
+  border-color: #DC2626;
+}
+
+.gp-student-empty {
+  align-items: center;
+  background: var(--cx-surface);
+  border: 1px dashed var(--cx-border-strong);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 140px;
+  padding: 24px;
+  text-align: center;
+}
+
+.gp-student-empty h3 {
+  color: var(--cx-text);
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+
+.gp-student-empty p {
+  color: var(--cx-muted-color);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 14px;
+  max-width: 340px;
+}
+
+/* Student QR Panel — crisp monochrome card with white QR pad */
+.gp-student-qr-panel {
+  background: var(--cx-surface) !important;
+  border: 1px solid var(--cx-border) !important;
+  border-radius: 20px !important;
+  padding: 24px !important;
+}
+
+.gp-student-qr {
+  align-items: start;
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+}
+
+.gp-student-qr-code img {
+  background: #FFFFFF;
+  border: 1px solid var(--cx-border-strong);
+  border-radius: 16px;
+  display: block;
+  margin: 0 auto;
+  max-width: 220px;
+  padding: 12px;
+  width: 100%;
+}
+
+.gp-student-qr-code p {
+  color: var(--cx-muted-color);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 10px 0 0;
+  text-align: center;
+}
+
+.gp-student-qr-meta h2 {
+  color: var(--cx-text);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 19px;
+  margin: 0 0 8px;
+}
+
+.gp-student-qr-meta p {
+  color: var(--cx-text-secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+
+.gp-student-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.gp-token-status {
+  color: var(--cx-muted-color);
+  font-size: 11.5px;
+}
+
+.gp-student-result-count {
+  color: var(--cx-muted-color);
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+
+/* Mobile Bottom Nav Bar */
+.gp-student-mobile-nav {
+  display: none;
+}
+
+/* Dark theme refinements for student gate pass */
+[data-theme="dark"] .gp-student-page {
+  background: #09090B;
+  color: #FAFAFA;
+}
+
+[data-theme="dark"] .gp-student-alert.is-out .gp-student-eyebrow { color: #FCA5A5; }
+[data-theme="dark"] .gp-student-alert.is-pending .gp-student-eyebrow { color: #FCD34D; }
+[data-theme="dark"] .gp-student-alert:not(.is-out):not(.is-pending) .gp-student-eyebrow { color: #6EE7B7; }
+[data-theme="dark"] .gp-student-button {
+  background: #FAFAFA;
+  border-color: #FAFAFA;
+  color: #09090B;
+}
+[data-theme="dark"] .gp-student-text-link {
+  background: #1C1C22;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #FAFAFA;
+}
+[data-theme="dark"] .gp-student-text-link:hover {
+  border-color: #FAFAFA;
+}
+[data-theme="dark"] .gp-student-cancel {
+  background: transparent;
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #FCA5A5;
+}
+[data-theme="dark"] .gp-student-cancel:hover {
+  background: rgba(239, 68, 68, 0.14);
+}
+[data-theme="dark"] .gp-student-back {
+  background: #16161A;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #FAFAFA;
+}
+[data-theme="dark"] .gp-student-back:hover {
+  border-color: #FAFAFA;
+}
+[data-theme="dark"] .gp-student-pass-tabs a {
+  background: #141418;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #A1A1AA;
+}
+[data-theme="dark"] .gp-student-pass-tabs a[aria-current="page"] {
+  background: #FAFAFA;
+  border-color: #FAFAFA;
+  color: #09090B;
+}
+[data-theme="dark"] .gp-student-pass-card,
+[data-theme="dark"] .gp-student-alert,
+[data-theme="dark"] .gp-student-new-pass,
+[data-theme="dark"] .gp-student-empty,
+[data-theme="dark"] .gp-student-qr-panel {
+  background: #111114 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .gp-student-page .cx-main,
+  .gp-student-page .cx-app.sidebar-collapsed .cx-main {
+    margin-left: 0;
+    padding: 14px 14px 92px;
+  }
+
+  .gp-student-mobile-nav {
+    align-items: center;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background: rgba(255, 255, 255, 0.94);
+    border-top: 1px solid var(--cx-border);
+    bottom: 0;
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(3, 1fr);
+    left: 0;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    position: fixed;
+    right: 0;
+    z-index: 35;
+  }
+
+  [data-theme="dark"] .gp-student-mobile-nav {
+    background: rgba(17, 17, 20, 0.94);
+    border-top-color: rgba(255, 255, 255, 0.09);
+  }
+
+  .gp-student-mobile-nav a {
+    border-radius: 999px;
+    color: var(--cx-muted-color);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 9px 6px;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .gp-student-mobile-nav a[aria-current="page"] {
+    background: var(--cx-text);
+    color: var(--cx-surface);
+  }
+}
+
+@media (max-width: 640px) {
+  .gp-student-qr {
+    grid-template-columns: 1fr;
+  }
+  .gp-student-pass-times {
+    grid-template-columns: 1fr;
+  }
+  .gp-student-alert .gp-student-button,
+  .gp-student-new-pass .gp-student-button {
+    width: 100%;
+  }
+  .gp-student-pass-actions .gp-student-text-link {
+    flex: 1;
+    justify-content: center;
+  }
+  .gp-student-page .cx-user-name {
+    display: none;
+  }
+}
