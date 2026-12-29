@@ -11,10 +11,10 @@ from services.permissions import CAMPUS_ADMIN, FACULTY_STAFF, HOD, MAINTENANCE, 
 
 latecomers_bp = Blueprint("latecomers", __name__, url_prefix="/latecomers")
 RECORDERS = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, SECURITY)
-VIEWERS = RECORDERS + (STUDENT,)
+VIEWERS = RECORDERS
 CAMPUS_TZ = ZoneInfo(Config.CAMPUS_TIMEZONE)
 REPEAT_THRESHOLD = 3
-DATE_FORMAT = "%d/%m/%Y"
+DATE_FORMAT = "%d-%m-%Y"
 
 def _utcnow():
     return datetime.now(timezone.utc)
@@ -34,15 +34,20 @@ def _parse_day(value):
     if not value:
         return None
     try:
-        return datetime.strptime(value.strip(), DATE_FORMAT).date()
+        try:
+            return datetime.strptime(value.strip(), "%d-%m-%Y").date()
+        except ValueError:
+            return datetime.strptime(value.strip(), "%d/%m/%Y").date()
     except ValueError:
-        raise ValueError("Date must be in DD/MM/YYYY format.")
+        raise ValueError("Date must be in DD-MM-YYYY format.")
 
-def _is_hod(user):
-    return user["role"] == HOD and user.get("department_id") is not None
+def _is_department_scoped(user):
+    return user["role"] in (HOD, FACULTY_STAFF)
 
 def _scope(user):
-    return {"department_id": user["department_id"]} if _is_hod(user) else {}
+    if _is_department_scoped(user):
+        return {"department_id": user["department_id"]} if user.get("department_id") else {"_id": None}
+    return {}
 
 def _is_ajax():
     return request.headers.get("X-Requested-With") == "fetch"
@@ -79,11 +84,12 @@ def _row_payload(record, dept_names, times_late=None):
         "now_time": datetime.now(CAMPUS_TZ).strftime("%H:%M"),
         "collect_url": url_for("latecomers.collect_id_card", record_id=str(record["_id"])),
         "return_url": url_for("latecomers.return_id_card", record_id=str(record["_id"])),
+        "verify_url": url_for("latecomers.verify_record", record_id=str(record["_id"])),
     }
 
 def _day_query(user, args):
     query = _scope(user)
-    if not _is_hod(user) and args.get("department_id"):
+    if not _is_department_scoped(user) and args.get("department_id"):
         query["department_id"] = to_oid(args["department_id"])
     day = _parse_day(args.get("date")) or _today()
     query["arrival_at"] = {
@@ -128,7 +134,9 @@ def _build_record(form, user):
         clock = datetime.strptime(form.get("arrival_time", ""), "%H:%M").time()
     except ValueError:
         raise ValueError("Enter a valid time.")
-    if _is_hod(user):
+    if _is_department_scoped(user):
+        if not user.get("department_id"):
+            raise ValueError("Your account must be assigned to a department to record latecomers.")
         department_id = user["department_id"]
     else:
         raw = form.get("department_id", "")
@@ -211,11 +219,12 @@ def list_latecomers():
         monthly_total=monthly_total,
         month_label=now_campus.strftime("%B %Y"),
         selected_day=day.strftime(DATE_FORMAT),
-        today_label=day.strftime("%d %b %Y"),
+        today_label=day.strftime("%d-%m-%Y"),
         now_time=now_campus.strftime("%H:%M"),
         can_record=user["role"] in RECORDERS,
         can_verify=user["role"] in (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF),
-        is_hod=_is_hod(user),
+        show_verify_unavailable=user["role"] == SECURITY,
+        is_department_scoped=_is_department_scoped(user),
         my_department_name=dept_names.get(user.get("department_id"), "-"),
         filters=request.args,
         export_url=url_for("latecomers.export_day", **request.args.to_dict()),
@@ -302,7 +311,7 @@ def export_day():
             r["student_id"],
             r.get("student_name", ""),
             dept_names.get(r["department_id"], "-"),
-            arrived.strftime("%d %b %Y"),
+            arrived.strftime("%d-%m-%Y"),
             arrived.strftime("%I:%M %p"),
             r.get("remarks", ""),
             labels[_card_state(r)],

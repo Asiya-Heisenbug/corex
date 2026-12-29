@@ -17,8 +17,15 @@ MENU = [
         "label": "Latecomer Management",
         "endpoint": "latecomers.list_latecomers",
         "icon": "LT",
-        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, SECURITY, STUDENT, MAINTENANCE),
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, SECURITY),
         "description": "Record late arrivals, track ID cards, and view repeat latecomers.",
+    },
+    {
+        "label": "My Latecomer Record",
+        "endpoint": "student_latecomers.my_record",
+        "icon": "LT",
+        "roles": (STUDENT,),
+        "description": "View your own late arrival history.",
     },
     {
         "label": "Classroom Information",
@@ -33,6 +40,13 @@ MENU = [
         "icon": "DP",
         "roles": (HOD,),
         "description": "See rooms and events booked by your department's staff.",
+    },
+    {
+        "label": "Faculty Password Reset",
+        "endpoint": "users.faculty_password_reset",
+        "icon": "PW",
+        "roles": (HOD,),
+        "description": "Issue a one-time temporary password to faculty in your department.",
     },
     {
         "label": "Hall Booking",
@@ -66,7 +80,7 @@ MENU = [
         "label": "College Events",
         "endpoint": "events.list_events",
         "icon": "EV",
-        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, STUDENT, EVENT_COORDINATOR),
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, STUDENT, EVENT_COORDINATOR),
         "description": "Create and approve events, register, and check in attendees.",
     },
     {
@@ -85,7 +99,7 @@ MENU = [
     },
     {
         "label": "Campus Connect",
-        "endpoint": "connect_placeholder",
+        "endpoint": "connect.feed",
         "icon": "CC",
         "roles": ALL_ROLES,
         "description": "Campus announcements, department updates, and social feed.",
@@ -94,7 +108,7 @@ MENU = [
         "label": "Academic Calendar",
         "endpoint": "calendar.index",
         "icon": "CA",
-        "roles": ALL_ROLES,
+        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, STUDENT),
         "description": "Monthly and yearly holidays, exams, deadlines, and campus events.",
     },
     {

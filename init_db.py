@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from bcrypt import gensalt, hashpw
 from pymongo.errors import DuplicateKeyError, OperationFailure
 from database import (
-    academic_calendar, attendance_corrections, attendance_records, attendance_sessions,
+    academic_calendar, attendance_assignments, attendance_corrections, attendance_records, attendance_sessions,
     audit_logs, campuses, classrooms, complaints, connect_comments, connect_posts,
     departments, event_attendance, event_registrations, event_volunteers, event_waitlist,
     events, gate_passes, gate_scans, hall_bookings, latecomers, leave_requests,
@@ -92,6 +92,7 @@ def create_indexes():
     _safe_index(attendance_records, [("session_id", 1), ("user_id", 1)], unique=True)
     _safe_index(attendance_records, [("user_id", 1), ("date", -1)])
     _safe_index(attendance_corrections, [("status", 1), ("created_at", -1)])
+    _safe_index(attendance_assignments, [("faculty_id", 1), ("department_id", 1), ("period", 1), ("subject_name", 1)], unique=True)
     _safe_index(complaints, [("department_id", 1), ("status", 1)])
     _safe_index(gate_passes, [("student_id", 1), ("status", 1)])
     _safe_index(gate_scans, [("gate_pass_id", 1), ("scanned_at", -1)])

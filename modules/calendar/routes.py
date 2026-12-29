@@ -18,8 +18,8 @@ CATEGORIES = (
     ("deadline", "Important Deadline"),
 )
 CAT_BADGES = {
-    "holiday": "status-approved",
-    "exam": "status-rejected",
+    "holiday": "calendar-badge-holiday",
+    "exam": "calendar-badge-exam",
     "deadline": "status-pending",
     "academic": "",
     "event": "status-approved",
@@ -63,7 +63,10 @@ def index():
     start_utc = start_local.astimezone(timezone.utc)
     end_utc = end_local.astimezone(timezone.utc)
 
-    cal_query = {"start_at": {"$gte": start_utc, "$lt": end_utc}}
+    cal_query = {
+        "start_at": {"$gte": start_utc, "$lt": end_utc},
+        "is_archived": {"$ne": True},
+    }
     if cat_filter and cat_filter != "event":
         cal_query["category"] = cat_filter
 
@@ -77,7 +80,7 @@ def index():
                 "category": row.get("category", "academic"),
                 "category_label": dict(CATEGORIES).get(row.get("category", "academic"), "Academic"),
                 "badge": CAT_BADGES.get(row.get("category", "academic"), ""),
-                "date": loc.strftime("%d %b %Y"),
+                "date": loc.strftime("%d-%m-%Y"),
                 "day": loc.day,
                 "month_name": loc.strftime("%B"),
                 "description": row.get("description", ""),
@@ -98,7 +101,7 @@ def index():
                 "category": "event",
                 "category_label": "College Event",
                 "badge": "status-approved",
-                "date": loc.strftime("%d %b %Y · %I:%M %p"),
+                "date": loc.strftime("%d-%m-%Y · %I:%M %p"),
                 "day": loc.day,
                 "month_name": loc.strftime("%B"),
                 "description": f"Venue: {ev.get('venue_code', '-')}",
@@ -122,12 +125,13 @@ def index():
     upcoming_deadlines = [
         {
             "title": d["title"],
-            "date": _local(d["start_at"]).strftime("%d %b %Y"),
+            "date": _local(d["start_at"]).strftime("%d-%m-%Y"),
             "category": dict(CATEGORIES).get(d.get("category", "deadline"), "Deadline"),
         }
         for d in academic_calendar.find({
             "category": {"$in": ["deadline", "holiday", "exam"]},
             "start_at": {"$gte": datetime.now(timezone.utc)},
+            "is_archived": {"$ne": True},
         }).sort("start_at", 1).limit(8)
     ]
 
@@ -196,7 +200,16 @@ def delete_entry(entry_id):
         oid = to_oid(entry_id)
     except ValueError:
         abort(404)
-    academic_calendar.delete_one({"_id": oid})
-    log_action(user["_id"], "delete_calendar_entry", "calendar", "academic_calendar", oid)
-    flash("Calendar entry removed.")
+    result = academic_calendar.update_one(
+        {"_id": oid, "is_archived": {"$ne": True}},
+        {"$set": {
+            "is_archived": True,
+            "archived_at": datetime.now(timezone.utc),
+            "archived_by": user["_id"],
+        }},
+    )
+    if result.matched_count == 0:
+        abort(404)
+    log_action(user["_id"], "archive_calendar_entry", "calendar", "academic_calendar", oid)
+    flash("Calendar entry archived.")
     return redirect(url_for("calendar.index"))

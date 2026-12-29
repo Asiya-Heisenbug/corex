@@ -152,7 +152,7 @@ def build_certificate_pdf(
     pdf.setFont("Helvetica", 9)
     pdf.setFillColor(GREY)
     pdf.drawString(145, 98, "Scan the QR code to verify this certificate.")
-    pdf.drawString(145, 85, f"Issued on {datetime.now().strftime('%d/%m/%Y')}")
+    pdf.drawString(145, 85, f"Issued on {datetime.now().strftime('%d-%m-%Y')}")
 
     pdf.setFont("Helvetica", 8)
     pdf.drawCentredString(width / 2, 40, "Issued through COREX · SDNB Vaishnav College for Women, Chennai")

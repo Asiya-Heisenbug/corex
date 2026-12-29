@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261229-login-glass-panel') }}">
 </head>
 <body class="auth-page">
 
@@ -60,6 +60,7 @@
         </div>
 
         <form method="post" action="" class="login-card" id="loginForm" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="login-card-head">
                 <p class="section-label">Sign in</p>
                 <h2>Welcome back</h2>
@@ -99,7 +100,7 @@
             <div class="cute-mascot">CX<span>.</span></div>
             <div class="cute-loader-title" id="cuteLoaderTitle">Signing you in</div>
             <div class="cute-loader-sub" id="cuteLoaderSub">Preparing your role workspace…</div>
-            <div class="cute-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <span class="login-loading-spinner" aria-hidden="true"></span>
             <div class="cute-bar" aria-hidden="true"><span></span></div>
         </div>
     </div>

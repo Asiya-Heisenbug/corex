@@ -31,10 +31,17 @@ def _period_bounds(period, year, month):
 
 
 def _collect_analytics(user, start_utc, end_utc):
-    dept_scope = {"department_id": user["department_id"]} if user["role"] == HOD and user.get("department_id") else {}
+    role = user.get("role")
+    dept_scope = {}
+    owner_scope = {}
+    include_operational_metrics = role in (SUPER_ADMIN, CAMPUS_ADMIN, HOD)
+    if role == HOD:
+        dept_scope = {"department_id": user["department_id"]} if user.get("department_id") else {"_id": None}
+    elif role in (FACULTY_STAFF, EVENT_COORDINATOR):
+        owner_scope = {"organizer_id": user["_id"]}
 
     # Events & Registrations
-    ev_query = {**dept_scope, "start_at": {"$gte": start_utc, "$lt": end_utc}}
+    ev_query = {**dept_scope, **owner_scope, "start_at": {"$gte": start_utc, "$lt": end_utc}}
     ev_list = list(events.find(ev_query, {"_id": 1, "status": 1, "department_id": 1, "capacity": 1}))
     ev_ids = [e["_id"] for e in ev_list]
     total_events = len(ev_list)
@@ -51,30 +58,68 @@ def _collect_analytics(user, start_utc, end_utc):
     avg_rating = round(sum(scores) / len(scores), 2) if scores else 0.0
 
     # Latecomers
-    late_total = latecomers.count_documents({**dept_scope, "arrival_at": {"$gte": start_utc, "$lt": end_utc}})
+    late_total = (
+        latecomers.count_documents({**dept_scope, "arrival_at": {"$gte": start_utc, "$lt": end_utc}})
+        if include_operational_metrics else 0
+    )
 
     # Gate passes / Leave statistics
-    gp_base = {"created_at": {"$gte": start_utc, "$lt": end_utc}}
-    gp_total = gate_passes.count_documents(gp_base)
-    gp_approved = gate_passes.count_documents({**gp_base, "status": {"$in": ["APPROVED", "EXITED", "CLOSED"]}})
-    gp_pending = gate_passes.count_documents({**gp_base, "status": {"$regex": "^PENDING"}})
+    gp_base = {**dept_scope, "created_at": {"$gte": start_utc, "$lt": end_utc}}
+    gp_total = gate_passes.count_documents(gp_base) if include_operational_metrics else 0
+    gp_approved = gate_passes.count_documents({**gp_base, "status": {"$in": ["APPROVED", "EXITED", "CLOSED"]}}) if include_operational_metrics else 0
+    gp_pending = gate_passes.count_documents({**gp_base, "status": {"$regex": "^PENDING"}}) if include_operational_metrics else 0
 
     # Hall bookings & Complaints
-    bookings_total = hall_bookings.count_documents({"start_at": {"$gte": start_utc, "$lt": end_utc}, "status": {"$ne": "cancelled"}})
-    complaints_open = complaints.count_documents({**dept_scope, "status": {"$nin": ["resolved", "closed", "withdrawn", "rejected"]}})
+    bookings_total = hall_bookings.count_documents({
+        **dept_scope,
+        "start_at": {"$gte": start_utc, "$lt": end_utc},
+        "status": {"$ne": "cancelled"},
+    }) if include_operational_metrics else 0
+    complaints_open = complaints.count_documents({
+        **dept_scope,
+        "status": {"$nin": ["resolved", "closed", "withdrawn", "rejected"]},
+    }) if include_operational_metrics else 0
 
     # Campus Connect readership
-    posts_count = connect_posts.count_documents({"created_at": {"$gte": start_utc, "$lt": end_utc}, "status": "active"})
-    comments_count = connect_comments.count_documents({"created_at": {"$gte": start_utc, "$lt": end_utc}})
+    post_scope = {}
+    if role == HOD:
+        post_scope = {
+            "$or": [
+                {"channel": "announcements"},
+                {"channel": "department", "department_id": user.get("department_id")},
+            ],
+        }
+    elif role not in (SUPER_ADMIN, CAMPUS_ADMIN):
+        post_scope = {"_id": None}
+    post_query = {
+        **post_scope,
+        "created_at": {"$gte": start_utc, "$lt": end_utc},
+        "status": "active",
+    }
+    if include_operational_metrics:
+        visible_posts = list(connect_posts.find(post_query, {"_id": 1}))
+        posts_count = len(visible_posts)
+        comments_count = connect_comments.count_documents({
+            "post_id": {"$in": [post["_id"] for post in visible_posts]},
+            "created_at": {"$gte": start_utc, "$lt": end_utc},
+        }) if visible_posts else 0
+    else:
+        posts_count = 0
+        comments_count = 0
 
     # Department-wise performance
     dept_map = {d["_id"]: d["name"] for d in departments.find({}, {"name": 1})}
     dept_rows = []
     for did, dname in sorted(dept_map.items(), key=lambda x: x[1]):
-        if dept_scope and did != dept_scope["department_id"]:
+        if role not in (SUPER_ADMIN, CAMPUS_ADMIN, HOD):
+            continue
+        if role == HOD and did != user.get("department_id"):
             continue
         d_events = sum(1 for e in ev_list if e.get("department_id") == did)
-        d_late = latecomers.count_documents({"department_id": did, "arrival_at": {"$gte": start_utc, "$lt": end_utc}})
+        d_late = (
+            latecomers.count_documents({"department_id": did, "arrival_at": {"$gte": start_utc, "$lt": end_utc}})
+            if include_operational_metrics else 0
+        )
         if d_events or d_late:
             dept_rows.append({"department": dname, "events": d_events, "latecomers": d_late})
 
@@ -115,9 +160,22 @@ def index():
 
     start_utc, end_utc, label = _period_bounds(period, year, month)
     data = _collect_analytics(g.current_user, start_utc, end_utc)
+    role = g.current_user.get("role")
+    if role in (SUPER_ADMIN, CAMPUS_ADMIN):
+        scope_label = "Campus-wide"
+    elif role == HOD:
+        scope_label = "Department-wide"
+    elif role == FACULTY_STAFF:
+        scope_label = "Your events"
+    elif role == EVENT_COORDINATOR:
+        scope_label = "Your events"
+    else:
+        scope_label = "Assigned scope"
 
     return render_template(
         "modules/reports.html",
+        role=g.current_user.get("role"),
+        scope_label=scope_label,
         period=period,
         year=year,
         month=month,

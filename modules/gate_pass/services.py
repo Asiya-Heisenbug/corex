@@ -216,9 +216,9 @@ def request_form_defaults():
         departure = departure.replace(minute=rounded_minute)
     expected_return = departure + timedelta(hours=1)
     return {
-        "departure_date": departure.strftime("%d/%m/%Y"),
+        "departure_date": departure.strftime("%d-%m-%Y"),
         "departure_time": departure.strftime("%H:%M"),
-        "return_date": expected_return.strftime("%d/%m/%Y"),
+        "return_date": expected_return.strftime("%d-%m-%Y"),
         "return_time": expected_return.strftime("%H:%M"),
     }
 
@@ -248,7 +248,10 @@ def _parse_request_datetime(body, date_field, time_field, legacy_field, label):
     date_value = str(body.get(date_field) or "").strip()
     time_value = str(body.get(time_field) or "").strip()
     try:
-        local_date = datetime.strptime(date_value, "%d/%m/%Y").date()
+        try:
+            local_date = datetime.strptime(date_value, "%d-%m-%Y").date()
+        except ValueError:
+            local_date = datetime.strptime(date_value, "%d/%m/%Y").date()
         local_time = datetime.strptime(time_value, "%H:%M").time()
     except ValueError:
         raise GatePassError(f"Enter a valid {label}.")
@@ -353,7 +356,7 @@ def _display_time(value):
         parsed = _parse_datetime(value, "timestamp")
     except GatePassError:
         return str(value)
-    return parsed.astimezone(ZoneInfo(current_app_timezone())).strftime("%d %b %Y, %I:%M %p")
+    return parsed.astimezone(ZoneInfo(current_app_timezone())).strftime("%d-%m-%Y, %I:%M %p")
 
 
 def _status(document):

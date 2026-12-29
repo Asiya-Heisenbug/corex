@@ -11,6 +11,8 @@
   data-selected-day="{{ selected_day }}"
   data-pending="{{ 'true' if filters.get('id_card') == 'pending' else 'false' }}"
   data-dept-filter="{{ filters.get('department_id', '') }}"
+  data-can-verify="{{ 'true' if can_verify else 'false' }}"
+  data-show-verify-unavailable="{{ 'true' if show_verify_unavailable else 'false' }}"
   data-threshold="{{ threshold }}"></div>
 
 <div id="toast" class="noprint" style="display:none;position:fixed;top:18px;right:18px;z-index:3000;padding:14px 18px;border-radius:10px;font-size:12px;font-weight:700;box-shadow:0 8px 25px rgba(0,0,0,0.15);max-width:340px"></div>
@@ -45,7 +47,7 @@
       </div>
       <div class="form-group">
         <label for="department_id">Department</label>
-        {% if is_hod %}
+        {% if is_department_scoped %}
           <strong>{{ my_department_name }}</strong>
         {% else %}
           <select id="department_id" name="department_id" required>
@@ -76,9 +78,9 @@
   <h2>Show records for a day</h2>
   <form class="filter-bar" method="get" action="{{ url_for('latecomers.list_latecomers') }}">
     <div class="search-box">
-      <input name="date" placeholder="DD/MM/YYYY" value="{{ selected_day }}" pattern="\d{2}/\d{2}/\d{4}" title="Use DD/MM/YYYY" required>
+      <input name="date" placeholder="DD-MM-YYYY" value="{{ selected_day }}" pattern="\d{2}-\d{2}-\d{4}" title="Use DD-MM-YYYY" required>
     </div>
-    {% if not is_hod %}
+    {% if not is_department_scoped %}
     <select name="department_id">
       <option value="">All departments</option>
       {% for d in department_list %}
@@ -104,7 +106,7 @@
       <thead>
         <tr>
           <th>Roll number</th><th>Name</th><th>Department</th><th>Time</th><th>Remarks</th><th>ID card</th><th>Verification</th>
-          {% if can_record or can_verify %}<th class="noprint">Action</th>{% endif %}
+          {% if can_record or can_verify or show_verify_unavailable %}<th class="noprint">Action</th>{% endif %}
         </tr>
       </thead>
       <tbody id="recBody">
@@ -113,7 +115,9 @@
         {% set state = 'returned' if card.returned else ('collected' if card.collected else 'none') %}
         <tr class="rec-row" data-student="{{ r.student_id }}" data-state="{{ state }}"
             data-collect-url="{{ url_for('latecomers.collect_id_card', record_id=r._id) }}"
-            data-return-url="{{ url_for('latecomers.return_id_card', record_id=r._id) }}">
+            data-return-url="{{ url_for('latecomers.return_id_card', record_id=r._id) }}"
+            data-verify-url="{{ url_for('latecomers.verify_record', record_id=r._id) }}"
+            data-verified="{{ 'true' if r.verified_at else 'false' }}">
           <td>
             {{ r.student_id }}
             {% if r.student_id in repeat_counts %}<span class="status-badge">Late {{ repeat_counts[r.student_id] }}x</span>{% endif %}
@@ -134,7 +138,7 @@
               <span class="status-badge status-pending">Pending</span>
             {% endif %}
           </td>
-          {% if can_record or can_verify %}
+          {% if can_record or can_verify or show_verify_unavailable %}
           <td class="noprint c-action">
             <div class="table-actions">
             {% if can_record %}
@@ -148,13 +152,15 @@
               <form method="post" action="{{ url_for('latecomers.verify_record', record_id=r._id) }}">
                 <button type="submit" class="primary-button">Verify</button>
               </form>
+            {% elif show_verify_unavailable and not r.verified_at %}
+              <button type="button" class="secondary-button js-no-verify">Verify</button>
             {% endif %}
             </div>
           </td>
           {% endif %}
         </tr>
         {% endfor %}
-        <tr id="emptyRec" {% if records %}hidden{% endif %}><td colspan="{{ 8 if (can_record or can_verify) else 7 }}"><div class="empty-state"><p>No records for this day.</p></div></td></tr>
+        <tr id="emptyRec" {% if records %}hidden{% endif %}><td colspan="{{ 8 if (can_record or can_verify or show_verify_unavailable) else 7 }}"><div class="empty-state"><p>No records for this day.</p></div></td></tr>
       </tbody>
     </table>
   </div>
@@ -220,6 +226,8 @@
   var cfg = document.getElementById("pageConfig").dataset;
   var here = cfg.here;
   var CAN_RECORD = cfg.canRecord === "true";
+  var CAN_VERIFY = cfg.canVerify === "true";
+  var SHOW_VERIFY_UNAVAILABLE = cfg.showVerifyUnavailable === "true";
   var SELECTED_DAY = cfg.selectedDay;
   var PENDING = cfg.pending === "true";
   var DEPT_FILTER = cfg.deptFilter;
@@ -289,19 +297,49 @@
     var cell = tr.querySelector(".c-action");
     if (!cell) return;
     cell.textContent = "";
+    var actions = document.createElement("div");
+    actions.className = "table-actions";
     var state = tr.dataset.state;
-    if (state === "returned") { cell.textContent = "Done"; return; }
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "secondary-button js-card";
-    if (state === "none") {
-      btn.dataset.url = tr.dataset.collectUrl;
-      btn.textContent = "Mark collected";
-    } else {
-      btn.dataset.url = tr.dataset.returnUrl;
-      btn.textContent = "Mark returned";
+    if (CAN_RECORD && state !== "returned") {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secondary-button js-card";
+      if (state === "none") {
+        btn.dataset.url = tr.dataset.collectUrl;
+        btn.textContent = "Mark collected";
+      } else {
+        btn.dataset.url = tr.dataset.returnUrl;
+        btn.textContent = "Mark returned";
+      }
+      actions.appendChild(btn);
     }
-    cell.appendChild(btn);
+    if (CAN_VERIFY && tr.dataset.verified !== "true") {
+      var verifyForm = document.createElement("form");
+      verifyForm.method = "post";
+      verifyForm.action = tr.dataset.verifyUrl;
+      var csrf = document.querySelector('meta[name="csrf-token"]');
+      if (csrf) {
+        var token = document.createElement("input");
+        token.type = "hidden";
+        token.name = "csrf_token";
+        token.value = csrf.content;
+        verifyForm.appendChild(token);
+      }
+      var verifyButton = document.createElement("button");
+      verifyButton.type = "submit";
+      verifyButton.className = "primary-button";
+      verifyButton.textContent = "Verify";
+      verifyForm.appendChild(verifyButton);
+      actions.appendChild(verifyForm);
+    } else if (SHOW_VERIFY_UNAVAILABLE && tr.dataset.verified !== "true") {
+      var unavailableButton = document.createElement("button");
+      unavailableButton.type = "button";
+      unavailableButton.className = "secondary-button js-no-verify";
+      unavailableButton.textContent = "Verify";
+      actions.appendChild(unavailableButton);
+    }
+    if (actions.children.length) cell.appendChild(actions);
+    else cell.textContent = state === "returned" ? "Done" : "—";
   }
 
   function cell(text) {
@@ -317,6 +355,8 @@
     tr.dataset.state = r.id_card;
     tr.dataset.collectUrl = r.collect_url;
     tr.dataset.returnUrl = r.return_url;
+    tr.dataset.verified = "false";
+    tr.dataset.verifyUrl = r.verify_url || "";
     tr.appendChild(cell(r.student_id));
     tr.appendChild(cell(r.student_name || "-"));
     tr.appendChild(cell(r.department));
@@ -325,7 +365,13 @@
     var c = cell(TEXT[r.id_card]);
     c.className = "c-card";
     tr.appendChild(c);
-    if (CAN_RECORD) {
+    var verification = document.createElement("td");
+    var pending = document.createElement("span");
+    pending.className = "status-badge status-pending";
+    pending.textContent = "Pending";
+    verification.appendChild(pending);
+    tr.appendChild(verification);
+    if (CAN_RECORD || CAN_VERIFY || SHOW_VERIFY_UNAVAILABLE) {
       var a = document.createElement("td");
       a.className = "noprint c-action";
       tr.appendChild(a);
@@ -335,6 +381,11 @@
   }
 
   body.addEventListener("click", function (e) {
+    var noVerify = e.target.closest(".js-no-verify");
+    if (noVerify) {
+      window.alert("Security accounts can view and record late arrivals, but do not have permission to verify them.");
+      return;
+    }
     var btn = e.target.closest(".js-card");
     if (!btn) return;
     var tr = btn.closest("tr");

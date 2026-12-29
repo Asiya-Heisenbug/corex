@@ -22,7 +22,7 @@ CHANNELS = (
 def _fmt(v):
     if v.tzinfo is None:
         v = v.replace(tzinfo=timezone.utc)
-    return v.astimezone(IST).strftime("%d %b %Y, %I:%M %p")
+    return v.astimezone(IST).strftime("%d-%m-%Y, %I:%M %p")
 
 
 @connect_bp.route("/", methods=["GET"])

@@ -76,17 +76,17 @@
   <div class="table-container" style="margin-bottom:18px">
     <table>
       <thead>
-        <tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr>
+        <tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th class="calendar-sunday-heading">Sun</th></tr>
       </thead>
       <tbody>
         {% for week in month_weeks %}
         <tr>
           {% for day in week %}
-          <td style="vertical-align:top;min-width:110px;height:86px">
+          <td class="calendar-day-cell{% if loop.index == 7 %} calendar-sunday{% endif %}">
             {% if day %}
-              <div class="tabular mono" style="font-size:12px;font-weight:700;margin-bottom:6px">{{ day }}</div>
+              <div class="calendar-date-number tabular mono">{{ day }}</div>
               {% for item in by_day.get(day, [])[:2] %}
-                <div style="font-size:11px;padding:3px 7px;border-radius:6px;background:var(--surface-muted);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                <div class="calendar-event-chip{% if item.category == 'holiday' %} calendar-event-holiday{% elif item.category == 'exam' %} calendar-event-exam{% endif %}">
                   {{ item.title }}
                 </div>
               {% endfor %}
@@ -119,8 +119,8 @@
             {% if item.url %}
               <a class="secondary-button" href="{{ item.url }}">Open</a>
             {% elif item.can_delete %}
-              <form method="post" action="{{ url_for('calendar.delete_entry', entry_id=item.id) }}" onsubmit="return confirm('Remove this calendar entry?')">
-                <button class="danger-button" type="submit">Remove</button>
+              <form method="post" action="{{ url_for('calendar.delete_entry', entry_id=item.id) }}" onsubmit="return confirm('Archive this calendar entry?')">
+                <button class="danger-button" type="submit">Archive</button>
               </form>
             {% endif %}
           </td>

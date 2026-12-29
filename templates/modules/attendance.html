@@ -1,17 +1,16 @@
 {% extends "base.html" %}
 
 {% block title %}COREX | Attendance Management{% endblock %}
-
 {% block page_heading %}Attendance Management{% endblock %}
 
 {% block content %}
-
 {% with messages = get_flashed_messages() %}
   {% for message in messages %}
     <div class="alert alert-info">{{ message }}</div>
   {% endfor %}
 {% endwith %}
 
+{% if role == 'student' %}
 <div class="stats-grid">
   <div class="stat-card">
     <p class="stat-label">My attendance</p>
@@ -31,69 +30,94 @@
   </div>
 </div>
 
-{% if can_mark %}
+<div class="two-col">
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>Attendance history</h2></div>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for r in my_records %}
+          <tr>
+            <td class="mono">{{ r.date|display_date }}</td>
+            <td>{{ r.subject_name }}</td>
+            <td>
+              <span class="status-badge {% if r.status in ('present', 'od', 'excused') %}status-approved{% elif r.status == 'absent' %}status-rejected{% else %}status-pending{% endif %}">
+                {{ r.status|upper if r.status == 'od' else r.status|capitalize }}
+              </span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3"><div class="empty-state">No attendance records yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="management-card" style="margin-bottom:0">
+    <div class="section-heading"><h2>Attendance information</h2></div>
+    <p class="muted">Attendance correction requests are not available to students.</p>
+  </section>
+</div>
+
+{% elif role == 'faculty_staff' %}
 <section class="management-card">
   <div class="section-heading">
-    <h2>Daily attendance &amp; marking</h2>
-    <a class="secondary-button" href="{{ url_for('attendance.export_csv') }}">Export CSV</a>
+    <h2>Department attendance</h2>
+    {% if has_attendance_assignment %}
+    <a class="secondary-button" href="{{ url_for('attendance.export_csv', date=selected_date, department_id=dept_filter) }}">Export CSV</a>
+    {% endif %}
   </div>
 
   <form method="get" action="{{ url_for('attendance.index') }}" class="filter-bar">
-    <input type="date" name="date" value="{{ selected_date }}">
-    <select name="department_id">
-      <option value="">All departments</option>
-      {% for d in departments %}
-      <option value="{{ d._id }}" {% if d._id|string == dept_filter %}selected{% endif %}>{{ d.name }}</option>
-      {% endfor %}
-    </select>
+    <input type="text" name="date" value="{{ selected_date|display_date }}" placeholder="DD-MM-YYYY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{4}">
     <button class="secondary-button" type="submit">Filter</button>
   </form>
 
+  {% if has_attendance_assignment and can_mark_selected_day and assigned_slots %}
   <details>
-    <summary>Mark attendance for a session</summary>
+    <summary>Mark attendance for a department class</summary>
     <form method="post" action="{{ url_for('attendance.mark_session') }}" style="margin-top:16px">
       <div class="form-grid" style="margin-bottom:16px">
         <div class="form-group">
-          <label for="atDate">Date</label>
-          <input id="atDate" type="date" name="date" value="{{ selected_date }}" required>
+          <label for="atDate">Date (DD-MM-YYYY)</label>
+          <input id="atDate" type="text" name="date" value="{{ selected_date|display_date }}" placeholder="DD-MM-YYYY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{4}" required>
         </div>
         <div class="form-group">
-          <label for="atSub">Subject / Session</label>
-          <input id="atSub" name="subject_name" placeholder="e.g. Data Structures" required>
-        </div>
-        <div class="form-group">
-          <label for="atPer">Period / Slot</label>
-          <input id="atPer" name="period" value="1" required>
-        </div>
-        <div class="form-group">
-          <label for="atDept">Department</label>
-          <select id="atDept" name="department_id">
-            {% for d in departments %}
-            <option value="{{ d._id }}">{{ d.name }}</option>
+          <label for="atSlot">Today's class period / subject</label>
+          <select id="atSlot" name="slot" required>
+            <option value="">Select today's class</option>
+            {% for slot in assigned_slots %}
+            <option value="{{ slot.period }}|{{ slot.subject }}">{{ slot.period }} · {{ slot.subject }}{% if slot.time %} ({{ slot.time }}){% endif %}</option>
             {% endfor %}
           </select>
         </div>
+        <input type="hidden" id="atSub" name="subject_name">
+        <input type="hidden" id="atPer" name="period">
       </div>
 
       <div class="table-container">
         <table>
-          <thead><tr><th>Name</th><th>Role</th><th>Roll No</th><th>Status</th></tr></thead>
+          <thead><tr><th>Student name</th><th>Roll number</th><th>Attendance</th></tr></thead>
           <tbody>
             {% for m in members %}
             <tr>
               <td><strong>{{ m.name }}</strong></td>
-              <td>{{ m.role|replace('_', ' ')|title }}</td>
               <td class="mono">{{ m.roll_no or '-' }}</td>
               <td>
-                <select name="status_{{ m._id }}" style="min-width:130px">
+                <div class="attendance-status-control" role="radiogroup" aria-label="Attendance status for {{ m.name }}">
                   {% for s in status_choices %}
-                  <option value="{{ s }}">{{ s|upper if s == 'od' else s|capitalize }}</option>
+                  <label class="attendance-status-option">
+                    <input type="radio" name="status_{{ m._id }}" value="{{ s }}" {% if s == 'present' %}checked{% endif %}>
+                    <span>{{ s|upper if s == 'od' else s|capitalize }}</span>
+                  </label>
                   {% endfor %}
-                </select>
+                </div>
               </td>
             </tr>
             {% else %}
-            <tr><td colspan="4"><div class="empty-state">No active students or faculty found.</div></td></tr>
+            <tr><td colspan="3"><div class="empty-state">No students in your department.</div></td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -103,24 +127,96 @@
       </div>
     </form>
   </details>
+  {% elif has_attendance_assignment and can_mark_selected_day %}
+  <div class="empty-state">No class timetable is available for this department and date.</div>
+  {% elif has_attendance_assignment %}
+  {% if selected_date > today_date %}
+  <div class="empty-state">Future attendance cannot be recorded in advance. Your assigned timetable for this date is below; marking opens on the class date.</div>
+  <div class="timetable-slots">
+    {% for slot in assigned_slots %}
+    <span><strong>{{ slot.period }} · {{ slot.subject }}</strong>{% if slot.time %}<br>{{ slot.time }}{% endif %}</span>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">Past attendance is view-only. Request a correction if an earlier record needs changing.</div>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">No attendance marking access has been assigned to you by the HOD.</div>
+  {% endif %}
+</section>
+
+{% elif role == 'hod' %}
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Department attendance</h2>
+    <a class="secondary-button" href="{{ url_for('attendance.export_csv', date=selected_date, department_id=dept_filter) }}">Export CSV</a>
+  </div>
+  <form method="get" action="{{ url_for('attendance.index') }}" class="filter-bar">
+    <input type="text" name="date" value="{{ selected_date|display_date }}" placeholder="DD-MM-YYYY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{4}">
+    <button class="secondary-button" type="submit">Filter</button>
+  </form>
+</section>
+
+<section class="management-card">
+  <div class="section-heading"><h2>Assign attendance marking access</h2></div>
+  <form method="post" action="{{ url_for('attendance.assign_attendance') }}" class="form-grid attendance-assignment-form">
+    <div class="form-group">
+      <label for="assignFaculty">Faculty</label>
+      <select id="assignFaculty" name="faculty_id" required>
+        <option value="">Select faculty</option>
+        {% for faculty in assignable_faculty %}
+        <option value="{{ faculty._id }}">{{ faculty.name or faculty.email }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-actions">
+      <button class="primary-button" type="submit">Grant department access</button>
+    </div>
+  </form>
+
+  {% if faculty_assignments %}
+  <div class="table-container" style="margin-top:14px">
+    <table>
+      <thead><tr><th>Faculty</th><th>Attendance access</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for assignment in faculty_assignments %}
+        <tr>
+          <td><strong>{{ assignment.faculty }}</strong></td>
+          <td>
+            {% if assignment.is_active %}
+            <span class="status-badge status-approved">All department students</span>
+            {% else %}
+            <span class="status-badge status-rejected">Removed</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if assignment.is_active %}
+            <form method="post" action="{{ url_for('attendance.deactivate_assignment', faculty_id=assignment.id) }}">
+              <button class="danger-button" type="submit">Remove access</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state" style="margin-top:14px">No faculty currently has attendance marking access.</div>
+  {% endif %}
 </section>
 
 <div class="two-col">
   <section class="management-card" style="margin-bottom:0">
-    <div class="section-heading"><h2>Sessions on {{ selected_date }}</h2></div>
+    <div class="section-heading"><h2>Department sessions</h2></div>
     <div class="table-container">
       <table>
-        <thead><tr><th>Subject</th><th>Period</th><th>Department</th><th>Present</th></tr></thead>
+        <thead><tr><th>Subject</th><th>Period</th><th>Present</th></tr></thead>
         <tbody>
           {% for s in sessions %}
-          <tr>
-            <td><strong>{{ s.subject }}</strong><br><small class="muted">{{ s.faculty }}</small></td>
-            <td>{{ s.period }}</td>
-            <td>{{ s.department }}</td>
-            <td class="tabular">{{ s.present }} / {{ s.total }}</td>
-          </tr>
+          <tr><td><strong>{{ s.subject }}</strong></td><td>{{ s.period }}</td><td class="tabular">{{ s.present }} / {{ s.total }}</td></tr>
           {% else %}
-          <tr><td colspan="4"><div class="empty-state">No sessions marked for {{ selected_date }}.</div></td></tr>
+          <tr><td colspan="3"><div class="empty-state">No sessions recorded for {{ selected_date|display_date }}.</div></td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -128,19 +224,15 @@
   </section>
 
   <section class="management-card" style="margin-bottom:0">
-    <div class="section-heading"><h2>Department-wise analytics</h2></div>
+    <div class="section-heading"><h2>Department attendance percentage</h2></div>
     <div class="table-container">
       <table>
-        <thead><tr><th>Department</th><th>Records</th><th>Attendance %</th></tr></thead>
+        <thead><tr><th>Department</th><th>Records</th><th>Attendance</th></tr></thead>
         <tbody>
           {% for d in dept_analytics %}
-          <tr>
-            <td><strong>{{ d.department }}</strong></td>
-            <td class="tabular">{{ d.total }}</td>
-            <td class="tabular"><span class="status-badge status-approved">{{ d.pct }}%</span></td>
-          </tr>
+          <tr><td><strong>{{ d.department }}</strong></td><td class="tabular">{{ d.total }}</td><td><span class="status-badge status-approved">{{ d.pct }}%</span></td></tr>
           {% else %}
-          <tr><td colspan="3"><div class="empty-state">No department attendance data yet.</div></td></tr>
+          <tr><td colspan="3"><div class="empty-state">No attendance data yet.</div></td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -150,15 +242,15 @@
 
 {% if corrections %}
 <section class="management-card">
-  <div class="section-heading"><h2>Pending attendance correction requests</h2></div>
+  <div class="section-heading"><h2>Pending correction requests</h2></div>
   <div class="table-container">
     <table>
-      <thead><tr><th>Member</th><th>Date</th><th>Requested</th><th>Reason</th><th>Action</th></tr></thead>
+      <thead><tr><th>Faculty</th><th>Date</th><th>Requested</th><th>Reason</th><th>Action</th></tr></thead>
       <tbody>
         {% for c in corrections %}
         <tr>
           <td><strong>{{ c.user_name }}</strong></td>
-          <td class="mono">{{ c.date }}</td>
+          <td class="mono">{{ c.date|display_date }}</td>
           <td><span class="status-badge">{{ c.requested_status|capitalize }}</span></td>
           <td>{{ c.reason }}</td>
           <td>
@@ -180,23 +272,36 @@
   </div>
 </section>
 {% endif %}
-{% endif %}
+
+{% else %}
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Campus attendance overview</h2>
+    <a class="secondary-button" href="{{ url_for('attendance.export_csv', date=selected_date, department_id=dept_filter) }}">Export CSV</a>
+  </div>
+  <form method="get" action="{{ url_for('attendance.index') }}" class="filter-bar">
+    <input type="text" name="date" value="{{ selected_date|display_date }}" placeholder="DD-MM-YYYY" pattern="[0-9]{2}-[0-9]{2}-[0-9]{4}">
+    <select name="department_id">
+      <option value="">All departments</option>
+      {% for d in departments %}
+      <option value="{{ d._id }}" {% if d._id|string == dept_filter %}selected{% endif %}>{{ d.name }}</option>
+      {% endfor %}
+    </select>
+    <button class="secondary-button" type="submit">Filter</button>
+  </form>
+</section>
 
 <div class="two-col">
   <section class="management-card" style="margin-bottom:0">
-    <div class="section-heading"><h2>My attendance &amp; absence history</h2></div>
+    <div class="section-heading"><h2>Sessions</h2></div>
     <div class="table-container">
       <table>
-        <thead><tr><th>Date</th><th>Subject</th><th>Status</th></tr></thead>
+        <thead><tr><th>Subject</th><th>Period</th><th>Department</th><th>Present</th></tr></thead>
         <tbody>
-          {% for r in my_records %}
-          <tr>
-            <td class="mono">{{ r.date }}</td>
-            <td>{{ r.subject_name }}</td>
-            <td><span class="status-badge {% if r.status in ('present', 'od') %}status-approved{% elif r.status == 'absent' %}status-rejected{% else %}status-pending{% endif %}">{{ r.status|upper if r.status == 'od' else r.status|capitalize }}</span></td>
-          </tr>
+          {% for s in sessions %}
+          <tr><td><strong>{{ s.subject }}</strong></td><td>{{ s.period }}</td><td>{{ s.department }}</td><td class="tabular">{{ s.present }} / {{ s.total }}</td></tr>
           {% else %}
-          <tr><td colspan="3"><div class="empty-state">No attendance records yet.</div></td></tr>
+          <tr><td colspan="4"><div class="empty-state">No sessions recorded for {{ selected_date|display_date }}.</div></td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -204,31 +309,40 @@
   </section>
 
   <section class="management-card" style="margin-bottom:0">
-    <div class="section-heading"><h2>Request attendance correction</h2></div>
-    <form method="post" action="{{ url_for('attendance.request_correction') }}">
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="crDate">Date</label>
-          <input id="crDate" type="date" name="date" required>
-        </div>
-        <div class="form-group">
-          <label for="crStatus">Correct status</label>
-          <select id="crStatus" name="requested_status">
-            {% for s in status_choices %}
-            <option value="{{ s }}">{{ s|upper if s == 'od' else s|capitalize }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group full-width">
-          <label for="crReason">Reason</label>
-          <textarea id="crReason" name="reason" rows="2" maxlength="300" placeholder="Explain the discrepancy..." required></textarea>
-        </div>
-      </div>
-      <div class="form-actions">
-        <button class="primary-button" type="submit">Submit request</button>
-      </div>
-    </form>
+    <div class="section-heading"><h2>Department attendance percentage</h2></div>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Department</th><th>Records</th><th>Attendance</th></tr></thead>
+        <tbody>
+          {% for d in dept_analytics %}
+          <tr><td><strong>{{ d.department }}</strong></td><td class="tabular">{{ d.total }}</td><td><span class="status-badge status-approved">{{ d.pct }}%</span></td></tr>
+          {% else %}
+          <tr><td colspan="3"><div class="empty-state">No attendance data yet.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 </div>
+{% endif %}
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var slot = document.getElementById("atSlot");
+  var subject = document.getElementById("atSub");
+  var period = document.getElementById("atPer");
+  if (!slot) return;
+  function syncSlot() {
+    var value = slot.value || "";
+    var parts = value.split("|");
+    if (period) period.value = parts[0] || "";
+    if (subject) subject.value = parts.slice(1).join("|") || "";
+  }
+  slot.addEventListener("change", syncSlot);
+  syncSlot();
+})();
+</script>
 {% endblock %}

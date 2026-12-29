@@ -19,7 +19,7 @@ def _utc(value):
 
 
 def _fmt(value):
-    return _utc(value).astimezone(IST).strftime("%d/%m/%Y %I:%M %p")
+    return _utc(value).astimezone(IST).strftime("%d-%m-%Y %I:%M %p")
 
 
 def _public_view(event, dept_names):

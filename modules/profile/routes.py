@@ -21,7 +21,7 @@ def _fmt(value):
         return "-"
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(IST).strftime("%d %b %Y, %I:%M %p")
+    return value.astimezone(IST).strftime("%d-%m-%Y, %I:%M %p")
 
 
 @profile_bp.route("/", methods=["GET"])
@@ -57,7 +57,7 @@ def settings():
         privacy=privacy,
         login_history=login_history,
         password_changed=_fmt(user.get("password_changed_at")),
-        can_change_password=True,
+        can_change_password=user.get("role") != "faculty_staff",
         can_view_permissions=user.get("role") in ("super_admin", "campus_admin"),
     )
 
@@ -130,6 +130,8 @@ def update_profile():
 @login_required
 def change_password():
     user = g.current_user
+    if user.get("role") == "faculty_staff":
+        abort(403)
     current_pw = request.form.get("current_password", "")
     new_pw = request.form.get("new_password", "").strip()
     confirm_pw = request.form.get("confirm_password", "").strip()

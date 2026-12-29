@@ -287,7 +287,7 @@
               <button type="submit" class="cx-notif-item">
                 <span class="cx-notif-title">{{ n.title }}</span>
                 <span class="cx-notif-msg">{{ n.message }}</span>
-                <span class="cx-notif-time">{{ n.created_at.strftime('%d %b, %H:%M') if n.created_at else '' }}</span>
+                <span class="cx-notif-time">{{ n.created_at.strftime('%d-%m-%Y, %H:%M') if n.created_at else '' }}</span>
               </button>
             </form>
             {% else %}
@@ -509,7 +509,7 @@
         <td><span class="cx-priority {{ (complaint.priority or 'MEDIUM')|lower }}">{{ (complaint.priority or 'MEDIUM')|title }}</span></td>
         <td><span class="cx-status {{ complaint.status|lower|replace('_', '-') }}">{{ complaint.status|replace('_', ' ')|title }}</span></td>
         <td>{{ complaint.assignee_name }}</td>
-        <td>{{ complaint.created_at.strftime('%d %b') if complaint.created_at else '—' }}</td>
+        <td>{{ complaint.created_at.strftime('%d-%m-%Y') if complaint.created_at else '—' }}</td>
       </tr>
     {% else %}<tr><td colspan="7" class="cx-empty">No complaints have been reported yet.</td></tr>{% endfor %}
     </tbody>
@@ -624,7 +624,7 @@
         <h4>{{ complaint.title }}</h4>
         <p class="cx-ticket-location">{{ complaint.category_name }} · {{ complaint.location_label }}</p>
         <p class="cx-ticket-description">{{ complaint.description|truncate(115) }}</p>
-        <div class="cx-ticket-foot"><span>{{ complaint.assignee_name }}</span><span>{% if complaint.due_at %}Due {{ complaint.due_at.strftime('%d %b') }}{% else %}{{ complaint.created_at.strftime('%d %b') if complaint.created_at else '' }}{% endif %}</span></div>
+        <div class="cx-ticket-foot"><span>{{ complaint.assignee_name }}</span><span>{% if complaint.due_at %}Due {{ complaint.due_at.strftime('%d-%m-%Y') }}{% else %}{{ complaint.created_at.strftime('%d-%m-%Y') if complaint.created_at else '' }}{% endif %}</span></div>
       </a>
       {% else %}<div class="cx-empty">No complaints</div>{% endfor %}
       {% if column.count > column.rows|length %}<div class="cx-column-meta">Showing {{ column.rows|length }} of {{ column.count }} · use List to see all</div>{% endif %}
@@ -791,10 +791,10 @@
             Assigned to <strong>{{ complaint.assignee_name }}</strong> ·
           {% endif %}
           Priority {{ complaint.requested_priority or 'MEDIUM' }}
-          {% if complaint.due_at %} · Due <strong>{{ complaint.due_at.strftime('%d %b %Y, %H:%M') }}</strong>{% endif %}
-          · Reported {{ complaint.created_at.strftime('%d %b %Y') if complaint.created_at else '—' }}
+          {% if complaint.due_at %} · Due <strong>{{ complaint.due_at.strftime('%d-%m-%Y, %H:%M') }}</strong>{% endif %}
+          · Reported {{ complaint.created_at.strftime('%d-%m-%Y') if complaint.created_at else '—' }}
           {% if complaint.feedback_due_at and complaint.feedback_open %}
-           · <span style="color:#d97706">Feedback due {{ complaint.feedback_due_at.strftime('%d %b') }}</span>
+           · <span style="color:#d97706">Feedback due {{ complaint.feedback_due_at.strftime('%d-%m-%Y') }}</span>
           {% endif %}
         </p>
 
@@ -998,7 +998,7 @@
             <p style="margin:3px 0 0;color:#374151;font-size:12px;padding-left:14px">{{ update.note }}</p>
             {% endif %}
             <span style="color:#A1A1AA;font-size:11px;padding-left:14px">
-              {{ update.created_at.strftime('%d %b %Y, %H:%M') if update.created_at else '' }}
+              {{ update.created_at.strftime('%d-%m-%Y, %H:%M') if update.created_at else '' }}
             </span>
           </div>
           {% endfor %}

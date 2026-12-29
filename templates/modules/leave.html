@@ -12,7 +12,7 @@
   {% endfor %}
 {% endwith %}
 
-<div class="stats-grid">
+<div class="stats-grid leave-balance-grid">
   {% for b in balances %}
   <div class="stat-card">
     <div class="stat-top">
@@ -38,16 +38,24 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="lvFrom">From date</label>
-          <input id="lvFrom" type="date" name="from_date" required>
+          <label for="lvFrom">From date (DD-MM-YYYY)</label>
+          <input id="lvFrom" type="text" name="from_date" placeholder="29-12-2026" pattern="\d{2}-\d{2}-\d{4}" required>
         </div>
         <div class="form-group">
-          <label for="lvTo">To date <span class="muted">(optional for 1-day)</span></label>
-          <input id="lvTo" type="date" name="to_date">
+          <label for="lvTo">To date (DD-MM-YYYY) <span class="muted">(optional for 1 day)</span></label>
+          <input id="lvTo" type="text" name="to_date" placeholder="29-12-2026" pattern="\d{2}-\d{2}-\d{4}">
         </div>
         <div class="form-group">
-          <label for="lvDur">Duration / Time (for short permission)</label>
-          <input id="lvDur" name="duration_note" placeholder="e.g. 2 hours (10:00 AM - 12:00 PM)" maxlength="60">
+          <label for="lvStart">Start time <span class="muted">(optional)</span></label>
+          <input id="lvStart" type="time" name="start_time">
+        </div>
+        <div class="form-group">
+          <label for="lvEnd">End time <span class="muted">(optional)</span></label>
+          <input id="lvEnd" type="time" name="end_time">
+        </div>
+        <div class="form-group">
+          <label for="lvDur">Duration note</label>
+          <input id="lvDur" name="duration_note" placeholder="e.g. 2 hours or Full day" maxlength="60">
         </div>
         {% if faculty_list %}
         <div class="form-group">
@@ -88,7 +96,7 @@
           <td><strong>{{ p.applicant }}</strong><br><small class="muted">{{ p.role }}</small></td>
           <td>{{ p.department }}</td>
           <td><span class="status-badge">{{ p.type_label }}</span></td>
-          <td class="tabular mono" style="font-size:12px">{{ p.from_date }} → {{ p.to_date }}{% if p.duration %}<br>{{ p.duration }}{% endif %}</td>
+          <td class="tabular mono" style="font-size:12px">{{ p.from_date|display_date }}{% if p.to_date != p.from_date %} → {{ p.to_date|display_date }}{% endif %}{% if p.duration %}<br>{{ p.duration }}{% endif %}</td>
           <td>{{ p.reason }}</td>
           <td>{{ p.substitute }}</td>
           <td>
@@ -124,7 +132,7 @@
           {% for h in my_history %}
           <tr>
             <td><strong>{{ h.type_label }}</strong>{% if h.duration %}<br><small class="muted">{{ h.duration }}</small>{% endif %}</td>
-            <td class="tabular mono" style="font-size:12px">{{ h.from_date }} → {{ h.to_date }}</td>
+            <td class="tabular mono" style="font-size:12px">{{ h.from_date|display_date }}{% if h.to_date != h.from_date %} → {{ h.to_date|display_date }}{% endif %}</td>
             <td>
               <span class="status-badge {% if h.status == 'approved' %}status-approved{% elif h.status == 'rejected' %}status-rejected{% else %}status-pending{% endif %}">
                 {{ h.status|capitalize }}
@@ -142,17 +150,19 @@
   </section>
 
   <section class="management-card" style="margin-bottom:0">
-    <div class="section-heading"><h2>Leave calendar</h2></div>
+    <div class="section-heading">
+      <h2>{% if calendar_scope == 'department' %}Department leave calendar{% elif calendar_scope == 'campus' %}Campus leave calendar{% else %}My leave calendar{% endif %}</h2>
+    </div>
     {% for c in leave_cal %}
     <div class="activity-item">
       <span class="timeline-dot"></span>
       <div>
         <strong>{{ c.applicant }} · {{ c.type_label }}</strong>
-        <small>{{ c.from_date }} to {{ c.to_date }} · {{ c.department }}</small>
+        <small>{{ c.from_date|display_date }}{% if c.to_date != c.from_date %} to {{ c.to_date|display_date }}{% endif %} · {{ c.department }}</small>
       </div>
     </div>
     {% else %}
-    <div class="empty-state">No approved leaves on the calendar.</div>
+    <div class="empty-state">No approved leaves are available in this calendar view.</div>
     {% endfor %}
   </section>
 </div>

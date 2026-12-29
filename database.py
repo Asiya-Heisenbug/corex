@@ -8,7 +8,14 @@ from config import Config
 if not Config.MONGO_URI:
     raise RuntimeError("MONGO_URI is missing. Add it to your local .env file.")
 
-client = MongoClient(Config.MONGO_URI, serverSelectionTimeoutMS=10000)
+client = MongoClient(
+    Config.MONGO_URI,
+    serverSelectionTimeoutMS=30000,
+    connectTimeoutMS=20000,
+    socketTimeoutMS=30000,
+    retryWrites=True,
+    retryReads=True,
+)
 db = client[Config.DB_NAME or "corex_db"]
 
 users = db["users"]
@@ -44,6 +51,7 @@ leave_requests = db["leave_requests"]
 attendance_sessions = db["attendance_sessions"]
 attendance_records = db["attendance_records"]
 attendance_corrections = db["attendance_corrections"]
+attendance_assignments = db["attendance_assignments"]
 campuses = db["campuses"]
 
 def to_oid(value):

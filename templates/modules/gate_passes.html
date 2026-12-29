@@ -128,7 +128,7 @@
           </label>
           <label>Departure date
             <div class="gp-date-control">
-              <input id="departure-date" name="departure_date" type="text" inputmode="numeric" placeholder="DD/MM/YYYY (e.g. 13/12/2026)" pattern="\d{1,2}/\d{1,2}/\d{4}" value="{{ form_defaults.departure_date }}" required>
+              <input id="departure-date" name="departure_date" type="text" inputmode="numeric" placeholder="DD-MM-YYYY (e.g. 13-12-2026)" pattern="\d{1,2}-\d{1,2}-\d{4}" value="{{ form_defaults.departure_date }}" required>
               <span class="gp-date-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
               <input class="gp-date-picker" type="date" aria-label="Choose departure date" data-date-picker-for="departure-date">
             </div>
@@ -136,7 +136,7 @@
           <label>Departure time<input id="departure-time" name="departure_time" type="time" value="{{ form_defaults.departure_time }}" required></label>
           <label>Return date
             <div class="gp-date-control">
-              <input id="return-date" name="return_date" type="text" inputmode="numeric" placeholder="DD/MM/YYYY (e.g. 13/12/2026)" pattern="\d{1,2}/\d{1,2}/\d{4}" value="{{ form_defaults.return_date }}" required>
+              <input id="return-date" name="return_date" type="text" inputmode="numeric" placeholder="DD-MM-YYYY (e.g. 13-12-2026)" pattern="\d{1,2}-\d{1,2}-\d{4}" value="{{ form_defaults.return_date }}" required>
               <span class="gp-date-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg></span>
               <input class="gp-date-picker" type="date" aria-label="Choose return date" data-date-picker-for="return-date">
             </div>

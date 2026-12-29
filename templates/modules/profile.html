@@ -61,7 +61,7 @@
 
         <div class="form-group full-width">
           <label>Notification preferences</label>
-          <div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:4px">
+          <div class="profile-preference-options">
             <label style="font-weight:500"><input type="checkbox" name="pref_events" value="1" {% if prefs.get('events') %}checked{% endif %}> Event updates</label>
             <label style="font-weight:500"><input type="checkbox" name="pref_announcements" value="1" {% if prefs.get('announcements') %}checked{% endif %}> Announcements</label>
             <label style="font-weight:500"><input type="checkbox" name="pref_deadlines" value="1" {% if prefs.get('deadlines') %}checked{% endif %}> Deadlines</label>
@@ -71,7 +71,7 @@
 
         <div class="form-group full-width">
           <label>Privacy settings</label>
-          <div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:4px">
+          <div class="profile-preference-options">
             <label style="font-weight:500"><input type="checkbox" name="priv_directory" value="1" {% if privacy.get('show_in_directory') %}checked{% endif %}> Show profile in campus directory</label>
             <label style="font-weight:500"><input type="checkbox" name="priv_email" value="1" {% if privacy.get('show_email') %}checked{% endif %}> Show email to peers</label>
             <label style="font-weight:500"><input type="checkbox" name="priv_attendance" value="1" {% if privacy.get('show_attendance') %}checked{% endif %}> Show event participation</label>

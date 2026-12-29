@@ -3,9 +3,9 @@ from datetime import datetime, timezone
 from argon2 import PasswordHasher
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from pymongo.errors import DuplicateKeyError, WriteError
-from database import departments, users, to_oid
+from database import client, departments, users, to_oid
 from services.audit import log_action
-from services.permissions import SUPER_ADMIN, STUDENT, roles_required
+from services.permissions import FACULTY_STAFF, HOD, SUPER_ADMIN, STUDENT, roles_required
 from services.temp_passwords import store_temp_password, take_temp_password
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
@@ -144,7 +144,14 @@ def create_user():
     log_action(g.current_user["_id"], "create_user", "users", "users", result.inserted_id, {"role": role})
 
     if not typed:
-        store_temp_password(result.inserted_id, email, password)
+        store_temp_password(
+            result.inserted_id,
+            email,
+            password,
+            g.current_user,
+            target_role=role,
+            target_department_id=department_id,
+        )
         return redirect(url_for("users.show_temp_password"))
 
     flash("User created.")
@@ -152,9 +159,9 @@ def create_user():
 
 
 @users_bp.route("/temp-password", methods=["GET"])
-@roles_required(SUPER_ADMIN)
+@roles_required(SUPER_ADMIN, HOD)
 def show_temp_password():
-    issued = take_temp_password()
+    issued = take_temp_password(g.current_user)
     if issued is None:
         flash("No temporary password is waiting to be shown. Create or reset the user again.")
         return redirect(url_for("users.list_users"))
@@ -220,10 +227,102 @@ def reset_password(user_id):
         abort(404)
 
     password = _temp_password()
-    users.update_one(
-        {"_id": oid},
-        {"$set": {"password_hash": _hash(password), "updated_at": _utcnow()}},
-    )
+    issuer = g.current_user
+    with client.start_session() as mongo_session:
+        def reset_in_transaction(session):
+            result = users.update_one(
+                {"_id": oid},
+                {"$set": {
+                    "password_hash": _hash(password),
+                    "password_changed_at": _utcnow(),
+                    "updated_at": _utcnow(),
+                }},
+                session=session,
+            )
+            if result.matched_count != 1:
+                return False
+            store_temp_password(
+                oid,
+                target["email"],
+                password,
+                issuer,
+                target_role=target.get("role"),
+                target_department_id=target.get("department_id"),
+                mongo_session=session,
+            )
+            return True
+
+        if not mongo_session.with_transaction(reset_in_transaction):
+            abort(404)
     log_action(g.current_user["_id"], "reset_password", "users", "users", oid)
-    store_temp_password(oid, target["email"], password)
+    return redirect(url_for("users.show_temp_password"))
+
+
+@users_bp.route("/faculty-password-reset", methods=["GET"])
+@roles_required(HOD)
+def faculty_password_reset():
+    department_id = g.current_user.get("department_id")
+    if not department_id:
+        abort(403)
+    faculty = list(users.find(
+        {
+            "role": FACULTY_STAFF,
+            "department_id": department_id,
+            "is_active": True,
+        },
+        {"name": 1, "email": 1},
+    ).sort("name", 1))
+    return render_template("modules/faculty_password_reset.html", faculty=faculty)
+
+
+@users_bp.route("/faculty-password-reset/<faculty_id>", methods=["POST"])
+@roles_required(HOD)
+def reset_faculty_password(faculty_id):
+    department_id = g.current_user.get("department_id")
+    if not department_id:
+        abort(403)
+    try:
+        faculty_oid = to_oid(faculty_id)
+    except ValueError:
+        abort(404)
+    target_query = {
+        "_id": faculty_oid,
+        "role": FACULTY_STAFF,
+        "department_id": department_id,
+        "is_active": True,
+    }
+    target = users.find_one(target_query, {"email": 1})
+    if not target:
+        abort(404)
+
+    issuer = g.current_user
+    password = _temp_password()
+    now = _utcnow()
+    with client.start_session() as mongo_session:
+        def reset_in_transaction(session):
+            result = users.update_one(
+                target_query,
+                {"$set": {
+                    "password_hash": _hash(password),
+                    "password_changed_at": now,
+                    "updated_at": now,
+                }},
+                session=session,
+            )
+            if result.matched_count != 1:
+                return False
+            store_temp_password(
+                faculty_oid,
+                target["email"],
+                password,
+                issuer,
+                target_role=FACULTY_STAFF,
+                target_department_id=department_id,
+                mongo_session=session,
+            )
+            return True
+
+        if not mongo_session.with_transaction(reset_in_transaction):
+            abort(404)
+    log_action(issuer["_id"], "reset_faculty_password", "users", "users", faculty_oid)
     return redirect(url_for("users.show_temp_password"))

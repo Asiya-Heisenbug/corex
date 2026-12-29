@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta, timezone
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 import secrets
 from flask import Flask, abort, g, redirect, render_template, request, send_from_directory, session, url_for
@@ -31,6 +32,7 @@ from modules.calendar.routes import calendar_bp
 from modules.reports.routes import reports_bp
 from modules.leave.routes import leave_bp
 from modules.attendance.routes import attendance_bp
+from modules.connect.routes import connect_bp
 
 IST = ZoneInfo(Config.CAMPUS_TIMEZONE)
 LATECOMER_EP = "latecomers.list_latecomers"
@@ -62,6 +64,29 @@ def _csrf_token():
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_urlsafe(32)
     return session["csrf_token"]
+
+
+def _csrf_request_is_valid():
+    expected = session.get("csrf_token")
+    supplied = (
+        request.form.get("csrf_token")
+        or request.headers.get("X-CSRFToken")
+        or request.headers.get("X-CSRF-Token")
+    )
+    if supplied is not None:
+        return bool(expected) and secrets.compare_digest(expected, supplied)
+
+    source = request.headers.get("Origin") or request.headers.get("Referer")
+    if not source:
+        return False
+    try:
+        parsed = urlsplit(source)
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == request.scheme
+        and parsed.netloc.casefold() == request.host.casefold()
+    )
 
 
 def _dashboard_context(user, endpoints):
@@ -183,7 +208,7 @@ def _dashboard_context(user, endpoints):
     activity = [
         {
             "text": a["action"].replace("_", " ").capitalize(),
-            "time": _to_campus(a["created_at"]).strftime("%d %b, %I:%M %p"),
+            "time": _to_campus(a["created_at"]).strftime("%d-%m-%Y, %I:%M %p"),
         }
         for a in audit_logs.find({"actor_id": user["_id"]}).sort("created_at", -1).limit(5)
     ]
@@ -204,7 +229,7 @@ def _dashboard_context(user, endpoints):
                 continue
             registered_list.append({
                 "title": ev["title"],
-                "when": _to_campus(ev["start_at"]).strftime("%d %b · %I:%M %p"),
+                "when": _to_campus(ev["start_at"]).strftime("%d-%m-%Y · %I:%M %p"),
                 "venue": ev.get("venue_code", "-"),
                 "status": "Attended" if ev["_id"] in att_events_map else ev.get("status", "approved").capitalize(),
                 "url": url_for("events.event_detail", event_id=str(ev["_id"])),
@@ -217,7 +242,7 @@ def _dashboard_context(user, endpoints):
                 continue
             history_list.append({
                 "title": ev["title"],
-                "when": _to_campus(ev["start_at"]).strftime("%d %b %Y"),
+                "when": _to_campus(ev["start_at"]).strftime("%d-%m-%Y"),
                 "cert_ready": bool(ev.get("certificates_enabled")),
                 "url": url_for("events.event_detail", event_id=str(ev["_id"])),
             })
@@ -226,8 +251,8 @@ def _dashboard_context(user, endpoints):
             {
                 "title": p.get("title", ""),
                 "author": p.get("author_name", "Campus"),
-                "when": _to_campus(p["created_at"]).strftime("%d %b"),
-                "url": url_for("connect_placeholder"),
+                "when": _to_campus(p["created_at"]).strftime("%d-%m"),
+                "url": url_for("connect.feed"),
             }
             for p in connect_posts.find({"status": "active", "channel": "announcements"}).sort([("is_pinned", -1), ("created_at", -1)]).limit(4)
         ]
@@ -235,14 +260,14 @@ def _dashboard_context(user, endpoints):
         saved_docs = list(saved_posts.find({"user_id": user["_id"]}).sort("saved_at", -1).limit(4))
         saved_ids = [s["post_id"] for s in saved_docs]
         saved_list = [
-            {"title": p.get("title", ""), "channel": p.get("channel", "campus").title(), "url": url_for("connect_placeholder")}
+            {"title": p.get("title", ""), "channel": p.get("channel", "campus").title(), "url": url_for("connect.feed")}
             for p in connect_posts.find({"_id": {"$in": saved_ids}, "status": "active"})
         ] if saved_ids else []
 
         deadlines = [
             {
                 "title": d["title"],
-                "when": _to_campus(d["start_at"]).strftime("%d %b %Y"),
+                "when": _to_campus(d["start_at"]).strftime("%d-%m-%Y"),
                 "category": d.get("category", "deadline").title(),
             }
             for d in academic_calendar.find({"start_at": {"$gte": now}}).sort("start_at", 1).limit(5)
@@ -263,7 +288,7 @@ def _dashboard_context(user, endpoints):
             {
                 "title": e["title"],
                 "organizer": e.get("organizer_name", "-"),
-                "when": _to_campus(e["start_at"]).strftime("%d %b · %I:%M %p"),
+                "when": _to_campus(e["start_at"]).strftime("%d-%m-%Y · %I:%M %p"),
                 "url": url_for("events.event_detail", event_id=str(e["_id"])),
             }
             for e in events.find({"status": "pending"}).sort("start_at", 1).limit(5)
@@ -272,7 +297,7 @@ def _dashboard_context(user, endpoints):
             {
                 "action": a.get("action", "").replace("_", " ").capitalize(),
                 "module": a.get("module", "system"),
-                "when": _to_campus(a["created_at"]).strftime("%d %b, %I:%M %p"),
+                "when": _to_campus(a["created_at"]).strftime("%d-%m-%Y, %I:%M %p"),
             }
             for a in audit_logs.find({}).sort("created_at", -1).limit(6)
         ]
@@ -297,28 +322,17 @@ def _dashboard_context(user, endpoints):
     }
 
 
-def _public_calendar():
-    now = datetime.now(timezone.utc)
-    rows = (
-        events.find({"status": "approved", "end_at": {"$gt": now}}, {"title": 1, "start_at": 1, "venue_code": 1})
-        .sort("start_at", 1)
-        .limit(6)
-    )
-    return [
-        {
-            "title": e["title"],
-            "date": _to_campus(e["start_at"]).strftime("%d %b %Y"),
-            "time": _to_campus(e["start_at"]).strftime("%I:%M %p"),
-            "venue": e.get("venue_code", "-"),
-        }
-        for e in rows
-    ]
-
-
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    @app.before_request
+    def protect_state_changes():
+        if request.method in ("GET", "HEAD", "OPTIONS", "TRACE"):
+            return None
+        if not _csrf_request_is_valid():
+            abort(400, description="CSRF validation failed.")
 
     @app.before_request
     def guard_student_latecomer_pages():
@@ -351,17 +365,31 @@ def create_app():
 
     @app.template_filter("local_date")
     def local_date(value):
-        return _to_campus(value).strftime("%d %b %Y") if value else ""
+        return _to_campus(value).strftime("%d-%m-%Y") if value else ""
 
     @app.template_filter("local_time")
     def local_time(value):
         return _to_campus(value).strftime("%I:%M %p") if value else ""
 
+    @app.template_filter("display_date")
+    def display_date(value):
+        if not value:
+            return ""
+        if isinstance(value, str):
+            for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%m-%d-%Y", "%d %b %Y"):
+                try:
+                    return datetime.strptime(value, fmt).strftime("%d-%m-%Y")
+                except ValueError:
+                    continue
+            return value
+        if getattr(value, "tzinfo", None) is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return _to_campus(value).strftime("%d-%m-%Y")
+
     @app.route("/")
     def index():
         return render_template(
             "landing.html",
-            calendar=_public_calendar(),
             logged_in=get_current_user() is not None,
         )
 
@@ -390,11 +418,7 @@ def create_app():
     app.register_blueprint(reports_bp)
     app.register_blueprint(leave_bp)
     app.register_blueprint(attendance_bp)
-
-    @app.route("/connect/")
-    @login_required
-    def connect_placeholder():
-        return render_template("coming_soon.html", title="Campus Connect")
+    app.register_blueprint(connect_bp)
 
     @app.route("/go/latecomers")
     @login_required

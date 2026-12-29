@@ -15,13 +15,16 @@ MODULE_LABELS = {
     "hall_booking": "Hall Booking",
     "latecomers": "Latecomers",
     "system": "System",
+    "leave": "Leave & Permission",
+    "attendance": "Attendance",
+    "volunteer": "Volunteer Requests",
 }
 
 
 def _fmt(value):
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(IST).strftime("%d/%m/%Y %I:%M %p")
+    return value.astimezone(IST).strftime("%d-%m-%Y %I:%M %p")
 
 
 @notifications_bp.route("/", methods=["GET"])
@@ -65,7 +68,7 @@ def list_notifications():
     )
 
 
-@notifications_bp.route("/<notification_id>/open", methods=["GET"])
+@notifications_bp.route("/<notification_id>/open", methods=["POST"])
 @login_required
 def open_notification(notification_id):
     user = g.current_user
