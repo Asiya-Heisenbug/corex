@@ -94,14 +94,7 @@
                     {% if unread_count %}<span class="count-badge">{{ unread_count }}</span>{% endif %}
                 </a>
 
-                {% if g.current_user.get('role') in ('faculty_staff', 'hod', 'campus_admin', 'super_admin') %}
-                <a href="{{ url_for('faculty_profile.index') }}" class="user-chip" style="text-decoration:none" title="Profile & Settings">
-                    <span class="avatar">{{ (g.current_user.get('name') or g.current_user.get('email') or 'U')[0]|upper }}</span>
-                    <span>{{ g.current_user.get('name') or g.current_user.get('email') }}</span>
-                    <small>{{ g.current_user.get('role')|replace('_', ' ')|title }}</small>
-                </a>
-                {% else %}
-                <span class="user-chip">
+                <a href="{{ url_for('profile.settings') }}" class="user-chip" style="text-decoration:none" title="Profile & Settings">
                     {% if g.current_user.get('avatar_url') %}
                     <img class="avatar" src="{{ g.current_user.get('avatar_url') }}" alt="{{ g.current_user.get('name') or 'Profile photo' }}">
                     {% else %}
@@ -109,8 +102,7 @@
                     {% endif %}
                     <span>{{ g.current_user.get('name') or g.current_user.get('email') }}</span>
                     <small>{{ g.current_user.get('role')|replace('_', ' ')|title }}</small>
-                </span>
-                {% endif %}
+                </a>
 
                 <form method="post" action="{{ url_for('auth.logout') }}">
                     <button class="secondary-button" type="submit">Log out</button>

@@ -41,16 +41,54 @@ def index():
     user = g.current_user
     now_ist = _today_ist()
     today_str = now_ist.strftime("%Y-%m-%d")
+    is_manager = user["role"] in (HOD, CAMPUS_ADMIN, SUPER_ADMIN)
+    faculty_options = []
+    if is_manager:
+        faculty_query = {"role": FACULTY_STAFF, "is_active": True}
+        if user["role"] == HOD:
+            if user.get("department_id"):
+                faculty_query["department_id"] = user["department_id"]
+            else:
+                faculty_query["_id"] = None
+        faculty_options = list(users.find(
+            faculty_query,
+            {"name": 1, "email": 1, "department_id": 1},
+        ).sort("name", 1))
+    selected_faculty = user
+    requested_faculty_id = request.args.get("faculty_id", "").strip()
+    if is_manager and faculty_options:
+        if requested_faculty_id:
+            try:
+                selected_oid = to_oid(requested_faculty_id)
+            except ValueError:
+                abort(400)
+            selected_faculty = next(
+                (person for person in faculty_options if person["_id"] == selected_oid),
+                None,
+            )
+            if not selected_faculty:
+                abort(403)
+        else:
+            selected_faculty = faculty_options[0]
+    elif requested_faculty_id and is_manager:
+        abort(403)
+    elif is_manager:
+        selected_faculty = {"_id": None, "name": "No faculty available"}
+
     ym = request.args.get("month") or now_ist.strftime("%Y-%m")
     year, month, first_wd, num_days = _month_bounds(ym)
     ym_norm = f"{year:04d}-{month:02d}"
 
-    today_rec = faculty_attendance.find_one({"user_id": user["_id"], "date_str": today_str})
+    attendance_query = {"user_id": selected_faculty["_id"]}
+    if selected_faculty.get("department_id"):
+        attendance_query["department_id"] = selected_faculty["department_id"]
+    has_selected_faculty = selected_faculty["_id"] is not None
+    today_rec = faculty_attendance.find_one({**attendance_query, "date_str": today_str}) if has_selected_faculty else None
 
     month_recs = list(faculty_attendance.find({
-        "user_id": user["_id"],
+        **attendance_query,
         "date_str": {"$regex": f"^{ym_norm}-"},
-    }))
+    })) if has_selected_faculty else []
     rec_by_day = {r["date_str"]: r for r in month_recs}
 
     cells = [None] * first_wd
@@ -76,10 +114,13 @@ def index():
 
     # HOD / Admin department presence board
     team_board = []
-    if user["role"] in (HOD, CAMPUS_ADMIN, SUPER_ADMIN):
-        team_q = {"role": {"$in": [FACULTY_STAFF, HOD]}, "is_active": True}
-        if user["role"] == HOD and user.get("department_id"):
-            team_q["department_id"] = user["department_id"]
+    if is_manager:
+        team_q = {"role": FACULTY_STAFF, "is_active": True}
+        if user["role"] == HOD:
+            if user.get("department_id"):
+                team_q["department_id"] = user["department_id"]
+            else:
+                team_q["_id"] = None
         dept_map = {d["_id"]: d["name"] for d in departments.find({}, {"name": 1})}
         staff_list = list(users.find(team_q, {"name": 1, "email": 1, "role": 1, "department_id": 1}).sort("name", 1).limit(120))
         today_all = {r["user_id"]: r for r in faculty_attendance.find({"date_str": today_str})}
@@ -106,6 +147,10 @@ def index():
         counts=counts,
         pct=pct,
         team_board=team_board,
+        is_manager=is_manager,
+        faculty_options=faculty_options,
+        selected_faculty=selected_faculty,
+        can_self_attend=user["role"] == FACULTY_STAFF and selected_faculty["_id"] == user["_id"],
     )
 
 
@@ -167,16 +212,29 @@ def checkout():
 @roles_required(HOD, CAMPUS_ADMIN, SUPER_ADMIN)
 def team_mark():
     user = g.current_user
-    target_id = to_oid(request.form.get("user_id"))
+    try:
+        target_id = to_oid(request.form.get("user_id"))
+    except ValueError:
+        abort(404)
+    target_query = {"_id": target_id, "role": FACULTY_STAFF, "is_active": True}
+    if user["role"] == HOD:
+        department_id = user.get("department_id")
+        if not department_id:
+            abort(403)
+        target_query["department_id"] = department_id
+    target = users.find_one(target_query, {"_id": 1, "department_id": 1})
+    if not target:
+        abort(403)
     status = request.form.get("status", "present")
     if status not in ("present", "late", "on_duty", "on_leave", "absent"):
-        status = "present"
+        abort(400)
     today_str = _today_ist().strftime("%Y-%m-%d")
     now_utc = datetime.now(timezone.utc)
     faculty_attendance.update_one(
         {"user_id": target_id, "date_str": today_str},
         {"$set": {
             "user_id": target_id,
+            "department_id": target.get("department_id"),
             "date_str": today_str,
             "status": status,
             "mode": "hod_marked",
@@ -195,9 +253,12 @@ def team_mark():
 def export_csv():
     user = g.current_user
     ym = request.args.get("month") or _today_ist().strftime("%Y-%m")
-    team_q = {"role": {"$in": [FACULTY_STAFF, HOD]}, "is_active": True}
-    if user["role"] == HOD and user.get("department_id"):
-        team_q["department_id"] = user["department_id"]
+    team_q = {"role": FACULTY_STAFF, "is_active": True}
+    if user["role"] == HOD:
+        if not user.get("department_id"):
+            team_q["_id"] = None
+        else:
+            team_q["department_id"] = user["department_id"]
     staff_map = {u["_id"]: u for u in users.find(team_q, {"name": 1, "email": 1})}
     recs = list(faculty_attendance.find({
         "user_id": {"$in": list(staff_map.keys())},

@@ -6,10 +6,10 @@ from flask import Flask, abort, g, redirect, render_template, request, send_from
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from database import (
-    academic_calendar, attendance_records, audit_logs, campuses, complaints, connect_posts,
+    academic_calendar, attendance_records, audit_logs, campuses, complaints,
     campus_posts, departments, event_attendance, event_registrations, event_volunteers, events,
     faculty_attendance, faculty_leaves,
-    gate_passes, hall_bookings, latecomers, leave_requests, notifications, saved_posts, users,
+    gate_passes, hall_bookings, latecomers, leave_requests, notifications, users,
 )
 from services.navigation import menu_for
 from services.notifications import unread_count
@@ -30,7 +30,6 @@ from modules.complaints.routes import complaints_bp
 from modules.hall_booking.routes import hall_booking_bp
 from modules.campus_connect import services as campus_connect_services
 from modules.campus_connect.routes import campus_connect_bp
-from modules.faculty_profile.routes import faculty_profile_bp, get_faculty_profile_doc
 from modules.faculty_attendance.routes import faculty_attendance_bp
 from modules.faculty_leave.routes import faculty_leave_bp, compute_leave_balances
 from modules.profile.routes import profile_bp
@@ -38,7 +37,6 @@ from modules.calendar.routes import calendar_bp
 from modules.reports.routes import reports_bp
 from modules.leave.routes import leave_bp
 from modules.attendance.routes import attendance_bp
-from modules.connect.routes import connect_bp
 
 IST = ZoneInfo(Config.CAMPUS_TIMEZONE)
 LATECOMER_EP = "latecomers.list_latecomers"
@@ -137,32 +135,47 @@ def _dashboard_context(user, endpoints):
         }
 
     elif role in (FACULTY_STAFF, HOD):
-        scope = {"department_id": user["department_id"]} if role == HOD and user.get("department_id") else {}
+        scope = {"department_id": user["department_id"]} if user.get("department_id") else {"_id": None}
         today_str = today.strftime("%Y-%m-%d")
         today_att = faculty_attendance.find_one({"user_id": user["_id"], "date_str": today_str})
         pending_gp = list(gate_passes.find({"status": {"$regex": "^PENDING"}}).sort("created_at", -1).limit(5))
         stu_map = {u["_id"]: (u.get("name") or u.get("email")) for u in users.find({"_id": {"$in": [g["student_id"] for g in pending_gp if g.get("student_id")]}}, {"name": 1, "email": 1})} if pending_gp else {}
-        leave_bal = compute_leave_balances(user["_id"])
+        leave_bal = compute_leave_balances(user["_id"]) if role == FACULTY_STAFF else []
         handovers = faculty_leaves.count_documents({"substitute_id": user["_id"], "substitute_status": "pending", "status": {"$in": ["pending_hod", "pending_admin", "approved"]}})
-        pending_leaves_hod = faculty_leaves.count_documents({**scope, "status": "pending_hod", "user_id": {"$ne": user["_id"]}}) if role == HOD else 0
+        pending_leaves_hod = faculty_leaves.count_documents({
+            **scope,
+            "status": {"$in": ["pending_hod", "pending_admin"]},
+            "user_id": {"$ne": user["_id"]},
+        }) if role == HOD else 0
+        pending_student_leaves_hod = leave_requests.count_documents({
+            **scope,
+            "applicant_role": STUDENT,
+            "status": "pending",
+        }) if role == HOD else 0
         recent_cc = list(campus_posts.find({"status": "published"}).sort([("pinned", -1), ("created_at", -1)]).limit(4))
-        prof = get_faculty_profile_doc(user["_id"])
 
         stats.append({
             "label": "Today's attendance",
             "value": (today_att["status"].replace("_", " ").title() if today_att else "Not Checked In"),
         })
         stats.append({"label": "Pending gate passes", "value": gate_passes.count_documents({"status": {"$regex": "^PENDING"}})})
-        stats.append({"label": "Casual leave left", "value": next((b["remaining"] for b in leave_bal if b["code"] == "CL"), 12)})
+        if role == FACULTY_STAFF:
+            stats.append({"label": "Casual leave left", "value": next((b["remaining"] for b in leave_bal if b["code"] == "CL"), 12)})
+        else:
+            stats.append({"label": "Pending student leave requests", "value": pending_student_leaves_hod})
+            stats.append({"label": "Pending faculty leave requests", "value": pending_leaves_hod})
         stats.append({
             "label": "Room bookings today",
             "value": hall_bookings.count_documents({"status": {"$ne": "cancelled"}, "start_at": {"$gte": day_start, "$lt": day_end}}),
         })
         role_meta = {
             "headline": "Faculty operations & daily command center.",
-            "subtitle": "Check in, manage class attendance, review gate passes & leaves, and stay synced.",
+            "subtitle": "Check in, manage class attendance, review requests, and stay synced.",
             "primary_cta": {"label": "Faculty attendance", "url": url_for("faculty_attendance.index")},
-            "secondary_cta": {"label": "Apply leave", "url": url_for("faculty_leave.index")},
+            "secondary_cta": {
+                "label": "Leave Management Centre" if role == HOD else "My Faculty Leave",
+                "url": url_for("faculty_leave.index"),
+            },
         }
         faculty_hub = {
             "today_str": today_str,
@@ -170,11 +183,11 @@ def _dashboard_context(user, endpoints):
             "checked_out": bool(today_att and today_att.get("check_out_at")),
             "att_status": today_att["status"].replace("_", " ").title() if today_att else "Not Marked",
             "in_time": _to_campus(today_att["check_in_at"]).strftime("%I:%M %p") if today_att and today_att.get("check_in_at") else "",
-            "availability": prof["availability_status"].replace("_", " ").title(),
-            "cabin": prof["cabin_room"] or "Not set",
             "balances": leave_bal[:4],
+            "is_hod": role == HOD,
             "handovers": handovers,
             "pending_leaves_hod": pending_leaves_hod,
+            "pending_student_leaves_hod": pending_student_leaves_hod,
             "pending_gate_passes": [
                 {
                     "id": str(gp["_id"]),
@@ -298,10 +311,24 @@ def _dashboard_context(user, endpoints):
 
         reg_docs = list(event_registrations.find({"user_id": user["_id"]}).sort("created_at", -1).limit(8))
         reg_event_ids = [r["event_id"] for r in reg_docs]
-        reg_events_map = {e["_id"]: e for e in events.find({"_id": {"$in": reg_event_ids}})} if reg_event_ids else {}
+        reg_events_map = {
+            e["_id"]: e
+            for e in events.find({"_id": {"$in": reg_event_ids}, "status": "approved"})
+        } if reg_event_ids else {}
         att_docs = list(event_attendance.find({"user_id": user["_id"]}).sort("marked_at", -1).limit(8))
         att_event_ids = [a["event_id"] for a in att_docs]
         att_events_map = {e["_id"]: e for e in events.find({"_id": {"$in": att_event_ids}})} if att_event_ids else {}
+        registered_ids = {
+            record["event_id"]
+            for record in event_registrations.find({"user_id": user["_id"]}, {"event_id": 1})
+        }
+        volunteered_ids = {
+            record["event_id"]
+            for record in event_volunteers.find(
+                {"user_id": user["_id"], "status": "accepted"},
+                {"event_id": 1},
+            )
+        }
 
         registered_list = []
         for r in reg_docs:
@@ -312,7 +339,7 @@ def _dashboard_context(user, endpoints):
                 "title": ev["title"],
                 "when": _to_campus(ev["start_at"]).strftime("%d-%m-%Y · %I:%M %p"),
                 "venue": ev.get("venue_code", "-"),
-                "status": "Attended" if ev["_id"] in att_events_map else ev.get("status", "approved").capitalize(),
+                "status": "Volunteered" if ev["_id"] in volunteered_ids else "Registered",
                 "url": url_for("events.event_detail", event_id=str(ev["_id"])),
             })
 
@@ -328,22 +355,24 @@ def _dashboard_context(user, endpoints):
                 "url": url_for("events.event_detail", event_id=str(ev["_id"])),
             })
 
-        announcements = [
+        available_events = [
             {
-                "title": p.get("title", ""),
-                "author": p.get("author_name", "Campus"),
-                "when": _to_campus(p["created_at"]).strftime("%d-%m"),
-                "url": url_for("connect.feed"),
+                "title": event["title"],
+                "day": _to_campus(event["start_at"]).strftime("%d"),
+                "month": _to_campus(event["start_at"]).strftime("%b").upper(),
+                "where": f"{event.get('venue_code', '-')} · {_to_campus(event['start_at']).strftime('%I:%M %p')}",
+                "status": (
+                    "Volunteered" if event["_id"] in volunteered_ids
+                    else "Registered" if event["_id"] in registered_ids
+                    else "Approved"
+                ),
+                "url": url_for("events.event_detail", event_id=str(event["_id"])),
             }
-            for p in connect_posts.find({"status": "active", "channel": "announcements"}).sort([("is_pinned", -1), ("created_at", -1)]).limit(4)
+            for event in events.find({
+                "status": "approved",
+                "end_at": {"$gt": now},
+            }).sort("start_at", 1)
         ]
-
-        saved_docs = list(saved_posts.find({"user_id": user["_id"]}).sort("saved_at", -1).limit(4))
-        saved_ids = [s["post_id"] for s in saved_docs]
-        saved_list = [
-            {"title": p.get("title", ""), "channel": p.get("channel", "campus").title(), "url": url_for("connect.feed")}
-            for p in connect_posts.find({"_id": {"$in": saved_ids}, "status": "active"})
-        ] if saved_ids else []
 
         deadlines = [
             {
@@ -357,8 +386,7 @@ def _dashboard_context(user, endpoints):
         student_panel = {
             "registered": registered_list,
             "history": history_list,
-            "announcements": announcements,
-            "saved": saved_list,
+            "available_events": available_events,
             "deadlines": deadlines,
             "campus_connect_enabled": campus_perms.get("view_feed", False),
             "campus_connect_highlights": campus_connect_highlights,
@@ -366,7 +394,7 @@ def _dashboard_context(user, endpoints):
 
     admin_panel = None
     if role in (CAMPUS_ADMIN, SUPER_ADMIN):
-        pending_leaves = leave_requests.count_documents({"status": "pending"})
+        pending_leaves = leave_requests.count_documents({"status": "pending", "applicant_role": STUDENT})
         pending_events_list = [
             {
                 "title": e["title"],
@@ -498,7 +526,6 @@ def create_app():
     app.register_blueprint(complaints_bp)
     app.register_blueprint(hall_booking_bp)
     app.register_blueprint(campus_connect_bp)
-    app.register_blueprint(faculty_profile_bp)
     app.register_blueprint(faculty_attendance_bp)
     app.register_blueprint(faculty_leave_bp)
     app.register_blueprint(profile_bp)
@@ -506,7 +533,6 @@ def create_app():
     app.register_blueprint(reports_bp)
     app.register_blueprint(leave_bp)
     app.register_blueprint(attendance_bp)
-    app.register_blueprint(connect_bp)
 
     @app.route("/go/latecomers")
     @login_required

@@ -36,10 +36,9 @@
     <section class="fh-card">
         <div class="fh-card-head">
             <div>
-                <h3>Faculty Daily Command Center · {{ faculty_hub.today_str }}</h3>
+                <h3>{% if faculty_hub.is_hod %}HOD Department Command Center{% else %}Faculty Daily Command Center{% endif %} · {{ faculty_hub.today_str }}</h3>
                 <p class="fh-sub">
                     Status: <strong>{{ faculty_hub.att_status }}</strong>{% if faculty_hub.in_time %} ({{ faculty_hub.in_time }}){% endif %}
-                    · Availability: <strong>{{ faculty_hub.availability }}</strong> · Cabin: <strong>{{ faculty_hub.cabin }}</strong>
                 </p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -52,11 +51,17 @@
                     <button type="submit" class="fh-btn gold sm">Check Out</button>
                 </form>
                 {% endif %}
-                <a class="fh-btn ghost sm" href="{{ url_for('faculty_leave.index') }}">Apply Leave</a>
-                <a class="fh-btn ghost sm" href="{{ url_for('faculty_profile.index') }}">Profile &amp; Settings</a>
+                {% if faculty_hub.is_hod %}
+                <a class="fh-btn ghost sm" href="{{ url_for('faculty_leave.index', view='faculty') }}">Leave Management Centre</a>
+                {% else %}
+                <a class="fh-btn ghost sm" href="{{ url_for('faculty_leave.index') }}">My Faculty Leave</a>
+                <a class="fh-btn ghost sm" href="{{ url_for('leave.index') }}">Student Leave Management</a>
+                {% endif %}
+                <a class="fh-btn ghost sm" href="{{ url_for('profile.settings') }}">Profile &amp; Settings</a>
             </div>
         </div>
 
+        {% if faculty_hub.balances %}
         <div class="fh-grid-4" style="margin-bottom:14px">
             {% for b in faculty_hub.balances %}
             <div class="fh-kpi">
@@ -66,6 +71,7 @@
             </div>
             {% endfor %}
         </div>
+        {% endif %}
 
         <div class="fh-grid-2">
             <div>
@@ -92,6 +98,15 @@
                         <span class="fh-badge warn">HOD Queue</span>
                     </a>
                     {% endif %}
+                    {% if faculty_hub.is_hod and faculty_hub.pending_student_leaves_hod %}
+                    <a class="fh-row-card" href="{{ url_for('leave.index', view='students') }}" style="text-decoration:none">
+                        <div class="fh-row-main">
+                            <strong>{{ faculty_hub.pending_student_leaves_hod }} Student Leave Request(s)</strong>
+                            <small>Department monitoring · faculty approval required</small>
+                        </div>
+                        <span class="fh-badge warn">Student view</span>
+                    </a>
+                    {% endif %}
                     {% for gp in faculty_hub.pending_gate_passes %}
                     <a class="fh-row-card" href="{{ url_for('gate.gate_passes_page') }}" style="text-decoration:none">
                         <div class="fh-row-main">
@@ -101,7 +116,7 @@
                         <span class="fh-badge warn">{{ gp.status|replace('_',' ')|title }}</span>
                     </a>
                     {% else %}
-                    {% if not faculty_hub.handovers and not faculty_hub.pending_leaves_hod %}
+                    {% if not faculty_hub.handovers and not faculty_hub.pending_leaves_hod and not faculty_hub.pending_student_leaves_hod %}
                     <div class="fh-alert">No pending approvals right now.</div>
                     {% endif %}
                     {% endfor %}
@@ -129,6 +144,20 @@
             </div>
         </div>
     </section>
+    {% if faculty_hub.is_hod %}
+    <section class="leave-role-grid" aria-label="Leave management views">
+        <a class="leave-role-card" href="{{ url_for('leave.index', view='students') }}">
+            <span class="leave-role-icon" aria-hidden="true">ST</span>
+            <strong>Student Management</strong>
+            <span>Monitor student attendance, leave applications, OD requests, and department history.</span>
+        </a>
+        <a class="leave-role-card" href="{{ url_for('faculty_leave.index', view='faculty') }}">
+            <span class="leave-role-icon" aria-hidden="true">FA</span>
+            <strong>Faculty Management</strong>
+            <span>Review faculty attendance and approve faculty leave requests for your department.</span>
+        </a>
+    </section>
+    {% endif %}
     {% endif %}
 
     {% if admin_panel %}
@@ -152,7 +181,6 @@
                 </table>
             </div>
             <div class="table-actions">
-                <a class="secondary-button" href="{{ url_for('leave.index') }}">Leave approvals</a>
                 <a class="secondary-button" href="{{ url_for('attendance.index') }}">Attendance</a>
                 {% if admin_panel.is_super %}
                 <a class="secondary-button" href="{{ url_for('users.list_users') }}">User &amp; Role Management</a>
@@ -198,9 +226,20 @@
     <div class="two-col">
         <section class="management-card">
             <div class="section-heading">
-                <h2>Upcoming events <span>Approved</span></h2>
+                <h2>{% if student_panel %}Available events{% else %}Upcoming events{% endif %} <span>Approved</span></h2>
                 <a class="link-button" href="{{ url_for('events.list_events') }}">View all →</a>
             </div>
+            {% if student_panel %}
+            {% for e in student_panel.available_events %}
+            <a class="event-item" href="{{ e.url }}">
+                <div class="event-date"><strong>{{ e.day }}</strong><span>{{ e.month }}</span></div>
+                <div class="event-details"><strong>{{ e.title }}</strong><span>{{ e.where }}</span></div>
+                <span class="status-badge status-approved">{{ e.status }}</span>
+            </a>
+            {% else %}
+            <div class="empty-state">No approved upcoming events are available.</div>
+            {% endfor %}
+            {% else %}
             {% for e in upcoming %}
             <a class="event-item" href="{{ e.url }}">
                 <div class="event-date"><strong>{{ e.day }}</strong><span>{{ e.month }}</span></div>
@@ -210,6 +249,7 @@
             {% else %}
             <div class="empty-state">No upcoming approved events.</div>
             {% endfor %}
+            {% endif %}
         </section>
 
         <section class="management-card">
@@ -234,24 +274,6 @@
     <div class="two-col">
         <section class="management-card">
             <div class="section-heading">
-                <h2>My registered events <span>Status</span></h2>
-                <a class="link-button" href="{{ url_for('events.list_events') }}">Browse →</a>
-            </div>
-            {% for r in student_panel.registered %}
-            <a class="event-item" href="{{ r.url }}">
-                <div class="event-details">
-                    <strong>{{ r.title }}</strong>
-                    <span>{{ r.venue }} · {{ r.when }}</span>
-                </div>
-                <span class="status-badge status-approved">{{ r.status }}</span>
-            </a>
-            {% else %}
-            <div class="empty-state">You haven't registered for any events yet.</div>
-            {% endfor %}
-        </section>
-
-        <section class="management-card">
-            <div class="section-heading">
                 <h2>Participation history <span>Certificates</span></h2>
                 <a class="link-button" href="{{ url_for('events.my_certificates') }}">Certificates →</a>
             </div>
@@ -272,46 +294,25 @@
     <div class="two-col">
         <section class="management-card">
             <div class="section-heading">
-                <h2>Announcements &amp; saved</h2>
-                <a class="link-button" href="{{ url_for('connect.feed') }}">Campus Connect →</a>
+                <h2>Campus Connect</h2>
+                {% if student_panel.campus_connect_enabled %}
+                <a class="link-button" href="{{ url_for('campus_connect.index') }}">Open feed →</a>
+                {% endif %}
             </div>
-            {% for a in student_panel.announcements %}
-            <a class="activity-item" href="{{ a.url }}">
+            {% if student_panel.campus_connect_enabled %}
+            {% for post in student_panel.campus_connect_highlights %}
+            <a class="activity-item" href="{{ post.url }}">
                 <span class="timeline-dot"></span>
                 <div>
-                    <strong>{{ a.title }}</strong>
-                    <small>{{ a.author }} · {{ a.when }}</small>
+                    <strong>{{ post.title }}</strong>
+                    <small>{{ post.author }} · {{ post.category }}</small>
                 </div>
             </a>
             {% else %}
-            <div class="empty-state">No announcements yet.</div>
+            <div class="empty-state">No Campus Connect posts are visible to you yet.</div>
             {% endfor %}
-            {% if student_panel.campus_connect_enabled %}
-            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)">
-                <div class="section-heading">
-                    <h3>Campus Connect Highlights</h3>
-                    <a class="link-button" href="{{ url_for('campus_connect.index') }}">Open feed →</a>
-                </div>
-                {% for post in student_panel.campus_connect_highlights %}
-                <a class="activity-item" href="{{ post.url }}">
-                    <span class="timeline-dot"></span>
-                    <div>
-                        <strong>{{ post.title }}</strong>
-                        <small>{{ post.author }} · {{ post.category }}</small>
-                    </div>
-                </a>
-                {% else %}
-                <div class="empty-state">No Campus Connect posts are visible to you yet.</div>
-                {% endfor %}
-            </div>
-            {% endif %}
-            {% if student_panel.saved %}
-            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)">
-                <p class="hint" style="margin-bottom:8px">Saved posts</p>
-                {% for s in student_panel.saved %}
-                <a class="link-button" style="display:block;margin-bottom:4px" href="{{ s.url }}">{{ s.title }} <span class="hint">({{ s.channel }})</span></a>
-                {% endfor %}
-            </div>
+            {% else %}
+            <div class="empty-state">Campus Connect feed access is currently disabled for your account.</div>
             {% endif %}
         </section>
 

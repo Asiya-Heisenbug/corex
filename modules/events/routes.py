@@ -666,19 +666,40 @@ def list_events():
     user = g.current_user
     conditions = [_visible_query(user)]
     status = request.args.get("status", "")
-    if status in STATUSES:
+    is_student = user["role"] == STUDENT
+    student_statuses = ("approved", "registered", "volunteered")
+    if is_student:
+        if status not in student_statuses:
+            status = ""
+        conditions.extend([
+            {"status": "approved"},
+            {"end_at": {"$gt": _utcnow()}},
+        ])
+    elif status in STATUSES:
         conditions.append({"status": status})
+    elif status not in student_statuses:
+        status = ""
     category = request.args.get("category", "").strip()
     if category in EVENT_CATEGORIES:
         conditions.append({"category": category})
     query = {"$and": conditions} if len(conditions) > 1 else conditions[0]
     rows = list(events.find(query).sort("start_at", 1))
     names = _names_for([e.get("department_id") for e in rows])
-    tags = _student_tags(user["_id"]) if user["role"] == STUDENT else {}
+    tags = _student_tags(user["_id"]) if is_student else {}
     views = []
     for e in rows:
         view = _view(e, names)
         view["tag"] = tags.get(e["_id"], "")
+        tag = view["tag"]
+        view["student_status"] = (
+            "Volunteered"
+            if tag == "You are a volunteer in this event"
+            else "Registered"
+            if tag == "Registered"
+            else "Approved"
+        )
+        if is_student and status and status != view["student_status"].lower():
+            continue
         views.append(view)
     can_create = user["role"] in CREATORS
     return render_template(
@@ -686,13 +707,13 @@ def list_events():
         events=views,
         departments=_departments() if can_create else [],
         buildings=BUILDINGS,
-        statuses=STATUSES,
+        statuses=student_statuses if is_student else STATUSES,
         categories=EVENT_CATEGORIES,
         status_filter=status,
         category_filter=category,
         can_create=can_create,
         is_hod=user["role"] == HOD,
-        is_student=user["role"] == STUDENT,
+        is_student=is_student,
     )
 
 

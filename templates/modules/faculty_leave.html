@@ -1,210 +1,263 @@
 {% extends "base.html" %}
 
 {% block title %}COREX | Faculty Leave & Permission{% endblock %}
-{% block page_heading %}Leave &amp; Permission{% endblock %}
+{% block page_heading %}{% if is_hod %}Leave Management Centre · Faculty Management{% else %}My Faculty Leave & Permission{% endif %}{% endblock %}
 
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/faculty_hub.css') }}">
 
 <div class="fh-shell">
   {% with messages = get_flashed_messages(with_categories=true) %}
-    {% for cat, msg in messages %}
-    <div class="fh-alert {{ 'err' if cat == 'err' else 'ok' }}">{{ msg }}</div>
+    {% for category, message in messages %}
+    <div class="fh-alert {{ 'err' if category == 'err' else 'ok' }}">{{ message }}</div>
     {% endfor %}
   {% endwith %}
 
-  {# ── Live Leave Balances ── #}
+  {% if is_hod %}
+  <section class="leave-role-grid" aria-label="Leave management views">
+    <a class="leave-role-card" href="{{ url_for('leave.index', view='students') }}">
+      <span class="leave-role-icon" aria-hidden="true">ST</span>
+      <strong>Student Management</strong>
+      <span>Monitor student attendance, leave applications, OD requests, and departmental history.</span>
+    </a>
+    <a class="leave-role-card active" href="{{ url_for('faculty_leave.index', view='faculty') }}" aria-current="page">
+      <span class="leave-role-icon" aria-hidden="true">FA</span>
+      <strong>Faculty Management</strong>
+      <span>Review faculty attendance and approve faculty leave requests for your department.</span>
+    </a>
+  </section>
+
+  {% if faculty_dashboard %}
+  <div class="leave-stat-grid">
+    <div class="leave-stat leave-stat-total"><span>Department faculty</span><strong>{{ faculty_dashboard.total }}</strong></div>
+    <div class="leave-stat leave-stat-present"><span>Present today</span><strong>{{ faculty_dashboard.present }}</strong></div>
+    <div class="leave-stat leave-stat-absent"><span>Absent today</span><strong>{{ faculty_dashboard.absent }}</strong></div>
+    <div class="leave-stat leave-stat-od"><span>On OD</span><strong>{{ faculty_dashboard.on_duty }}</strong></div>
+    <div class="leave-stat leave-stat-leave"><span>On approved leave</span><strong>{{ faculty_dashboard.on_leave }}</strong></div>
+    <div class="leave-stat leave-stat-pending"><span>Pending requests</span><strong>{{ faculty_dashboard.pending }}</strong></div>
+    <div class="leave-stat leave-stat-approved"><span>Approved requests</span><strong>{{ faculty_dashboard.approved }}</strong></div>
+    <div class="leave-stat leave-stat-rejected"><span>Rejected requests</span><strong>{{ faculty_dashboard.rejected }}</strong></div>
+  </div>
+
+  <div class="leave-chart-grid">
+    {% for heading, points in [('Daily attendance · ' ~ faculty_dashboard.month_label, faculty_dashboard.daily_trend), ('Monthly attendance · this year', faculty_dashboard.monthly_trend)] %}
+    <section class="fh-card">
+      <div class="fh-card-head"><div><h3>{{ heading }}</h3><p class="fh-sub">Actual attendance records only.</p></div></div>
+      <div class="leave-bars">
+        {% for point in points %}
+        <div class="leave-bar-row" title="{{ point.records }} faculty attendance records">
+          <span>{{ point.label }}</span>
+          <div class="leave-bar-track"><i style="width:{{ point.percentage }}%"></i></div>
+          <b>{{ point.percentage }}%</b>
+        </div>
+        {% else %}
+        <div class="empty-state">No attendance records are available for this period.</div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+
+  <section class="fh-card">
+    <div class="fh-card-head"><div><h3>Department faculty attendance</h3><p class="fh-sub">Faculty attendance for today, with monthly and daily charts above.</p></div></div>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Faculty</th><th>Faculty ID</th><th>Designation</th><th>Department</th><th>Today's attendance</th></tr></thead>
+        <tbody>
+          {% for member in faculty_dashboard.team_rows %}
+          <tr><td><strong>{{ member.name }}</strong></td><td>{{ member.faculty_identifier }}</td><td>{{ member.designation }}</td><td>{{ member.department }}</td><td>{{ member.status|replace('_',' ')|title }}</td></tr>
+          {% else %}
+          <tr><td colspan="5"><div class="empty-state">No active faculty are assigned to your department.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="fh-card">
+    <div class="fh-card-head">
+      <div><h3>Pending faculty leave approvals <span class="status-badge status-pending">{{ approvals_queue|length }}</span></h3><p class="fh-sub">Only faculty requests from your department can be decided here.</p></div>
+    </div>
+    <div class="fh-list">
+      {% for item in approvals_queue %}
+      <div class="fh-row-card" style="align-items:flex-start">
+        <div class="fh-row-main">
+          <strong>{{ item.applicant_name }} · {{ item.faculty_identifier }} · {{ item.leave_type }} ({{ item.days_count }}d)</strong>
+          <small>{{ item.start_date|display_date }}{% if item.end_date != item.start_date %} → {{ item.end_date|display_date }}{% endif %}{% if item.from_time %} · {{ item.from_time }}–{{ item.to_time }}{% endif %} · {{ item.department_name }}</small>
+          <small>{{ item.reason }}</small>
+          <small>Submitted {{ item.created_at|local_date if item.created_at else '—' }}{% if item.substitute_id %} · Substitute: {{ item.substitute_name }} ({{ item.substitute_status|title }}){% endif %}</small>
+          {% if item.document_url %}<a href="{{ item.document_url }}" target="_blank" rel="noopener">{{ item.document_name or 'Open supporting document' }}</a>{% endif %}
+        </div>
+        <div class="leave-actions">
+          <form method="post" action="{{ url_for('faculty_leave.review', leave_id=item.id) }}"><button type="submit" name="decision" value="approve" class="fh-btn sm">Approve</button></form>
+          <form method="post" action="{{ url_for('faculty_leave.review', leave_id=item.id) }}" class="leave-reject-form"><input type="hidden" name="decision" value="reject"><input name="remark" placeholder="Remark" required><button type="submit" class="fh-btn danger sm">Reject</button></form>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state">No faculty requests are waiting for your department's HOD.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="fh-card">
+    <div class="fh-card-head"><div><h3>Department faculty leave history</h3><p class="fh-sub">Review all faculty request statuses and HOD remarks.</p></div></div>
+    <form method="get" action="{{ url_for('faculty_leave.index') }}" class="filter-bar">
+      <input type="hidden" name="view" value="faculty">
+      <input name="q" value="{{ history_query }}" placeholder="Faculty, ID, category, or reason">
+      <select name="status"><option value="">All statuses</option>{% for value in ['pending_hod','pending_admin','approved','rejected','cancelled'] %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ value|replace('_',' ')|title }}</option>{% endfor %}</select>
+      <button class="fh-btn ghost sm" type="submit">Filter history</button>
+    </form>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Faculty</th><th>Category / Dates</th><th>Reason</th><th>Status / HOD remark</th><th>Documents</th></tr></thead>
+        <tbody>
+          {% for item in request_history %}
+          <tr>
+            <td><strong>{{ item.applicant_name }}</strong><br><small>{{ item.faculty_identifier }} · {{ item.designation }}</small></td>
+            <td>{{ item.leave_type }} · {{ item.days_count }}d<br>{{ item.start_date|display_date }}{% if item.end_date != item.start_date %} → {{ item.end_date|display_date }}{% endif %}</td>
+            <td>{{ item.reason }}</td>
+            <td><span class="fh-badge {{ 'ok' if item.status == 'approved' else ('warn' if 'pending' in item.status else 'danger') }}">{{ item.status|replace('_',' ')|title }}</span>{% if item.review_remark %}<br><small>{{ item.review_remark }}</small>{% endif %}</td>
+            <td>{% if item.document_url %}<a href="{{ item.document_url }}" target="_blank" rel="noopener">{{ item.document_name or 'Open document' }}</a>{% else %}—{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5"><div class="empty-state">No faculty leave history matches these filters.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <section class="fh-card"><div class="empty-state">Your HOD account is not assigned to a department, so department data is unavailable.</div></section>
+  {% endif %}
+
+  {% if handover_requests %}
+  <section class="fh-card">
+    <div class="fh-card-head"><div><h3>Class handover requests</h3><p class="fh-sub">Faculty members have nominated you as substitute.</p></div></div>
+    <div class="fh-list">
+      {% for item in handover_requests %}
+      <div class="fh-row-card">
+        <div class="fh-row-main"><strong>{{ item.applicant_name }} · {{ item.start_date|display_date }}</strong><small>{{ item.reason }}</small></div>
+        {% if item.substitute_status == 'pending' %}
+        <form method="post" action="{{ url_for('faculty_leave.respond_handover', leave_id=item.id) }}" class="leave-actions"><button type="submit" name="decision" value="accepted" class="fh-btn sm">Accept</button><button type="submit" name="decision" value="declined" class="fh-btn danger sm">Decline</button></form>
+        {% else %}<span class="fh-badge {{ 'ok' if item.substitute_status == 'accepted' else 'danger' }}">{{ item.substitute_status|title }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% else %}
   <div class="fh-grid-4">
-    {% for b in balances[:4] %}
+    {% for balance in balances[:4] %}
     <div class="fh-kpi">
-      <span>{{ b.label }} ({{ b.code }})</span>
-      <strong>{{ b.remaining }} <small style="font-size:13px;font-weight:500">/ {{ b.total }}</small></strong>
-      <small>{{ b.used }} days used this year</small>
+      <span>{{ balance.label }} ({{ balance.code }})</span>
+      <strong>{{ balance.remaining }} <small>/ {{ balance.total }}</small></strong>
+      <small>{{ balance.used }} days used this year</small>
     </div>
     {% endfor %}
   </div>
 
-  <div class="fh-grid-2">
-    {# ── Apply Leave / Short Permission Form ── #}
-    <section class="fh-card">
-      <div class="fh-card-head">
-        <div>
-          <h3>Apply Leave or Short Permission</h3>
-          <p class="fh-sub">Approved leaves automatically sync to your Attendance Register.</p>
-        </div>
-      </div>
-
-      <form class="fh-form" method="post" action="{{ url_for('faculty_leave.apply') }}" id="fhLeaveForm">
-        <div class="fh-tabs">
-          <button type="button" class="fh-tab on" data-kind-btn="leave">Full / Multi-Day Leave</button>
-          <button type="button" class="fh-tab" data-kind-btn="permission">Short Permission (1–2 hrs)</button>
-        </div>
-        <input type="hidden" name="kind" id="fhLeaveKind" value="leave">
-
-        <div class="fh-field" id="fhLeaveTypeWrap">
-          <label for="fhLeaveType">Leave Type</label>
-          <select id="fhLeaveType" name="leave_type">
-            {% for code, meta in leave_quotas.items() %}
-            <option value="{{ code }}">{{ meta.label }} ({{ code }})</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="fh-grid-2">
-          <div class="fh-field">
-            <label for="fhStartDate">From Date *</label>
-            <input id="fhStartDate" type="date" name="start_date" value="{{ today_iso }}" required>
-          </div>
-          <div class="fh-field" id="fhEndDateWrap">
-            <label for="fhEndDate">To Date</label>
-            <input id="fhEndDate" type="date" name="end_date" value="{{ today_iso }}">
-          </div>
-        </div>
-
-        <div class="fh-grid-2" id="fhTimeWrap" hidden>
-          <div class="fh-field">
-            <label for="fhFromTime">From Time *</label>
-            <input id="fhFromTime" type="time" name="from_time">
-          </div>
-          <div class="fh-field">
-            <label for="fhToTime">To Time *</label>
-            <input id="fhToTime" type="time" name="to_time">
-          </div>
-        </div>
-
-        <div class="fh-field">
-          <label for="fhSubId">Class Substitution / Handover Faculty (optional)</label>
-          <select id="fhSubId" name="substitute_id">
-            <option value="">No class substitution needed</option>
-            {% for col in colleagues %}
-            <option value="{{ col._id }}">{{ col.name or col.email }}</option>
-            {% endfor %}
-          </select>
-        </div>
-
-        <div class="fh-field">
-          <label for="fhReason">Reason *</label>
-          <textarea id="fhReason" name="reason" rows="3" placeholder="Provide brief details for your HOD / Admin…" required></textarea>
-        </div>
-
-        <div style="display:flex;justify-content:flex-end">
-          <button type="submit" class="fh-btn">Submit Request</button>
-        </div>
-      </form>
-    </section>
-
-    {# ── Approvals & Handover Queues ── #}
-    <div style="display:grid;gap:16px">
-      {% if approvals_queue %}
-      <section class="fh-card">
-        <div class="fh-card-head">
-          <div>
-            <h3>Pending Approvals Queue</h3>
-            <p class="fh-sub">Review faculty leave &amp; short permission requests.</p>
-          </div>
-          <span class="fh-badge warn">{{ approvals_queue|length }} pending</span>
-        </div>
-        <div class="fh-list">
-          {% for r in approvals_queue %}
-          <div class="fh-row-card" style="align-items:flex-start">
-            <div class="fh-row-main">
-              <strong>{{ r.applicant_name }} · {{ r.leave_type }} ({{ r.days_count }}d)</strong>
-              <small>{{ r.start_date }}{% if r.end_date != r.start_date %} → {{ r.end_date }}{% endif %}
-                {% if r.from_time %} · {{ r.from_time }}–{{ r.to_time }}{% endif %} · {{ r.department_name }}</small>
-              <small style="color:var(--ink)">{{ r.reason }}</small>
-              {% if r.substitute_id %}
-              <small>Substitute: {{ r.substitute_name }} ({{ r.substitute_status|title }})</small>
-              {% endif %}
-            </div>
-            <form method="post" action="{{ url_for('faculty_leave.review', leave_id=r.id) }}" style="display:flex;gap:6px;flex-wrap:wrap">
-              <button type="submit" name="decision" value="approve" class="fh-btn sm">Approve</button>
-              <button type="submit" name="decision" value="reject" class="fh-btn danger sm">Reject</button>
-            </form>
-          </div>
-          {% endfor %}
-        </div>
-      </section>
-      {% endif %}
-
-      <section class="fh-card">
-        <div class="fh-card-head">
-          <div>
-            <h3>Class Handover Requests</h3>
-            <p class="fh-sub">Requests where a colleague nominated you as substitute.</p>
-          </div>
-        </div>
-        <div class="fh-list">
-          {% for h in handover_requests %}
-          <div class="fh-row-card">
-            <div class="fh-row-main">
-              <strong>{{ h.applicant_name }} · {{ h.start_date }}</strong>
-              <small>{{ h.reason }}</small>
-            </div>
-            {% if h.substitute_status == 'pending' %}
-            <form method="post" action="{{ url_for('faculty_leave.respond_handover', leave_id=h.id) }}" style="display:flex;gap:6px">
-              <button type="submit" name="decision" value="accepted" class="fh-btn sm">Accept</button>
-              <button type="submit" name="decision" value="declined" class="fh-btn danger sm">Decline</button>
-            </form>
-            {% else %}
-            <span class="fh-badge {{ 'ok' if h.substitute_status == 'accepted' else 'danger' }}">{{ h.substitute_status|title }}</span>
-            {% endif %}
-          </div>
-          {% else %}
-          <div class="fh-alert">No class handover requests assigned to you.</div>
-          {% endfor %}
-        </div>
-      </section>
-    </div>
-  </div>
-
-  {# ── My Leave & Permission History ── #}
   <section class="fh-card">
-    <div class="fh-card-head">
-      <div>
-        <h3>My Requests</h3>
-        <p class="fh-sub">Track approval progress across HOD &amp; Admin.</p>
+    <div class="fh-card-head"><div><h3>Apply Leave or Short Permission</h3><p class="fh-sub">Your request is sent only to the HOD of your department.</p></div></div>
+    <form class="fh-form" method="post" action="{{ url_for('faculty_leave.apply') }}" id="fhLeaveForm" enctype="multipart/form-data">
+      <div class="fh-tabs">
+        <button type="button" class="fh-tab on" data-kind-btn="leave">Full / Multi-Day Leave</button>
+        <button type="button" class="fh-tab" data-kind-btn="permission">Short Permission</button>
       </div>
-    </div>
+      <input type="hidden" name="kind" id="fhLeaveKind" value="leave">
+      <div class="fh-field" id="fhLeaveTypeWrap">
+        <label for="fhLeaveType">Leave Type</label>
+        <select id="fhLeaveType" name="leave_type">{% for code, meta in leave_quotas.items() %}<option value="{{ code }}">{{ meta.label }} ({{ code }})</option>{% endfor %}</select>
+      </div>
+      <div class="fh-grid-2">
+        <div class="fh-field"><label for="fhStartDate">From Date *</label><input id="fhStartDate" type="date" name="start_date" value="{{ today_iso }}" required></div>
+        <div class="fh-field" id="fhEndDateWrap"><label for="fhEndDate">To Date</label><input id="fhEndDate" type="date" name="end_date" value="{{ today_iso }}"></div>
+      </div>
+      <div class="fh-grid-2" id="fhTimeWrap" hidden>
+        <div class="fh-field"><label for="fhFromTime">From Time *</label><input id="fhFromTime" type="time" name="from_time"></div>
+        <div class="fh-field"><label for="fhToTime">To Time *</label><input id="fhToTime" type="time" name="to_time"></div>
+      </div>
+      <div class="fh-field" id="fhMedicalDocumentWrap">
+        <label for="fhMedicalDocument">Supporting document <span class="fh-sub">(required for medical leave)</span></label>
+        <input id="fhMedicalDocument" type="file" name="supporting_document" accept=".pdf,.png,.jpg,.jpeg">
+      </div>
+      <div class="fh-field">
+        <label for="fhSubId">Class Substitution / Handover Faculty (optional)</label>
+        <select id="fhSubId" name="substitute_id"><option value="">No class substitution needed</option>{% for colleague in colleagues %}<option value="{{ colleague._id }}">{{ colleague.name or colleague.email }}</option>{% endfor %}</select>
+      </div>
+      <div class="fh-field"><label for="fhReason">Reason *</label><textarea id="fhReason" name="reason" rows="3" maxlength="600" required placeholder="Provide brief details for your HOD"></textarea></div>
+      <div class="leave-actions"><button type="submit" class="fh-btn">Submit Request</button></div>
+    </form>
+  </section>
+
+  {% if handover_requests %}
+  <section class="fh-card">
+    <div class="fh-card-head"><div><h3>Class handover requests</h3><p class="fh-sub">Requests where a colleague nominated you as substitute.</p></div></div>
     <div class="fh-list">
-      {% for r in my_requests %}
+      {% for item in handover_requests %}
       <div class="fh-row-card">
-        <div class="fh-row-main">
-          <strong>{{ r.request_code }} · {{ r.leave_type }} ({{ r.days_count }}d)</strong>
-          <small>{{ r.start_date }}{% if r.end_date != r.start_date %} → {{ r.end_date }}{% endif %}
-            {% if r.from_time %} · {{ r.from_time }}–{{ r.to_time }}{% endif %}
-            {% if r.substitute_id %} · Sub: {{ r.substitute_name }} ({{ r.substitute_status }}){% endif %}
-          </small>
-          <small>{{ r.reason }}</small>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <span class="fh-badge {{ 'ok' if r.status == 'approved' else ('warn' if 'pending' in r.status else 'danger') }}">
-            {{ r.status|replace('_',' ')|title }}
-          </span>
-          {% if r.status in ('pending_hod', 'pending_admin') %}
-          <form method="post" action="{{ url_for('faculty_leave.cancel', leave_id=r.id) }}">
-            <button type="submit" class="fh-btn ghost sm">Cancel</button>
-          </form>
-          {% endif %}
-        </div>
+        <div class="fh-row-main"><strong>{{ item.applicant_name }} · {{ item.start_date|display_date }}</strong><small>{{ item.reason }}</small></div>
+        {% if item.substitute_status == 'pending' %}
+        <form method="post" action="{{ url_for('faculty_leave.respond_handover', leave_id=item.id) }}" class="leave-actions"><button type="submit" name="decision" value="accepted" class="fh-btn sm">Accept</button><button type="submit" name="decision" value="declined" class="fh-btn danger sm">Decline</button></form>
+        {% else %}<span class="fh-badge {{ 'ok' if item.substitute_status == 'accepted' else 'danger' }}">{{ item.substitute_status|title }}</span>{% endif %}
       </div>
-      {% else %}
-      <div class="fh-alert">You haven't submitted any leave or permission requests yet.</div>
       {% endfor %}
     </div>
   </section>
-</div>
+  {% endif %}
 
+  <section class="fh-card">
+    <div class="fh-card-head"><div><h3>My faculty leave history</h3><p class="fh-sub">Track HOD decisions, remarks, and supporting documents.</p></div></div>
+    <div class="fh-list">
+      {% for item in my_requests %}
+      <div class="fh-row-card">
+        <div class="fh-row-main">
+          <strong>{{ item.request_code }} · {{ item.leave_type }} · {{ item.days_count }} day(s)</strong>
+          <small>{{ item.start_date|display_date }}{% if item.end_date != item.start_date %} → {{ item.end_date|display_date }}{% endif %}{% if item.from_time %} · {{ item.from_time }}–{{ item.to_time }}{% endif %}</small>
+          <small>{{ item.reason }}</small>
+          {% if item.review_remark %}<small>HOD remark: {{ item.review_remark }}</small>{% endif %}
+          {% if item.document_url %}<a href="{{ item.document_url }}" target="_blank" rel="noopener">{{ item.document_name or 'Open supporting document' }}</a>{% endif %}
+        </div>
+        <div class="leave-actions">
+          <span class="fh-badge {{ 'ok' if item.status == 'approved' else ('warn' if 'pending' in item.status else 'danger') }}">{{ item.status|replace('_',' ')|title }}</span>
+          {% if item.status in ('pending_hod', 'pending_admin') %}<form method="post" action="{{ url_for('faculty_leave.cancel', leave_id=item.id) }}"><button type="submit" class="fh-btn ghost sm">Cancel</button></form>{% endif %}
+        </div>
+      </div>
+      {% else %}<div class="empty-state">You haven't submitted any faculty leave or permission requests yet.</div>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if is_faculty %}
 <script>
-document.querySelectorAll('[data-kind-btn]').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    var kind = btn.getAttribute('data-kind-btn');
-    document.querySelectorAll('[data-kind-btn]').forEach(function (b) { b.classList.toggle('on', b === btn); });
-    document.getElementById('fhLeaveKind').value = kind;
-    var isPerm = kind === 'permission';
-    document.getElementById('fhLeaveTypeWrap').hidden = isPerm;
-    document.getElementById('fhEndDateWrap').hidden = isPerm;
-    document.getElementById('fhTimeWrap').hidden = !isPerm;
-  });
-});
+  (function () {
+    var typeButtons = document.querySelectorAll("[data-kind-btn]");
+    var kindInput = document.getElementById("fhLeaveKind");
+    var typeSelect = document.getElementById("fhLeaveType");
+    var typeWrap = document.getElementById("fhLeaveTypeWrap");
+    var endWrap = document.getElementById("fhEndDateWrap");
+    var timeWrap = document.getElementById("fhTimeWrap");
+    var documentInput = document.getElementById("fhMedicalDocument");
+    function syncMedicalDocument() {
+      documentInput.required = kindInput.value === "leave" && typeSelect.value === "ML";
+    }
+    typeButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        var permission = button.getAttribute("data-kind-btn") === "permission";
+        typeButtons.forEach(function (candidate) { candidate.classList.toggle("on", candidate === button); });
+        kindInput.value = permission ? "permission" : "leave";
+        typeWrap.hidden = permission;
+        endWrap.hidden = permission;
+        timeWrap.hidden = !permission;
+        syncMedicalDocument();
+      });
+    });
+    typeSelect.addEventListener("change", syncMedicalDocument);
+    syncMedicalDocument();
+  })();
 </script>
+{% endif %}
 {% endblock %}

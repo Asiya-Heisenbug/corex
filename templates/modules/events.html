@@ -114,8 +114,9 @@
   </div>
 
   <form method="get" action="{{ url_for('events.list_events') }}" class="filter-bar">
-    <select name="status">
-      <option value="">All statuses</option>
+    {% if is_student %}<label class="sr-only" for="eventStatusFilter">Your event status</label>{% else %}<label class="sr-only" for="eventStatusFilter">Event status</label>{% endif %}
+    <select id="eventStatusFilter" name="status">
+      <option value="">{% if is_student %}All available events{% else %}All statuses{% endif %}</option>
       {% for s in statuses %}
         <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s|capitalize }}</option>
       {% endfor %}
@@ -132,7 +133,7 @@
   <div class="table-container">
     <table>
       <thead>
-        <tr><th>Event</th><th>Department</th><th>Venue</th><th>Starts</th><th>Seats</th><th>Status</th><th>Decided by</th><th></th></tr>
+        <tr><th>Event</th><th>Department</th><th>Venue</th><th>Starts</th><th>Seats</th><th>{% if is_student %}Your status{% else %}Status{% endif %}</th><th>Decided by</th><th></th></tr>
       </thead>
       <tbody>
         {% for e in events %}
@@ -140,13 +141,12 @@
           <td>
             <strong>{{ e.title }}</strong>
             <span class="status-badge" style="margin-top:4px">{{ e.category }}</span>
-            {% if e.tag %}<br><span class="status-badge status-approved">{{ e.tag }}</span>{% endif %}
           </td>
           <td>{{ e.department }}</td>
           <td>{{ e.venue }}</td>
           <td>{{ e.start }}</td>
           <td>{{ e.capacity }}</td>
-          <td><span class="status-badge {{ e.badge }}">{{ e.status|capitalize }}</span></td>
+          <td><span class="status-badge {{ 'status-approved' if is_student else e.badge }}">{% if is_student %}{{ e.student_status }}{% else %}{{ e.status|capitalize }}{% endif %}</span></td>
           <td>{{ e.decided_by }}</td>
           <td><a class="secondary-button" href="{{ url_for('events.event_detail', event_id=e.id) }}">Open</a></td>
         </tr>

@@ -1,170 +1,340 @@
 {% extends "base.html" %}
 
-{% block title %}COREX | Leave & Permission Management{% endblock %}
-
-{% block page_heading %}Leave &amp; Permission Management{% endblock %}
+{% block title %}COREX | {{ page_title }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/faculty_hub.css') }}">
 
-{% with messages = get_flashed_messages() %}
-  {% for message in messages %}
-    <div class="alert alert-info">{{ message }}</div>
-  {% endfor %}
-{% endwith %}
+<div class="fh-shell">
+  {% with messages = get_flashed_messages() %}
+    {% for message in messages %}
+    <div class="fh-alert">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
 
-<div class="stats-grid leave-balance-grid">
-  {% for b in balances %}
-  <div class="stat-card">
-    <div class="stat-top">
-      <p class="stat-label">{{ b.type }}</p>
-      <span class="stat-idx">{{ b.used }}/{{ b.total }}</span>
+  {% if is_hod %}
+  <section class="leave-role-grid" aria-label="Leave management views">
+    <a class="leave-role-card active" href="{{ url_for('leave.index', view='students') }}" aria-current="page">
+      <span class="leave-role-icon" aria-hidden="true">ST</span>
+      <strong>Student Management</strong>
+      <span>Monitor department student attendance, leave applications, and approval records.</span>
+    </a>
+    <a class="leave-role-card" href="{{ url_for('faculty_leave.index', view='faculty') }}">
+      <span class="leave-role-icon" aria-hidden="true">FA</span>
+      <strong>Faculty Management</strong>
+      <span>Review faculty attendance and manage faculty leave approvals.</span>
+    </a>
+  </section>
+  {% endif %}
+
+  {% if is_student %}
+  <div class="fh-grid-4 leave-balance-grid">
+    {% for balance in balances %}
+    <div class="fh-kpi">
+      <span>{{ balance.type }}</span>
+      <strong>{{ balance.remaining }} <small>/ {{ balance.total }}</small></strong>
+      <small>{{ balance.used }} approved</small>
     </div>
-    <h2>{{ b.remaining }} <span style="font-size:14px;font-weight:500;color:var(--muted)">left</span></h2>
+    {% endfor %}
   </div>
-  {% endfor %}
-</div>
 
-<section class="management-card">
-  <details>
-    <summary>Apply for Leave, OD, CL, Off Duty, or Short-Duration Permission</summary>
-    <form method="post" action="{{ url_for('leave.apply') }}" style="margin-top:16px">
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="lvType">Application type</label>
-          <select id="lvType" name="leave_type" required>
-            {% for val, lbl in leave_types %}
-            <option value="{{ val }}">{{ lbl }}</option>
+  <section class="fh-card">
+    <div class="fh-card-head">
+      <div>
+        <h3>Apply for Student Leave &amp; Permission</h3>
+        <p class="fh-sub">Choose a category, dates, duration, and provide a reason.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('leave.apply') }}" enctype="multipart/form-data" class="fh-form">
+      <div class="fh-grid-2">
+        <div class="fh-field">
+          <label for="studentLeaveType">Application type</label>
+          <select id="studentLeaveType" name="leave_type" required>
+            {% for value, label in leave_types %}
+            <option value="{{ value }}">{{ label }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="form-group">
-          <label for="lvFrom">From date (DD-MM-YYYY)</label>
-          <input id="lvFrom" type="text" name="from_date" placeholder="29-12-2026" pattern="\d{2}-\d{2}-\d{4}" required>
+        <div class="fh-field">
+          <label for="studentLeaveDuration">Duration note</label>
+          <input id="studentLeaveDuration" name="duration_note" maxlength="60" placeholder="e.g. Full day or 2 hours">
         </div>
-        <div class="form-group">
-          <label for="lvTo">To date (DD-MM-YYYY) <span class="muted">(optional for 1 day)</span></label>
-          <input id="lvTo" type="text" name="to_date" placeholder="29-12-2026" pattern="\d{2}-\d{2}-\d{4}">
+        <div class="fh-field">
+          <label for="studentLeaveFrom">From date</label>
+          <input id="studentLeaveFrom" type="date" name="from_date" required>
         </div>
-        <div class="form-group">
-          <label for="lvStart">Start time <span class="muted">(optional)</span></label>
-          <input id="lvStart" type="time" name="start_time">
+        <div class="fh-field">
+          <label for="studentLeaveTo">To date</label>
+          <input id="studentLeaveTo" type="date" name="to_date">
         </div>
-        <div class="form-group">
-          <label for="lvEnd">End time <span class="muted">(optional)</span></label>
-          <input id="lvEnd" type="time" name="end_time">
+        <div class="fh-field">
+          <label for="studentLeaveStart">Start time <span class="fh-sub">(optional)</span></label>
+          <input id="studentLeaveStart" type="time" name="start_time">
         </div>
-        <div class="form-group">
-          <label for="lvDur">Duration note</label>
-          <input id="lvDur" name="duration_note" placeholder="e.g. 2 hours or Full day" maxlength="60">
+        <div class="fh-field">
+          <label for="studentLeaveEnd">End time <span class="fh-sub">(optional)</span></label>
+          <input id="studentLeaveEnd" type="time" name="end_time">
         </div>
-        {% if faculty_list %}
-        <div class="form-group">
-          <label for="lvSub">Substitute faculty (optional)</label>
-          <select id="lvSub" name="substitute_id">
-            <option value="">None</option>
-            {% for f in faculty_list %}
-            <option value="{{ f._id }}">{{ f.name }}</option>
-            {% endfor %}
-          </select>
+        <div class="fh-field">
+          <label for="studentLeaveDocument">Supporting document <span class="fh-sub">(required for medical leave)</span></label>
+          <input id="studentLeaveDocument" type="file" name="supporting_document" accept=".pdf,.png,.jpg,.jpeg">
         </div>
-        {% endif %}
-        <div class="form-group full-width">
-          <label for="lvReason">Reason</label>
-          <textarea id="lvReason" name="reason" rows="2" maxlength="400" placeholder="Provide details for your leave, OD, or permission..." required></textarea>
+        <div class="fh-field leave-reason-field">
+          <label for="studentLeaveReason">Reason</label>
+          <textarea id="studentLeaveReason" name="reason" rows="3" maxlength="400" required placeholder="Explain the reason for your request"></textarea>
         </div>
       </div>
-      <div class="form-actions">
-        <button class="primary-button" type="submit">Submit application</button>
+      <div class="leave-actions">
+        <button class="fh-btn" type="submit">Submit application</button>
       </div>
     </form>
-  </details>
-</section>
+  </section>
 
-{% if is_approver %}
-<section class="management-card">
-  <div class="section-heading">
-    <h2>Pending approvals <span>{{ pending_apps|length }}</span></h2>
-  </div>
-  <div class="table-container">
-    <table>
-      <thead>
-        <tr><th>Applicant</th><th>Department</th><th>Type</th><th>Dates</th><th>Reason</th><th>Substitute</th><th>Action</th></tr>
-      </thead>
-      <tbody>
-        {% for p in pending_apps %}
-        <tr>
-          <td><strong>{{ p.applicant }}</strong><br><small class="muted">{{ p.role }}</small></td>
-          <td>{{ p.department }}</td>
-          <td><span class="status-badge">{{ p.type_label }}</span></td>
-          <td class="tabular mono" style="font-size:12px">{{ p.from_date|display_date }}{% if p.to_date != p.from_date %} → {{ p.to_date|display_date }}{% endif %}{% if p.duration %}<br>{{ p.duration }}{% endif %}</td>
-          <td>{{ p.reason }}</td>
-          <td>{{ p.substitute }}</td>
-          <td>
-            <div class="table-actions">
-              <form method="post" action="{{ url_for('leave.decide', req_id=p.id) }}">
-                <input type="hidden" name="decision" value="approved">
-                <button class="primary-button" type="submit">Approve</button>
-              </form>
-              <form method="post" action="{{ url_for('leave.decide', req_id=p.id) }}" style="display:flex;gap:6px;align-items:center">
-                <input type="hidden" name="decision" value="rejected">
-                <input name="rejection_reason" placeholder="Reason" style="min-height:36px;padding:6px 10px;width:130px">
-                <button class="danger-button" type="submit">Reject</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {% else %}
-        <tr><td colspan="7"><div class="empty-state">No pending leave or permission applications.</div></td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
-
-<div class="two-col">
-  <section class="management-card" style="margin-bottom:0">
-    <div class="section-heading"><h2>My leave &amp; permission history</h2></div>
+  <section class="fh-card">
+    <div class="fh-card-head">
+      <div>
+        <h3>My Leave &amp; Permission History</h3>
+        <p class="fh-sub">Review request status, approval remarks, and supporting documents.</p>
+      </div>
+    </div>
     <div class="table-container">
       <table>
-        <thead><tr><th>Type</th><th>Dates</th><th>Status</th><th>Decided by</th></tr></thead>
+        <thead><tr><th>Category</th><th>Dates / Duration</th><th>Reason</th><th>Status / Remarks</th><th>Documents</th><th></th></tr></thead>
         <tbody>
-          {% for h in my_history %}
+          {% for item in student_data.leave_history %}
           <tr>
-            <td><strong>{{ h.type_label }}</strong>{% if h.duration %}<br><small class="muted">{{ h.duration }}</small>{% endif %}</td>
-            <td class="tabular mono" style="font-size:12px">{{ h.from_date|display_date }}{% if h.to_date != h.from_date %} → {{ h.to_date|display_date }}{% endif %}</td>
+            <td><strong>{{ item.type_label }}</strong></td>
+            <td>{{ item.from_date|display_date }}{% if item.to_date != item.from_date %} → {{ item.to_date|display_date }}{% endif %}{% if item.duration %}<br><small>{{ item.duration }}</small>{% endif %}</td>
+            <td>{{ item.reason }}</td>
             <td>
-              <span class="status-badge {% if h.status == 'approved' %}status-approved{% elif h.status == 'rejected' %}status-rejected{% else %}status-pending{% endif %}">
-                {{ h.status|capitalize }}
-              </span>
-              {% if h.rejection_reason %}<br><small class="muted">{{ h.rejection_reason }}</small>{% endif %}
+              <span class="status-badge {% if item.status == 'approved' %}status-approved{% elif item.status == 'rejected' %}status-rejected{% elif item.status == 'cancelled' %}{% else %}status-pending{% endif %}">{{ item.status|capitalize }}</span>
+              {% if item.remark %}<br><small>{{ item.remark }}</small>{% endif %}
             </td>
-            <td>{{ h.decided_by }}</td>
+            <td>{% if item.document_url %}<a href="{{ item.document_url }}" target="_blank" rel="noopener">{{ item.document_name or 'Open document' }}</a>{% else %}—{% endif %}</td>
+            <td>
+              {% if item.status == 'pending' %}
+              <form method="post" action="{{ url_for('leave.cancel', req_id=item.id) }}">
+                <button class="fh-btn ghost sm" type="submit">Cancel</button>
+              </form>
+              {% endif %}
+            </td>
           </tr>
           {% else %}
-          <tr><td colspan="4"><div class="empty-state">No leave or permission applications yet.</div></td></tr>
+          <tr><td colspan="6"><div class="empty-state">No leave or permission requests yet.</div></td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </section>
 
-  <section class="management-card" style="margin-bottom:0">
-    <div class="section-heading">
-      <h2>{% if calendar_scope == 'department' %}Department leave calendar{% elif calendar_scope == 'campus' %}Campus leave calendar{% else %}My leave calendar{% endif %}</h2>
-    </div>
-    {% for c in leave_cal %}
-    <div class="activity-item">
-      <span class="timeline-dot"></span>
-      <div>
-        <strong>{{ c.applicant }} · {{ c.type_label }}</strong>
-        <small>{{ c.from_date|display_date }}{% if c.to_date != c.from_date %} to {{ c.to_date|display_date }}{% endif %} · {{ c.department }}</small>
-      </div>
-    </div>
-    {% else %}
-    <div class="empty-state">No approved leaves are available in this calendar view.</div>
-    {% endfor %}
-  </section>
-</div>
+  {% else %}
+  <div class="leave-stat-grid">
+    <div class="leave-stat leave-stat-total"><span>Department students</span><strong>{{ student_data.student_stats.total }}</strong></div>
+    <div class="leave-stat leave-stat-present"><span>Present today</span><strong>{{ student_data.student_stats.present }}</strong></div>
+    <div class="leave-stat leave-stat-absent"><span>Absent today</span><strong>{{ student_data.student_stats.absent }}</strong></div>
+    <div class="leave-stat leave-stat-od"><span>On OD</span><strong>{{ student_data.student_stats.od }}</strong></div>
+    <div class="leave-stat leave-stat-leave"><span>On approved leave</span><strong>{{ student_data.student_stats.on_leave }}</strong></div>
+    <div class="leave-stat leave-stat-pending"><span>Pending requests</span><strong>{{ student_data.student_stats.pending }}</strong></div>
+    <div class="leave-stat leave-stat-approved"><span>Approved requests</span><strong>{{ student_data.student_stats.approved }}</strong></div>
+    <div class="leave-stat leave-stat-rejected"><span>Rejected requests</span><strong>{{ student_data.student_stats.rejected }}</strong></div>
+  </div>
 
+  <section class="fh-card">
+    <div class="fh-card-head"><div><h3>Monthly attendance trend</h3><p class="fh-sub">Actual department attendance records for {{ student_data.monthly_trend|length }} reported month(s).</p></div></div>
+    <div class="leave-bars">
+      {% for point in student_data.monthly_trend %}
+      <div class="leave-bar-row" title="{{ point.records }} attendance records">
+        <span>{{ point.label }}</span>
+        <div class="leave-bar-track"><i style="width:{{ point.percentage }}%"></i></div>
+        <b>{{ point.percentage }}%</b>
+      </div>
+      {% else %}
+      <div class="empty-state">No monthly attendance records are available.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="leave-chart-grid">
+    <section class="fh-card">
+      <div class="fh-card-head"><div><h3>Today's student attendance</h3><p class="fh-sub">Department totals from recorded attendance and approved requests.</p></div></div>
+      <div class="leave-donut-row">
+        <div class="leave-donut" style="{{ student_data.donut_style }}"><div><strong>{{ student_data.student_stats.total }}</strong><span>students</span></div></div>
+        <div class="leave-legend">
+          <span><i class="legend-present"></i>Present · {{ student_data.student_stats.present }}</span>
+          <span><i class="legend-absent"></i>Absent · {{ student_data.student_stats.absent }}</span>
+          <span><i class="legend-od"></i>OD · {{ student_data.student_stats.od }}</span>
+          <span><i class="legend-leave"></i>On leave · {{ student_data.student_stats.on_leave }}</span>
+          <span><i class="legend-unmarked"></i>Not marked · {{ student_data.student_stats.unmarked }}</span>
+        </div>
+      </div>
+    </section>
+
+    {% if student_data.low_attendance %}
+    <section class="fh-card">
+      <div class="fh-card-head"><div><h3>Lowest recorded attendance</h3><p class="fh-sub">Students with the lowest available attendance percentages; no threshold is assumed.</p></div></div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Student</th><th>Register number</th><th>Year / Section</th><th>Attendance</th></tr></thead>
+          <tbody>
+            {% for student in student_data.low_attendance %}
+            <tr><td><strong>{{ student.name }}</strong></td><td>{{ student.roll_no }}</td><td>{{ student.year }} / {{ student.section }}</td><td>{{ student.attendance_pct }}%</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="fh-card">
+      <div class="fh-card-head"><div><h3>Attendance trend · 14 days</h3><p class="fh-sub">Recorded present / OD share by date.</p></div></div>
+      <div class="leave-bars">
+        {% for point in student_data.trend %}
+        <div class="leave-bar-row" title="{{ point.records }} attendance records">
+          <span>{{ point.label }}</span>
+          <div class="leave-bar-track"><i style="width:{{ point.percentage }}%"></i></div>
+          <b>{{ point.percentage }}%</b>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="leave-chart-grid">
+    {% for heading, groups in [('Attendance by year', student_data.year_groups), ('Attendance by section', student_data.section_groups)] %}
+    <section class="fh-card">
+      <div class="fh-card-head"><div><h3>{{ heading }}</h3><p class="fh-sub">Based on recorded attendance history.</p></div></div>
+      <div class="leave-bars">
+        {% for group in groups %}
+        <div class="leave-bar-row" title="{{ group.records }} attendance records">
+          <span>{{ group.label }}</span>
+          <div class="leave-bar-track"><i style="width:{{ group.percentage }}%"></i></div>
+          <b>{{ group.percentage }}%</b>
+        </div>
+        {% else %}
+        <div class="empty-state">No year or section attendance data is recorded.</div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+
+  <section class="fh-card">
+    <div class="fh-card-head">
+      <div><h3>Student attendance overview</h3><p class="fh-sub">Department: {{ department_name }} · Search by name or register number.</p></div>
+    </div>
+    <form method="get" action="{{ url_for('leave.index') }}" class="filter-bar">
+      {% if is_hod %}<input type="hidden" name="view" value="students">{% endif %}
+      <input name="att_q" value="{{ student_data.attendance_query }}" placeholder="Name or register number">
+      <select name="att_status">
+        <option value="">All attendance states</option>
+        {% for value, label in [('present','Present'),('absent','Absent'),('od','OD'),('on_leave','On leave'),('pending','Pending requests')] %}
+        <option value="{{ value }}" {% if student_data.attendance_filter == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select name="year"><option value="">All years</option>{% for year in student_data.years %}<option value="{{ year }}" {% if student_data.year_filter == year %}selected{% endif %}>{{ year }}</option>{% endfor %}</select>
+      <select name="section"><option value="">All sections</option>{% for section in student_data.sections %}<option value="{{ section }}" {% if student_data.section_filter == section %}selected{% endif %}>{{ section }}</option>{% endfor %}</select>
+      <button class="fh-btn ghost sm" type="submit">Filter</button>
+    </form>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Student</th><th>Register number</th><th>Department</th><th>Year / Section</th><th>Today's status</th><th>Attendance</th><th>Leave requests</th></tr></thead>
+        <tbody>
+          {% for student in student_data.attendance_students %}
+          <tr>
+            <td><strong>{{ student.name }}</strong></td><td>{{ student.roll_no }}</td><td>{{ department_name }}</td>
+            <td>{{ student.year }} / {{ student.section }}</td>
+            <td>{{ student.status|replace('_',' ')|title }}</td>
+            <td>{% if student.attendance_pct is not none %}{{ student.attendance_pct }}%{% else %}No records{% endif %}</td>
+            <td>{% if student.has_pending %}<span class="status-badge status-pending">Pending</span>{% else %}—{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7"><div class="empty-state">No students match these filters, or no department is assigned.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if can_approve_students %}
+  <section class="fh-card">
+    <div class="fh-card-head">
+      <div><h3>Pending student approvals <span class="status-badge status-pending">{{ student_data.pending_apps|length }}</span></h3><p class="fh-sub">Only your assigned department's student requests are available here.</p></div>
+    </div>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Student</th><th>Category / Dates</th><th>Reason / Duration</th><th>Submitted</th><th>Documents</th><th>Decision</th></tr></thead>
+        <tbody>
+          {% for item in student_data.pending_apps %}
+          <tr>
+            <td><strong>{{ item.applicant }}</strong><br><small>{{ item.roll_no }} · {{ item.year }} / {{ item.section }}</small></td>
+            <td>{{ item.type_label }}<br>{{ item.from_date|display_date }}{% if item.to_date != item.from_date %} → {{ item.to_date|display_date }}{% endif %}</td>
+            <td>{{ item.reason }}{% if item.duration %}<br><small>{{ item.duration }}</small>{% endif %}</td>
+            <td>{{ item.created_at|local_date if item.created_at else '—' }}</td>
+            <td>{% if item.document_url %}<a href="{{ item.document_url }}" target="_blank" rel="noopener">{{ item.document_name or 'Open document' }}</a>{% else %}—{% endif %}</td>
+            <td>
+              <div class="leave-actions">
+                <form method="post" action="{{ url_for('leave.decide', req_id=item.id) }}"><input type="hidden" name="decision" value="approved"><button class="fh-btn sm" type="submit">Approve</button></form>
+                <form method="post" action="{{ url_for('leave.decide', req_id=item.id) }}" class="leave-reject-form"><input type="hidden" name="decision" value="rejected"><input name="rejection_reason" placeholder="Remark" required><button class="fh-btn danger sm" type="submit">Reject</button></form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6"><div class="empty-state">No pending student requests in your department.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="fh-card">
+    <div class="fh-card-head"><div><h3>Student leave history</h3><p class="fh-sub">{% if is_hod %}Department-wide monitoring; student requests are not approved by HODs.{% else %}Review requests belonging to your department.{% endif %}</p></div></div>
+    <form method="get" action="{{ url_for('leave.index') }}" class="filter-bar">
+      {% if is_hod %}<input type="hidden" name="view" value="students">{% endif %}
+      <input name="q" value="{{ student_data.history_query }}" placeholder="Student, register number, or reason">
+      <select name="status"><option value="">All statuses</option>{% for value in ['pending','approved','rejected','cancelled'] %}<option value="{{ value }}" {% if student_data.status_filter == value %}selected{% endif %}>{{ value|capitalize }}</option>{% endfor %}</select>
+      <select name="leave_type"><option value="">All categories</option>{% for value, label in leave_types %}<option value="{{ value }}" {% if student_data.type_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <input type="date" name="from_date" value="{{ student_data.date_from }}" aria-label="Requests ending on or after">
+      <input type="date" name="to_date" value="{{ student_data.date_to }}" aria-label="Requests starting on or before">
+      <button class="fh-btn ghost sm" type="submit">Filter history</button>
+    </form>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Student</th><th>Category / Dates</th><th>Reason</th><th>Status / Remarks</th><th>Documents</th></tr></thead>
+        <tbody>
+          {% for item in student_data.leave_history %}
+          <tr>
+            <td><strong>{{ item.applicant }}</strong><br><small>{{ item.roll_no }} · {{ item.year }} / {{ item.section }}</small></td>
+            <td>{{ item.type_label }}<br>{{ item.from_date|display_date }}{% if item.to_date != item.from_date %} → {{ item.to_date|display_date }}{% endif %}</td>
+            <td>{{ item.reason }}</td>
+            <td><span class="status-badge {% if item.status == 'approved' %}status-approved{% elif item.status == 'rejected' %}status-rejected{% elif item.status == 'pending' %}status-pending{% endif %}">{{ item.status|capitalize }}</span>{% if item.remark %}<br><small>{{ item.remark }}</small>{% endif %}</td>
+            <td>{% if item.document_url %}<a href="{{ item.document_url }}" target="_blank" rel="noopener">{{ item.document_name or 'Open document' }}</a>{% else %}—{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5"><div class="empty-state">No student leave history found.</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if is_student %}
+<script>
+  (function () {
+    var type = document.getElementById("studentLeaveType");
+    var documentInput = document.getElementById("studentLeaveDocument");
+    if (!type || !documentInput) return;
+    function syncMedicalDocument() {
+      documentInput.required = type.value === "medical";
+    }
+    type.addEventListener("change", syncMedicalDocument);
+    syncMedicalDocument();
+  })();
+</script>
+{% endif %}
 {% endblock %}

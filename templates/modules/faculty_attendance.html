@@ -17,9 +17,14 @@
   <section class="fh-card">
     <div class="fh-profile-hero">
       <div>
-        <h2 style="margin:0;font-family:var(--font-display);font-size:19px;color:var(--ink)">Today · {{ today_str }}</h2>
+        <h2 style="margin:0;font-family:var(--font-display);font-size:19px;color:var(--ink)">
+          {% if can_self_attend %}Today · {{ today_str }}{% else %}Attendance · {{ selected_faculty.get('name') or selected_faculty.get('email') or 'Faculty' }}{% endif %}
+        </h2>
         <p class="fh-sub">
-          {% if today_rec and today_rec.get('check_in_at') %}
+          {% if not can_self_attend %}
+            Viewing {{ selected_faculty.get('name') or selected_faculty.get('email') or 'faculty attendance' }}'s attendance calendar.
+            {% if today_rec %}Today: {{ today_rec.status|replace('_',' ')|title }}{% else %}No attendance record marked today.{% endif %}
+          {% elif today_rec and today_rec.get('check_in_at') %}
             Checked in ({{ today_rec.status|replace('_',' ')|title }}) · {{ today_rec.location_note or 'Campus' }}
             {% if today_rec.get('check_out_at') %} · Checked out{% endif %}
           {% elif today_rec %}
@@ -30,6 +35,7 @@
         </p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        {% if can_self_attend %}
         {% if not today_rec or not today_rec.get('check_in_at') %}
         <form method="post" action="{{ url_for('faculty_attendance.checkin') }}" style="display:flex;gap:8px;flex-wrap:wrap">
           <input type="text" name="location_note" placeholder="Campus / Block (optional)" style="padding:7px 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--ink);font-size:12.5px">
@@ -41,6 +47,7 @@
         </form>
         {% else %}
         <span class="fh-badge ok">Day Complete</span>
+        {% endif %}
         {% endif %}
       </div>
     </div>
@@ -58,10 +65,18 @@
   <section class="fh-card">
     <div class="fh-card-head">
       <div>
-        <h3>{{ month_label }} Register</h3>
+        <h3>{{ month_label }} · {{ selected_faculty.get('name') or selected_faculty.get('email') or 'Attendance Register' }}</h3>
         <p class="fh-sub">Green = Present · Amber = Late · Gold = On Duty · Blue = Leave</p>
       </div>
       <form method="get" style="display:flex;gap:6px;align-items:center">
+        {% if is_manager %}
+        <label class="sr-only" for="attendanceFacultySelect">Select faculty</label>
+        <select id="attendanceFacultySelect" name="faculty_id" onchange="this.form.submit()" style="padding:5px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--ink);font-size:12px">
+          {% for faculty in faculty_options %}
+          <option value="{{ faculty._id }}" {% if faculty._id == selected_faculty._id %}selected{% endif %}>{{ faculty.name or faculty.email }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
         <input type="month" name="month" value="{{ ym }}" onchange="this.form.submit()" style="padding:5px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--ink);font-size:12px">
       </form>
     </div>

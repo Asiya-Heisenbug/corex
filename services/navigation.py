@@ -4,6 +4,7 @@ from services.permissions import (
 )
 
 ALL_ROLES = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, STUDENT, SECURITY, MAINTENANCE, EVENT_COORDINATOR)
+CAMPUS_CONNECT_ROLES = tuple(role for role in ALL_ROLES if role != MAINTENANCE)
 
 MENU = [
     {
@@ -17,7 +18,7 @@ MENU = [
         "label": "Campus Connect",
         "endpoint": "campus_connect.index",
         "icon": "CC",
-        "roles": ALL_ROLES,
+        "roles": CAMPUS_CONNECT_ROLES,
         "description": "College-wide announcements, events, and community feed.",
     },
     {
@@ -77,18 +78,32 @@ MENU = [
         "description": "Daily check-in, monthly attendance register, and department presence.",
     },
     {
-        "label": "Leave & Permission",
+        "label": "My Faculty Leave & Permission",
         "endpoint": "faculty_leave.index",
         "icon": "LV",
-        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF),
-        "description": "Apply for leave or short permission, assign substitutes, and approve requests.",
+        "roles": (FACULTY_STAFF,),
+        "description": "Apply for and track your own faculty leave and short permission requests.",
     },
     {
-        "label": "Profile & Settings",
-        "endpoint": "faculty_profile.index",
-        "icon": "PS",
-        "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF),
-        "description": "Manage your faculty profile, cabin, availability, password, and preferences.",
+        "label": "Student Leave & Permission Management",
+        "endpoint": "leave.index",
+        "icon": "SL",
+        "roles": (FACULTY_STAFF,),
+        "description": "Review student leave requests and attendance from your department.",
+    },
+    {
+        "label": "Leave Management Centre",
+        "endpoint": "faculty_leave.index",
+        "icon": "LV",
+        "roles": (HOD,),
+        "description": "Switch between student monitoring and faculty leave approvals for your department.",
+    },
+    {
+        "label": "Student Leave & Permission",
+        "endpoint": "leave.index",
+        "icon": "SL",
+        "roles": (STUDENT,),
+        "description": "Apply for student leave or permission and track your request history.",
     },
     {
         "label": "Gate Scan",
@@ -126,25 +141,11 @@ MENU = [
         "description": "Raise complaints with photos and track their resolution.",
     },
     {
-        "label": "Campus Connect",
-        "endpoint": "connect.feed",
-        "icon": "CC",
-        "roles": ALL_ROLES,
-        "description": "Campus announcements, department updates, and social feed.",
-    },
-    {
         "label": "Academic Calendar",
         "endpoint": "calendar.index",
         "icon": "CA",
         "roles": (SUPER_ADMIN, CAMPUS_ADMIN, HOD, STUDENT),
         "description": "Monthly and yearly holidays, exams, deadlines, and campus events.",
-    },
-    {
-        "label": "Leave & Permission",
-        "endpoint": "leave.index",
-        "icon": "LV",
-        "roles": ALL_ROLES,
-        "description": "Apply for Leave, OD, CL, Off Duty, or short-duration permission.",
     },
     {
         "label": "Attendance",

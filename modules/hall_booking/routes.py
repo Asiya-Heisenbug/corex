@@ -538,6 +538,8 @@ def bookings():
     if collection.find_one(_slot_query(hall_id, booking_date, start_time, end_time)):
         return _error("This hall is no longer available for the selected session.", 409, "conflict")
     user = g.current_user
+    approved_for_hod = role == "hod"
+    now = datetime.utcnow()
     booking = {
         "hall_id": hall_id,
         "user_id": user["_id"],
@@ -547,15 +549,19 @@ def bookings():
         "booking_date": booking_date,
         "start_time": start_time,
         "end_time": end_time,
-        "status": "PENDING_HOD",
+        "status": "APPROVED" if approved_for_hod else "PENDING_HOD",
+        "approval_policy": "hod_auto_approved" if approved_for_hod else "department_review",
         "department": _department(user),
         "department_id": user.get("department_id"),
-        "created_at": datetime.utcnow(),
-        "updated_at": datetime.utcnow(),
+        "created_at": now,
+        "updated_at": now,
     }
     booking["_id"] = collection.insert_one(booking).inserted_id
-    _notify(user["_id"], "Booking request submitted", f"{title} is awaiting HOD review.")
-    _notify_role("hod", "HOD action needed", f"{title} is awaiting your recommendation.", user.get("department_id"))
+    if approved_for_hod:
+        _notify(user["_id"], "Booking approved", f"{title} was automatically approved for HOD booking.")
+    else:
+        _notify(user["_id"], "Booking request submitted", f"{title} is awaiting HOD review.")
+        _notify_role("hod", "HOD action needed", f"{title} is awaiting your recommendation.", user.get("department_id"))
     return _json(_booking_data(booking), 201)
 
 

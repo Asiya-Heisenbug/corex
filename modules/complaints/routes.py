@@ -710,6 +710,13 @@ def _admins():
     )]
 
 
+def _maintenance_users():
+    return [row["_id"] for row in users.find(
+        {"role": MAINTENANCE, "is_active": True},
+        {"_id": 1},
+    )]
+
+
 def _deadline_recipients(complaint):
     recipients = _admins()
     recipients.extend([complaint.get("reporter_id"), _assigned_to(complaint)])
@@ -1404,6 +1411,13 @@ def list_complaints():
             },
         )
         _notify(_admins(), "New complaint", "A new complaint needs categorization and assignment.", complaint_id)
+        _notify(
+            _maintenance_users(),
+            "New complaint available",
+            "A new complaint is available in the maintenance queue.",
+            complaint_id,
+            url_for("complaints.list_complaints", view="available"),
+        )
         if repeat_asset:
             _notify(_admins(), "Repeat asset issue", "A complaint was reported against an asset with an active complaint.", complaint_id)
         flash("Complaint submitted.")
@@ -1777,6 +1791,13 @@ def raise_complaint():
             },
         )
         _notify(_admins(), "New complaint", "A new complaint needs categorization and assignment.", complaint_id)
+        _notify(
+            _maintenance_users(),
+            "New complaint available",
+            "A new complaint is available in the maintenance queue.",
+            complaint_id,
+            url_for("complaints.list_complaints", view="available"),
+        )
         if repeat_asset:
             _notify(_admins(), "Repeat asset issue", "A complaint was reported against an asset with an active complaint.", complaint_id)
         flash("Complaint submitted successfully.")

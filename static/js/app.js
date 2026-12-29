@@ -124,6 +124,18 @@
 
     /* ---------- Cute sign-in loading animation ---------- */
     const loginForm = document.getElementById("loginForm");
+    const passwordInput = document.getElementById("password");
+    const passwordToggle = document.querySelector("[data-password-toggle]");
+    if (loginForm && passwordInput && passwordToggle) {
+        passwordToggle.addEventListener("click", () => {
+            const showPassword = passwordInput.type === "password";
+            passwordInput.type = showPassword ? "text" : "password";
+            passwordToggle.setAttribute("aria-pressed", String(showPassword));
+            passwordToggle.setAttribute("aria-label", showPassword ? "Hide password" : "Show password");
+            passwordToggle.closest(".password-control").classList.toggle("is-visible", showPassword);
+        });
+    }
+
     const cuteLoader = document.getElementById("cuteLoader");
     if (loginForm && cuteLoader) {
         loginForm.addEventListener("submit", () => {
