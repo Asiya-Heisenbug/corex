@@ -1066,7 +1066,7 @@ def _overview_analytics(user, categories, trend_days=14):
         {"created_at": 1, "status": 1},
     ).limit(10000))
 
-    labels = [(first_day + timedelta(days=offset)).strftime("%d %b") for offset in range(trend_days)]
+    labels = [(first_day + timedelta(days=offset)).strftime("%d-%m") for offset in range(trend_days)]
     daily = {
         (first_day + timedelta(days=offset)).isoformat(): {
             "open": 0,

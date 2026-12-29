@@ -48,6 +48,20 @@
         applyTheme(current === "dark" ? "light" : "dark", true);
     });
 
+    const campusEntry = document.getElementById("campusEntry");
+    const campusEnterLink = document.querySelector("[data-campus-enter]");
+    if (campusEntry && campusEnterLink) {
+        window.requestAnimationFrame(() => campusEntry.classList.add("is-ready"));
+        campusEnterLink.addEventListener("click", (event) => {
+            if (event.button !== undefined && event.button !== 0) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || reducedMotion) return;
+            event.preventDefault();
+            if (campusEntry.classList.contains("is-entering")) return;
+            campusEntry.classList.add("is-entering");
+            window.setTimeout(() => window.location.assign(campusEnterLink.href), 950);
+        });
+    }
+
     /* ---------- Legacy welcome/sidebar hooks ---------- */
     const enterButton = document.getElementById("enterCampus");
     const welcomeScreen = document.getElementById("welcomeScreen");

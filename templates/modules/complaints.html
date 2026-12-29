@@ -631,7 +631,7 @@
 {% endif %}
 
 {# SECTION: Saved views bar (compact horizontal scrollable pills) #}
-{% if can_assign and view in ['board','table','actions'] %}
+{% if can_assign and view in ['board','table','mine','actions'] %}
 <div class="cmp-saved-views" id="cx-saved-views">
   <button class="cx-saved-view-btn" data-params='{"view":"table"}' type="button">All</button>
   <button class="cx-saved-view-btn" data-params='{"view":"table","status":"OPEN","unassigned":"1"}' type="button">Unassigned</button>
@@ -745,6 +745,28 @@
     + Raise a complaint
   </a>
 </div>
+{% endif %}
+
+{# SECTION: Search visible complaints #}
+{% if role != 'maintenance' and view == 'mine' %}
+<section class="cx-card cx-card-pad cx-section">
+  <label for="directory-search"><strong>Search visible complaints</strong></label>
+  <input id="directory-search" class="cx-input" type="search" autocomplete="off" maxlength="120" placeholder="Search by complaint ID, title, description or location…">
+  <div id="directory-search-results" class="cx-search-results" aria-live="polite">
+    <span class="cx-muted">Search results only include complaints available to your account.</span>
+  </div>
+</section>
+{% endif %}
+
+{# SECTION: Search visible complaints #}
+{% if role != 'maintenance' and view == 'mine' %}
+<section class="cx-card cx-card-pad cx-section">
+  <label for="directory-search"><strong>Search visible complaints</strong></label>
+  <input id="directory-search" class="cx-input" type="search" autocomplete="off" maxlength="120" placeholder="Search by complaint ID, title, description or location…">
+  <div id="directory-search-results" class="cx-search-results" aria-live="polite">
+    <span class="cx-muted">Search results only include complaints available to your account.</span>
+  </div>
+</section>
 {% endif %}
 
 {# SECTION: Board view (clean status tabs + sticky column headers; vertical tabs on mobile!) #}

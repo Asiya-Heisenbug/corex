@@ -22,6 +22,8 @@
   <div class="form-grid" style="margin-top:14px">
     <div><span class="muted">Starts</span><br><strong>{{ ev.start }}</strong></div>
     <div><span class="muted">Ends</span><br><strong>{{ ev.end }}</strong></div>
+    <div><span class="muted">Category</span><br><strong>{{ ev.category }}</strong></div>
+    <div><span class="muted">Reg. deadline</span><br><strong>{{ ev.registration_deadline }}</strong></div>
     <div><span class="muted">Participation</span><br><strong>{% if team_mode %}Team, {{ ev.team_min }} to {{ ev.team_max }} people including you{% else %}Individual{% endif %}</strong></div>
     <div><span class="muted">Department</span><br><strong>{{ ev.department }}</strong></div>
     <div><span class="muted">Organiser</span><br><strong>{{ ev.organizer }}</strong></div>
@@ -132,6 +134,35 @@
   <div class="form-actions" style="justify-content:flex-start">
     <a class="secondary-button" href="{{ url_for('events.volunteers_page', event_id=ev.id) }}">Manage volunteers</a>
   </div>
+</section>
+{% endif %}
+
+{% if analytics %}
+<div class="stats-grid">
+  <div class="stat-card"><p class="stat-label">Registrations</p><h2>{{ analytics.registrations }}</h2></div>
+  <div class="stat-card"><p class="stat-label">Seats filled</p><h2>{{ analytics.fill_pct }}%</h2></div>
+  <div class="stat-card"><p class="stat-label">Attended</p><h2>{{ analytics.attended }} ({{ analytics.attendance_pct }}%)</h2></div>
+  <div class="stat-card"><p class="stat-label">Waitlist</p><h2>{{ analytics.waitlist }}</h2></div>
+</div>
+{% endif %}
+
+{% if can_waitlist %}
+<section class="management-card">
+  <div class="section-heading">
+    <h2>Waitlist</h2>
+    <span class="status-badge status-pending">Event full · {{ waitlisted and 'On waitlist' or 'Open' }}</span>
+  </div>
+  {% if waitlisted %}
+    <p class="hint" style="margin-bottom:12px">You are on the waitlist. We'll notify you if a seat opens up.</p>
+    <form method="post" action="{{ url_for('events.leave_waitlist', event_id=ev.id) }}">
+      <button class="secondary-button" type="submit">Leave waitlist</button>
+    </form>
+  {% else %}
+    <p class="hint" style="margin-bottom:12px">All {{ ev.capacity }} seats are currently taken. Join the waitlist to be notified if a seat opens.</p>
+    <form method="post" action="{{ url_for('events.join_waitlist', event_id=ev.id) }}">
+      <button class="primary-button" type="submit">Join waitlist</button>
+    </form>
+  {% endif %}
 </section>
 {% endif %}
 

@@ -4,6 +4,7 @@ dnspython
 python-dotenv
 bcrypt
 argon2-cffi
+cryptography
 tzdata
 qrcode[pil]
 Pillow

@@ -168,6 +168,84 @@
       });
     })();
 
+    // ─── Visible Complaint Search ────────────────────────────────────────────
+
+    (function initDirectorySearch() {
+      var input = document.getElementById("directory-search");
+      var results = document.getElementById("directory-search-results");
+      if (!input || !results) return;
+
+      var timer;
+      var controller;
+
+      function render(items, query) {
+        results.replaceChildren();
+        var heading = document.createElement("span");
+        heading.className = "cx-muted";
+        heading.textContent = query ? "Matching complaints" : "Recent visible complaints";
+        results.appendChild(heading);
+
+        if (!items.length) {
+          var empty = document.createElement("span");
+          empty.className = "cx-muted";
+          empty.textContent = "No visible matches found.";
+          results.appendChild(empty);
+          return;
+        }
+
+        items.forEach(function (item) {
+          var row = document.createElement("div");
+          row.className = "quick-result";
+          var summary = document.createElement("span");
+          summary.textContent = [
+            item.complaint_no,
+            item.title,
+            item.category,
+            item.location,
+            (item.status || "OPEN").replace(/_/g, " ")
+          ].join(" · ");
+          var link = document.createElement("a");
+          link.href = "{{ url_for('complaints.list_complaints') }}?q=" + encodeURIComponent(item.complaint_no);
+          link.textContent = "View complaint";
+          row.append(summary, link);
+          results.appendChild(row);
+        });
+      }
+
+      function search() {
+        var query = input.value.trim();
+        if (query.length === 1) {
+          if (controller) controller.abort();
+          results.textContent = "Enter at least two characters to search.";
+          return;
+        }
+
+        if (controller) controller.abort();
+        controller = new AbortController();
+        results.textContent = "Searching permitted complaints…";
+        fetch("{{ url_for('complaints.search_directory') }}?q=" + encodeURIComponent(query), {
+          signal: controller.signal
+        }).then(function (response) {
+          return response.json().then(function (data) {
+            if (!response.ok) throw new Error(data.error || "Complaint search failed.");
+            return data;
+          });
+        }).then(function (data) {
+          render(data.items || [], query);
+        }).catch(function (error) {
+          if (error.name !== "AbortError") {
+            results.textContent = error.message || "Complaint search failed.";
+          }
+        });
+      }
+
+      input.addEventListener("focus", search);
+      input.addEventListener("input", function () {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(search, 250);
+      });
+    })();
+
     // ─── 5. Quick Filter Auto-submit ──────────────────────────────────────────
 
     document.querySelectorAll("select.cx-quick-filter").forEach(function (sel) {

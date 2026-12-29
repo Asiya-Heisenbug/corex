@@ -9,6 +9,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}COREX | SDNB{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <script>
@@ -25,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261229-campus-entry-zoom') }}">
 </head>
 
 <body>
@@ -101,7 +102,11 @@
                 </a>
                 {% else %}
                 <span class="user-chip">
+                    {% if g.current_user.get('avatar_url') %}
+                    <img class="avatar" src="{{ g.current_user.get('avatar_url') }}" alt="{{ g.current_user.get('name') or 'Profile photo' }}">
+                    {% else %}
                     <span class="avatar">{{ (g.current_user.get('name') or g.current_user.get('email') or 'U')[0]|upper }}</span>
+                    {% endif %}
                     <span>{{ g.current_user.get('name') or g.current_user.get('email') }}</span>
                     <small>{{ g.current_user.get('role')|replace('_', ' ')|title }}</small>
                 </span>
@@ -179,6 +184,39 @@
 
 {% block scripts %}{% endblock %}
 
+<script>
+    (function () {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (!meta) return;
+        document.querySelectorAll('form').forEach(function (form) {
+            if (form.method.toLowerCase() !== 'post' || form.querySelector('[name="csrf_token"]')) return;
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'csrf_token';
+            input.value = meta.content;
+            form.appendChild(input);
+        });
+        if (window.fetch && window.Headers && window.URL) {
+            var originalFetch = window.fetch;
+            window.fetch = function (input, init) {
+                var options = init || {};
+                var method = (options.method || (input && input.method) || 'GET').toUpperCase();
+                if (['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) !== -1) {
+                    var targetUrl = typeof input === 'string' || input instanceof URL ? input : input.url;
+                    var target = new URL(targetUrl, window.location.href);
+                    if (target.origin === window.location.origin) {
+                        var headers = new Headers(options.headers || (input && input.headers) || {});
+                        if (!headers.has('X-CSRFToken') && !headers.has('X-CSRF-Token')) {
+                            headers.set('X-CSRFToken', meta.content);
+                        }
+                        options = Object.assign({}, options, { headers: headers });
+                    }
+                }
+                return originalFetch.call(this, input, options);
+            };
+        }
+    })();
+</script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

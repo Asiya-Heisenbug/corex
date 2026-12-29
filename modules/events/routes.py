@@ -7,13 +7,14 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import qrcode
+from bson import ObjectId
 from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
 from pymongo.errors import DuplicateKeyError
 
 from config import Config
 from database import (
     classrooms, departments, event_attendance, event_registrations, event_volunteers,
-    events, hall_bookings, users, to_oid,
+    event_waitlist, events, hall_bookings, users, to_oid,
 )
 from services.attendance_codes import CODE_LENGTH, generate_attendance_code, normalize_attendance_code
 from services.audit import log_action
@@ -23,6 +24,7 @@ from services.notifications import create_notification
 from services.permissions import (
     CAMPUS_ADMIN, EVENT_COORDINATOR, FACULTY_STAFF, HOD, STUDENT, SUPER_ADMIN, login_required, roles_required,
 )
+from services.venue_bookings import create_venue_booking
 
 events_bp = Blueprint("events", __name__, url_prefix="/events")
 IST = ZoneInfo("Asia/Kolkata")
@@ -32,6 +34,7 @@ MANAGERS = (SUPER_ADMIN, CAMPUS_ADMIN, EVENT_COORDINATOR)
 VIEWERS = (SUPER_ADMIN, CAMPUS_ADMIN, HOD, FACULTY_STAFF, EVENT_COORDINATOR)
 REGISTRANTS = (STUDENT,)
 STATUSES = ("pending", "approved", "rejected", "cancelled")
+EVENT_CATEGORIES = ("Technical", "Cultural", "Workshop", "Seminar", "Sports", "Club Activity", "Other")
 BADGES = {"approved": "status-approved", "pending": "status-pending"}
 CHECKIN_EARLY = timedelta(0)
 MAX_TEAM_EXTRA = 19
@@ -67,7 +70,7 @@ def _end(event):
 
 
 def _fmt(value):
-    return _utc(value).astimezone(IST).strftime("%d/%m/%Y %I:%M %p")
+    return _utc(value).astimezone(IST).strftime("%d-%m-%Y %I:%M %p")
 
 
 def _safe(action):
@@ -125,10 +128,14 @@ def _parse_slot(form):
     if not (day and start and end):
         raise ValueError("Pick a date, start time and end time.")
     try:
-        start_local = datetime.strptime(f"{day} {start}", "%d/%m/%Y %H:%M").replace(tzinfo=IST)
-        end_local = datetime.strptime(f"{day} {end}", "%d/%m/%Y %H:%M").replace(tzinfo=IST)
+        try:
+            start_local = datetime.strptime(f"{day} {start}", "%d-%m-%Y %H:%M").replace(tzinfo=IST)
+            end_local = datetime.strptime(f"{day} {end}", "%d-%m-%Y %H:%M").replace(tzinfo=IST)
+        except ValueError:
+            start_local = datetime.strptime(f"{day} {start}", "%d/%m/%Y %H:%M").replace(tzinfo=IST)
+            end_local = datetime.strptime(f"{day} {end}", "%d/%m/%Y %H:%M").replace(tzinfo=IST)
     except ValueError:
-        raise ValueError("Use DD/MM/YYYY for the date and a valid time.")
+        raise ValueError("Use DD-MM-YYYY for the date and a valid time.")
     if end_local <= start_local:
         raise ValueError("End time must be after start time.")
     return start_local.astimezone(timezone.utc), end_local.astimezone(timezone.utc)
@@ -253,11 +260,13 @@ def _view(event, dept_names):
     return {
         "id": str(event["_id"]),
         "title": event["title"],
+        "category": event.get("category") or "Other",
         "description": event.get("description", ""),
         "department": dept_names.get(event.get("department_id"), "-"),
         "venue": event.get("venue_code", "-"),
         "start": _fmt(event["start_at"]),
         "end": _fmt(event["end_at"]),
+        "registration_deadline": _fmt(event["registration_deadline"]) if event.get("registration_deadline") else _fmt(event["start_at"]),
         "capacity": event["capacity"],
         "participation": event.get("participation", "team" if event.get("team_max", 1) > 1 else "individual"),
         "team_min": event.get("team_min", 1),
@@ -289,12 +298,12 @@ def _reg_view(reg, attended):
     }
 
 
-def _notify(recipient_id, title, message, event):
+def _notify(recipient_id, title, message, event, module="events"):
     create_notification(
         recipient_id,
         title,
         message,
-        "events",
+        module,
         event["_id"],
         url_for("events.event_detail", event_id=str(event["_id"])),
     )
@@ -485,13 +494,29 @@ def _event_from_form(form, user):
     if _venue_busy(venue_id, start_at, end_at):
         raise ValueError("This room is already booked for that time.")
 
+    category = form.get("category", "Other").strip()
+    if category not in EVENT_CATEGORIES:
+        category = "Other"
+
+    reg_deadline = start_at
+    raw_deadline = form.get("registration_deadline", "").strip()
+    if raw_deadline:
+        try:
+            reg_deadline = datetime.strptime(raw_deadline, "%Y-%m-%dT%H:%M").replace(tzinfo=IST).astimezone(timezone.utc)
+        except ValueError:
+            raise ValueError("Registration deadline must be a valid date and time.")
+        if reg_deadline > start_at:
+            raise ValueError("Registration deadline cannot be after the event start time.")
+
     data = {
         "title": title,
+        "category": category,
         "description": form.get("description", "").strip()[:1000],
         "department_id": department_id,
         "participation": participation,
         "start_at": start_at,
         "end_at": end_at,
+        "registration_deadline": reg_deadline,
         "capacity": capacity,
         "team_min": team_min,
         "team_max": team_max,
@@ -643,6 +668,9 @@ def list_events():
     status = request.args.get("status", "")
     if status in STATUSES:
         conditions.append({"status": status})
+    category = request.args.get("category", "").strip()
+    if category in EVENT_CATEGORIES:
+        conditions.append({"category": category})
     query = {"$and": conditions} if len(conditions) > 1 else conditions[0]
     rows = list(events.find(query).sort("start_at", 1))
     names = _names_for([e.get("department_id") for e in rows])
@@ -659,7 +687,9 @@ def list_events():
         departments=_departments() if can_create else [],
         buildings=BUILDINGS,
         statuses=STATUSES,
+        categories=EVENT_CATEGORIES,
         status_filter=status,
+        category_filter=category,
         can_create=can_create,
         is_hod=user["role"] == HOD,
         is_student=user["role"] == STUDENT,
@@ -677,7 +707,10 @@ def create_event():
         return redirect(url_for("events.list_events"))
 
     now = _utcnow()
-    result = events.insert_one({
+    event_id = ObjectId()
+    booking_id = ObjectId()
+    event_document = {
+        "_id": event_id,
         **data,
         "organizer_id": user["_id"],
         "organizer_name": user.get("name", ""),
@@ -696,26 +729,36 @@ def create_event():
         "feedback_resubmission": False,
         "winners": [],
         "offline_notice": False,
-        "booking_id": None,
+        "booking_id": booking_id,
         "created_at": now,
         "updated_at": now,
-    })
-    booking = hall_bookings.insert_one({
+    }
+    booking_document = {
+        "_id": booking_id,
         "module": "events",
-        "event_id": result.inserted_id,
+        "event_id": event_id,
         "venue_id": room["_id"],
         "venue_code": room["room_code"],
         "start_at": data["start_at"],
         "end_at": data["end_at"],
         "booked_by": user["_id"],
         "booked_by_name": user.get("name", ""),
+        "department_id": data["department_id"],
         "purpose": f"Event: {data['title']}",
         "status": "pending",
         "created_at": now,
-    })
-    events.update_one({"_id": result.inserted_id}, {"$set": {"booking_id": booking.inserted_id}})
+    }
+    if not create_venue_booking(
+        room["_id"],
+        data["start_at"],
+        data["end_at"],
+        booking_document,
+        extra_documents=((events, event_document),),
+    ):
+        flash("This room was just booked or is no longer available.")
+        return redirect(url_for("events.list_events"))
 
-    event = events.find_one({"_id": result.inserted_id})
+    event = events.find_one({"_id": event_id})
     role_label = user.get("role", "").replace("_", " ").title()
     for approver in _approvers_for(data["department_id"]):
         if approver["_id"] == user["_id"]:
@@ -858,15 +901,37 @@ def event_detail(event_id):
     attended_me = user["_id"] in attended
     approved = event["status"] == "approved"
     started = now >= _start(event)
+    reg_deadline = _utc(event["registration_deadline"]) if event.get("registration_deadline") else _start(event)
+    reg_closed = now >= reg_deadline
+    waitlisted = event_waitlist.find_one({"event_id": oid, "user_id": user["_id"]}, {"_id": 1}) is not None
+    waitlist_count = event_waitlist.count_documents({"event_id": oid})
     team_max = event.get("team_max", 1)
     team_min = event.get("team_min", 1)
     certificates_enabled = bool(event.get("certificates_enabled", False))
     holds_volunteer = volunteer_status in ("pending", "accepted")
     minimal = user["role"] == STUDENT and mine_raw is None and volunteer_doc is None
     registering = (
-        approved and not started and mine_raw is None and not holds_volunteer
+        approved and not reg_closed and mine_raw is None and not holds_volunteer
         and user["role"] in REGISTRANTS and seats_used < event["capacity"]
     )
+    can_waitlist = (
+        approved and not reg_closed and mine_raw is None and not holds_volunteer
+        and user["role"] in REGISTRANTS and seats_used >= event["capacity"]
+    )
+    analytics = None
+    if manage:
+        reg_count = event_registrations.count_documents({"event_id": oid})
+        att_count = len(attended)
+        fill_pct = round((seats_used / event["capacity"]) * 100) if event.get("capacity") else 0
+        att_pct = round((att_count / reg_count) * 100) if reg_count else 0
+        analytics = {
+            "registrations": reg_count,
+            "seats_used": seats_used,
+            "fill_pct": fill_pct,
+            "attended": att_count,
+            "attendance_pct": att_pct,
+            "waitlist": waitlist_count,
+        }
     regs = list(event_registrations.find({"event_id": oid}).sort("created_at", 1)) if manage else []
     mine_code = mine_raw.get("attendance_code", "") if mine_raw else ""
     can_assign = _can_assign_volunteers(user, event) and approved
@@ -902,6 +967,11 @@ def event_detail(event_id):
         can_export=manage,
         can_view_regs=manage,
         can_register=registering,
+        can_waitlist=can_waitlist,
+        waitlisted=waitlisted,
+        waitlist_count=waitlist_count,
+        reg_closed=reg_closed,
+        analytics=analytics,
         departments=_departments() if registering else [],
         member_slots=list(range(min(max(team_max - 1, 0), MAX_TEAM_EXTRA))),
         team_min=team_min,
@@ -1090,6 +1160,7 @@ def add_volunteer(event_id):
         f"You are invited to volunteer for {event['title']} on {_fmt(event['start_at'])} "
         f"at {event.get('venue_code', '-')}. Open the event to accept or decline.",
         event,
+        "volunteer",
     ))
     _safe(lambda: log_action(user["_id"], "assign_volunteer", "events", "events", event["_id"], {"user": str(target)}))
     flash(f"{student.get('name', 'Student')} invited. They get scanner access only after they accept.")
@@ -1116,6 +1187,7 @@ def remove_volunteer(event_id, user_id):
         "Volunteer role removed",
         f"You are no longer a volunteer for {event['title']}. Your scanner link has stopped working.",
         event,
+        "volunteer",
     ))
     _safe(lambda: log_action(user["_id"], "remove_volunteer", "events", "events", event["_id"], {"user": str(target)}))
     flash("Volunteer removed. Their scanner link has stopped working.")
@@ -1182,6 +1254,7 @@ def volunteer_response(event_id):
             "Volunteer response",
             f"{user.get('name', 'A student')} {verb} the volunteer role for {event['title']}.",
             event,
+            "volunteer",
         ))
     _safe(lambda: log_action(user["_id"], f"volunteer_{verb}", "events", "events", event["_id"]))
     if action == "accept":
@@ -1367,8 +1440,9 @@ def register(event_id):
     try:
         if event["status"] != "approved":
             raise ValueError("Registration is not open for this event.")
-        if _utcnow() >= _start(event):
-            raise ValueError("Registration has closed for this event.")
+        reg_deadline = _utc(event["registration_deadline"]) if event.get("registration_deadline") else _start(event)
+        if _utcnow() >= reg_deadline:
+            raise ValueError("Registration deadline has passed for this event.")
         if event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1}):
             raise ValueError("You are already registered for this event.")
         if _holds_volunteer_role(event, user["_id"]):
@@ -1411,6 +1485,14 @@ def register(event_id):
         return _back(event)
 
     _safe(lambda: _notify(user["_id"], "Registration confirmed", f"You are registered for {event['title']}.", event))
+    organizer_id = event.get("organizer_id")
+    if organizer_id and organizer_id != user["_id"]:
+        _safe(lambda: _notify(
+            organizer_id,
+            "New event registration",
+            f"{user.get('name') or user.get('email') or 'A student'} registered for {event['title']} ({seats} seat(s)).",
+            event,
+        ))
     _safe(lambda: log_action(user["_id"], "register_event", "events", "events", event["_id"], {"seats": seats}))
     flash("You are registered. Your attendance QR and code are shown below.")
     return _back(event)
@@ -1427,7 +1509,56 @@ def unregister(event_id):
         return _deny_back(event, "Attendance is already marked, so you cannot withdraw.")
     event_registrations.delete_one({"event_id": event["_id"], "user_id": user["_id"]})
     _safe(lambda: log_action(user["_id"], "unregister_event", "events", "events", event["_id"]))
+    # Auto-notify next person on waitlist if a seat opened up
+    next_waiter = event_waitlist.find_one({"event_id": event["_id"]}, sort=[("created_at", 1)])
+    if next_waiter and _seats_used(event["_id"]) < event["capacity"]:
+        _safe(lambda w=next_waiter: _notify(
+            w["user_id"],
+            "Seat available",
+            f"A seat opened up for {event['title']}. Register now before it fills.",
+            event,
+        ))
     flash("Registration withdrawn.")
+    return _back(event)
+
+
+@events_bp.route("/<event_id>/waitlist/join", methods=["POST"])
+@roles_required(*REGISTRANTS)
+def join_waitlist(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if event["status"] != "approved" or _utcnow() >= _start(event):
+        return _deny_back(event, "Waitlist is closed for this event.")
+    if event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1}):
+        return _deny_back(event, "You are already registered.")
+    try:
+        event_waitlist.insert_one({
+            "event_id": event["_id"],
+            "user_id": user["_id"],
+            "user_name": user.get("name", ""),
+            "created_at": _utcnow(),
+        })
+    except DuplicateKeyError:
+        pass
+    organizer_id = event.get("organizer_id")
+    if organizer_id and organizer_id != user["_id"]:
+        _safe(lambda: _notify(
+            organizer_id,
+            "New event waitlist request",
+            f"{user.get('name') or user.get('email') or 'A student'} joined the waitlist for {event['title']}.",
+            event,
+        ))
+    flash("Added to the waitlist. We'll notify you if a seat opens.")
+    return _back(event)
+
+
+@events_bp.route("/<event_id>/waitlist/leave", methods=["POST"])
+@roles_required(*REGISTRANTS)
+def leave_waitlist(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    event_waitlist.delete_one({"event_id": event["_id"], "user_id": user["_id"]})
+    flash("Removed from waitlist.")
     return _back(event)
 
 
@@ -1530,7 +1661,7 @@ def certificate(event_id):
         department=department_name,
         organiser=event.get("organizer_name", "-"),
         venue=event.get("venue_code", "-"),
-        event_date=_utc(event["start_at"]).astimezone(IST).strftime("%d/%m/%Y"),
+        event_date=_utc(event["start_at"]).astimezone(IST).strftime("%d-%m-%Y"),
         certificate_id=certificate_id,
         verify_url=verify_url,
         signatory_name=os.getenv("SIGNATORY_NAME", ""),
@@ -1558,7 +1689,7 @@ def verify_certificate(cert_id):
             details = {
                 "name": attendance.get("user_name", ""),
                 "event": event["title"],
-                "date": _utc(event["start_at"]).astimezone(IST).strftime("%d/%m/%Y"),
+                "date": _utc(event["start_at"]).astimezone(IST).strftime("%d-%m-%Y"),
             }
     return render_template("modules/verify_certificate.html", valid=valid, cert_id=cid, details=details)
 

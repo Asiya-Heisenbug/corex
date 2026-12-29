@@ -20,7 +20,7 @@ CARD_LABELS = {
 def _fmt(value):
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(CAMPUS_TZ).strftime("%d/%m/%Y %I:%M %p")
+    return value.astimezone(CAMPUS_TZ).strftime("%d-%m-%Y %I:%M %p")
 
 
 def _card_state(record):

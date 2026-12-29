@@ -8,7 +8,14 @@ from config import Config
 if not Config.MONGO_URI:
     raise RuntimeError("MONGO_URI is missing. Add it to your local .env file.")
 
-client = MongoClient(Config.MONGO_URI, serverSelectionTimeoutMS=10000)
+client = MongoClient(
+    Config.MONGO_URI,
+    serverSelectionTimeoutMS=30000,
+    connectTimeoutMS=20000,
+    socketTimeoutMS=30000,
+    retryWrites=True,
+    retryReads=True,
+)
 db = client[Config.DB_NAME or "corex_db"]
 
 users = db["users"]
@@ -22,6 +29,7 @@ events = db["events"]
 event_registrations = db["event_registrations"]
 event_attendance = db["event_attendance"]
 event_volunteers = db["event_volunteers"]
+event_waitlist = db["event_waitlist"]
 notifications = db["notifications"]
 audit_logs = db["audit_logs"]
 login_attempts = db["login_attempts"]
@@ -31,8 +39,6 @@ complaints = db["complaints"]
 complaint_categories = db["complaint_categories"]
 complaint_updates = db["complaint_updates"]
 complaint_photos = db["complaint_photos"]
-classrooms = db["classrooms"]
-notifications = db["notifications"]
 gate_pass_settings = db["gate_pass_settings"]
 gate_pass_approver_assignments = db["gate_pass_approver_assignments"]
 geofences = db["geofences"]
@@ -57,6 +63,16 @@ faculty_profiles = db["faculty_profiles"]
 faculty_attendance = db["faculty_attendance"]
 class_attendance = db["class_attendance"]
 faculty_leaves = db["faculty_leaves"]
+academic_calendar = db["academic_calendar"]
+connect_posts = db["connect_posts"]
+connect_comments = db["connect_comments"]
+saved_posts = db["saved_posts"]
+leave_requests = db["leave_requests"]
+attendance_sessions = db["attendance_sessions"]
+attendance_records = db["attendance_records"]
+attendance_corrections = db["attendance_corrections"]
+attendance_assignments = db["attendance_assignments"]
+campuses = db["campuses"]
 
 def to_oid(value):
     if value is None or isinstance(value, ObjectId):

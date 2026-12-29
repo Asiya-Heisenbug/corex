@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}COREX | Campus Connect{% endblock %}
+
+{% block page_heading %}Campus Connect{% endblock %}
+
+{% block content %}
+
+{% with messages = get_flashed_messages() %}
+  {% for message in messages %}
+    <div class="alert alert-info">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<section class="management-card">
+  <div class="filter-bar" style="margin-bottom:0">
+    <a class="{% if active_channel == 'all' %}primary-button{% else %}secondary-button{% endif %}" href="{{ url_for('connect.feed', channel='all') }}">All posts</a>
+    {% for val, lbl in channels %}
+    <a class="{% if active_channel == val %}primary-button{% else %}secondary-button{% endif %}" href="{{ url_for('connect.feed', channel=val) }}">{{ lbl }}</a>
+    {% endfor %}
+    <a class="{% if active_channel == 'saved' %}primary-button{% else %}secondary-button{% endif %}" href="{{ url_for('connect.feed', channel='saved') }}">Saved ({{ saved_count }})</a>
+  </div>
+</section>
+
+{% if can_create_post %}
+<section class="management-card">
+  <details>
+    <summary>Share an update or post</summary>
+    <form method="post" action="{{ url_for('connect.create_post') }}" style="margin-top:16px">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="ccTitle">Headline</label>
+          <input id="ccTitle" name="title" maxlength="140" placeholder="What would you like to share?" required>
+        </div>
+        <div class="form-group">
+          <label for="ccChannel">Channel</label>
+          <select id="ccChannel" name="channel">
+            {% for val, lbl in channels %}
+              {% if val != 'announcements' or can_announce %}
+              <option value="{{ val }}">{{ lbl }}</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group full-width">
+          <label for="ccBody">Message</label>
+          <textarea id="ccBody" name="body" rows="3" maxlength="1200" placeholder="Write your post or announcement..." required></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">Publish post</button>
+      </div>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+{% for p in posts %}
+<section class="management-card">
+  <div class="section-heading">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+        <span class="status-badge">{{ p.channel_label }}</span>
+        {% if p.is_pinned %}<span class="status-badge status-approved">Pinned</span>{% endif %}
+        <span class="hint">{{ p.author }} · {{ p.author_role }} · {{ p.when }}</span>
+      </div>
+      <h2>{{ p.title }}</h2>
+    </div>
+    <div class="table-actions">
+      <form method="post" action="{{ url_for('connect.toggle_like', post_id=p.id) }}">
+        <button class="{% if p.liked %}primary-button{% else %}secondary-button{% endif %}" type="submit">♥ {{ p.likes_count }}</button>
+      </form>
+      <form method="post" action="{{ url_for('connect.toggle_save', post_id=p.id) }}">
+        <button class="{% if p.saved %}primary-button{% else %}secondary-button{% endif %}" type="submit">{% if p.saved %}Saved{% else %}Save{% endif %}</button>
+      </form>
+      {% if can_pin %}
+      <form method="post" action="{{ url_for('connect.toggle_pin', post_id=p.id) }}">
+        <button class="secondary-button" type="submit">{% if p.is_pinned %}Unpin{% else %}Pin{% endif %}</button>
+      </form>
+      {% endif %}
+      {% if p.can_moderate %}
+      <form method="post" action="{{ url_for('connect.delete_post', post_id=p.id) }}" onsubmit="return confirm('Remove this post?')">
+        <button class="danger-button" type="submit">Remove</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <p style="white-space:pre-line;color:var(--text-secondary)">{{ p.body }}</p>
+
+  <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border-subtle)">
+    {% for c in p.comments %}
+    <div class="activity-item">
+      <span class="timeline-dot"></span>
+      <div>
+        <strong>{{ c.author }} <span class="hint">({{ c.role }}) · {{ c.when }}</span></strong>
+        <div style="font-size:13px;color:var(--text-secondary);margin-top:2px">{{ c.body }}</div>
+      </div>
+    </div>
+    {% endfor %}
+
+    <form method="post" action="{{ url_for('connect.add_comment', post_id=p.id) }}" class="filter-bar" style="margin-top:10px;margin-bottom:0">
+      <div class="search-box">
+        <input name="body" maxlength="500" placeholder="Add a comment..." required>
+      </div>
+      <button class="secondary-button" type="submit">Reply</button>
+    </form>
+  </div>
+</section>
+{% else %}
+<section class="management-card">
+  <div class="empty-state">No posts in this channel yet.</div>
+</section>
+{% endfor %}
+
+{% endblock %}
