@@ -28,6 +28,7 @@ from modules.student_latecomers.routes import self_latecomer_bp
 from modules.users.routes import users_bp
 from modules.complaints.routes import complaints_bp
 from modules.hall_booking.routes import hall_booking_bp
+from modules.campus_connect import services as campus_connect_services
 from modules.campus_connect.routes import campus_connect_bp
 from modules.faculty_profile.routes import faculty_profile_bp, get_faculty_profile_doc
 from modules.faculty_attendance.routes import faculty_attendance_bp
@@ -261,6 +262,40 @@ def _dashboard_context(user, endpoints):
 
     student_panel = None
     if role == STUDENT:
+        campus_settings = campus_connect_services.get_settings()
+        campus_perms = campus_connect_services.user_permissions(user, campus_settings)
+        campus_connect_highlights = []
+        if campus_perms.get("view_feed"):
+            campus_post_query = {
+                "status": "published",
+                "is_deleted": {"$ne": True},
+            }
+            if campus_settings.get("archive_expired_announcements", True):
+                campus_post_query["$or"] = [
+                    {"expires_at": None},
+                    {"expires_at": {"$exists": False}},
+                    {"expires_at": {"$gt": now}},
+                ]
+            campus_candidates = list(
+                campus_posts.find(campus_post_query)
+                .sort([("pinned", -1), ("published_at", -1)])
+                .limit(300)
+            )
+            visible_campus_posts = [
+                post for post in campus_candidates
+                if campus_connect_services.user_can_view_post(user, post)
+            ]
+            campus_connect_highlights = [
+                {
+                    "id": str(post["_id"]),
+                    "title": post.get("title") or post.get("category", "Campus Update"),
+                    "author": post.get("author_name", "Campus"),
+                    "category": post.get("category", "General"),
+                    "url": url_for("campus_connect.index", post=str(post["_id"])),
+                }
+                for post in visible_campus_posts[:4]
+            ]
+
         reg_docs = list(event_registrations.find({"user_id": user["_id"]}).sort("created_at", -1).limit(8))
         reg_event_ids = [r["event_id"] for r in reg_docs]
         reg_events_map = {e["_id"]: e for e in events.find({"_id": {"$in": reg_event_ids}})} if reg_event_ids else {}
@@ -325,6 +360,8 @@ def _dashboard_context(user, endpoints):
             "announcements": announcements,
             "saved": saved_list,
             "deadlines": deadlines,
+            "campus_connect_enabled": campus_perms.get("view_feed", False),
+            "campus_connect_highlights": campus_connect_highlights,
         }
 
     admin_panel = None

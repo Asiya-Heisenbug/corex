@@ -286,6 +286,25 @@
             {% else %}
             <div class="empty-state">No announcements yet.</div>
             {% endfor %}
+            {% if student_panel.campus_connect_enabled %}
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)">
+                <div class="section-heading">
+                    <h3>Campus Connect Highlights</h3>
+                    <a class="link-button" href="{{ url_for('campus_connect.index') }}">Open feed →</a>
+                </div>
+                {% for post in student_panel.campus_connect_highlights %}
+                <a class="activity-item" href="{{ post.url }}">
+                    <span class="timeline-dot"></span>
+                    <div>
+                        <strong>{{ post.title }}</strong>
+                        <small>{{ post.author }} · {{ post.category }}</small>
+                    </div>
+                </a>
+                {% else %}
+                <div class="empty-state">No Campus Connect posts are visible to you yet.</div>
+                {% endfor %}
+            </div>
+            {% endif %}
             {% if student_panel.saved %}
             <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)">
                 <p class="hint" style="margin-bottom:8px">Saved posts</p>
