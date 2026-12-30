@@ -286,12 +286,20 @@ def _view(event, dept_names):
 def _reg_view(reg, attended):
     mark = attended.get(reg["user_id"])
     team_members = reg.get("team_members") or []
+    team_leader_id = reg.get("team_leader_id", reg["user_id"])
+    is_team_leader = team_leader_id == reg["user_id"]
+    other_members = [
+        member for member in team_members
+        if not isinstance(member, dict) or member.get("user_id") != team_leader_id
+    ] if not is_team_leader else team_members
     return {
         "user_id": str(reg["user_id"]),
         "name": reg.get("user_name", ""),
         "email": reg.get("user_email", ""),
         "team": reg.get("team_name") or "-",
-        "members": _members_text(team_members) or "-",
+        "members": _members_text(other_members) or "-",
+        "team_leader": reg.get("team_leader_name") or reg.get("user_name", ""),
+        "is_team_leader": is_team_leader,
         "team_size": len(team_members) + 1,
         "seats": reg.get("seats", 1),
         "code": reg.get("attendance_code", ""),
@@ -1591,11 +1599,15 @@ def register(event_id):
         attendance_codes.add(attendance_code)
         registration_docs.append({
             "event_id": event["_id"],
+            "eventId": event["_id"],
             "user_id": participant_id,
+            "student_id": participant_id,
+            "studentId": participant_id,
             "user_name": person.get("name") or person.get("email", ""),
             "user_email": person.get("email", ""),
             "team_id": team_id,
             "team_leader_id": user["_id"],
+            "team_leader_name": user.get("name") or user.get("email", ""),
             "team_name": team_name,
             "team_members": [member for member in roster if member["user_id"] != participant_id],
             "seats": 1,
@@ -1611,20 +1623,13 @@ def register(event_id):
         flash("You are already registered for this event.")
         return _back(event)
 
-    for participant in registered_people:
-        participant_id = participant["user_id"]
-        message = (
-            f"You are registered for {event['title']}."
-            if participant_id == user["_id"]
-            else f"You are registered for {event['title']} as a member of team {team_name}."
-        )
-        _safe(lambda pid=participant_id, msg=message: _notify(pid, "Registration confirmed", msg, event))
-    organizer_id = event.get("organizer_id")
-    if organizer_id and organizer_id != user["_id"]:
-        _safe(lambda: _notify(
-            organizer_id,
-            "New event registration",
-            f"{user.get('name') or user.get('email') or 'A student'} registered for {event['title']} ({seats} seat(s)).",
+    leader_name = user.get("name") or user.get("email") or "The team leader"
+    for member in members:
+        _safe(lambda m=member: _notify(
+            m["user_id"],
+            "Team registration confirmed",
+            f"{leader_name} registered you as a member of team {team_name} for {event['title']}. "
+            "Your event registration is confirmed.",
             event,
         ))
     _safe(lambda: log_action(user["_id"], "register_event", "events", "events", event["_id"], {"seats": seats}))

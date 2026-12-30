@@ -201,7 +201,7 @@
 <section class="management-card">
   <div class="section-heading"><h2>You are registered for this event</h2></div>
   <p>
-    {% if mine.team != '-' %}Team <strong>{{ mine.team }}</strong> ({{ mine.team_size }} people). Other members: {{ mine.members }}{% else %}Registered individually{% endif %}
+    {% if mine.team != '-' %}Team <strong>{{ mine.team }}</strong> ({{ mine.team_size }} people). Team leader: <strong>{{ mine.team_leader }}</strong>{% if mine.is_team_leader %} (you){% endif %}. Other members: {{ mine.members }}{% else %}Registered individually{% endif %}
   </p>
 
   {% if mine_code %}

@@ -120,9 +120,9 @@ def _dashboard_context(user, endpoints):
         }
 
     elif role == EVENT_COORDINATOR:
-        my_created_ids = [e["_id"] for e in events.find({"created_by": user["_id"]}, {"_id": 1})]
-        stats.append({"label": "Approved events", "value": events.count_documents({"created_by": user["_id"], "status": "approved"})})
-        stats.append({"label": "Pending approvals", "value": events.count_documents({"created_by": user["_id"], "status": "pending"})})
+        my_created_ids = [e["_id"] for e in events.find({"organizer_id": user["_id"]}, {"_id": 1})]
+        stats.append({"label": "Approved events", "value": events.count_documents({"organizer_id": user["_id"], "status": "approved"})})
+        stats.append({"label": "Pending approvals", "value": events.count_documents({"organizer_id": user["_id"], "status": "pending"})})
         reg_count = event_registrations.count_documents({"event_id": {"$in": my_created_ids}}) if my_created_ids else 0
         vol_count = event_volunteers.count_documents({"event_id": {"$in": my_created_ids}}) if my_created_ids else 0
         stats.append({"label": "Registrations", "value": reg_count})
