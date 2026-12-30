@@ -410,33 +410,32 @@ def _unique_attendance_code():
 
 
 def _ensure_team_member_registrations(event):
-    """Repair legacy team registrations that have only one event row."""
+    """Split legacy team rows into one registration and QR code per person."""
     event_id = event["_id"]
     repaired = False
-    leader_rows = list(event_registrations.find({
+    for leader in event_registrations.find({
         "event_id": event_id,
         "team_members": {"$type": "array", "$ne": []},
-    }))
-
-    for leader in leader_rows:
+    }):
         team_id = leader.get("team_id") or ObjectId()
         team_name = leader.get("team_name", "")
         leader_id = leader.get("team_leader_id", leader["user_id"])
-        leader_row = event_registrations.find_one({"event_id": event_id, "user_id": leader_id})
+        leader_row = event_registrations.find_one({
+            "event_id": event_id,
+            "user_id": leader_id,
+        })
         if leader_row is None:
             continue
 
         people = [{
             "user_id": leader_row["user_id"],
-            "name": leader_row.get("user_name", ""),
+            "name": leader_row.get("user_name") or leader_row.get("user_email", ""),
             "email": leader_row.get("user_email", ""),
             "roll_no": "",
             "department": "-",
         }]
-        member_rows = leader_row.get("team_members") or []
         used_ids = {leader_row["user_id"]}
-
-        for member in member_rows:
+        for member in leader_row.get("team_members") or []:
             if not isinstance(member, dict):
                 continue
             member_id = member.get("user_id")
@@ -450,20 +449,31 @@ def _ensure_team_member_registrations(event):
                     member_id = account["_id"]
             if not member_id or member_id in used_ids:
                 continue
-            account = users.find_one({"_id": member_id}, {"name": 1, "email": 1, "roll_no": 1})
-            if account:
-                people.append({
-                    "user_id": member_id,
-                    "name": account.get("name") or member.get("name") or account.get("email", ""),
-                    "email": account.get("email") or member.get("email", ""),
-                    "roll_no": account.get("roll_no") or member.get("roll_no", ""),
-                    "department": member.get("department", "-"),
-                })
+            account = users.find_one(
+                {"_id": member_id},
+                {"name": 1, "email": 1, "roll_no": 1},
+            )
+            name = account.get("name") or member.get("name") or account.get("email", "") if account else member.get("name", "")
+            email = account.get("email") or member.get("email", "") if account else member.get("email", "")
+            roll_no = account.get("roll_no") or member.get("roll_no", "") if account else member.get("roll_no", "")
+            people.append({
+                "user_id": member_id,
+                "name": name,
+                "email": email,
+                "roll_no": roll_no,
+                "department": member.get("department", "-"),
+            })
             used_ids.add(member_id)
+
+        if len(people) == 1:
+            continue
 
         for person in people:
             person_id = person["user_id"]
-            existing = event_registrations.find_one({"event_id": event_id, "user_id": person_id})
+            existing = event_registrations.find_one({
+                "event_id": event_id,
+                "user_id": person_id,
+            })
             other_members = [
                 {
                     "user_id": p["user_id"],
@@ -502,7 +512,10 @@ def _ensure_team_member_registrations(event):
             else:
                 if not existing.get("attendance_code"):
                     fields["attendance_code"] = _unique_attendance_code()
-                event_registrations.update_one({"_id": existing["_id"]}, {"$set": fields})
+                event_registrations.update_one(
+                    {"_id": existing["_id"]},
+                    {"$set": fields},
+                )
     return repaired
 
 
@@ -522,69 +535,6 @@ def _record_scan(event, volunteer_id, volunteer_name, raw_code):
         _safe(lambda: log_action(volunteer_id, "scan_attendance", "events", "events", event["_id"], {"user": str(reg["user_id"])}))
         return "ok", f"{name} marked present."
     return "already", f"{name} is already marked present."
-
-
-def _scanner_roster(event):
-    registrations = list(event_registrations.find(
-        {"event_id": event["_id"]},
-        {"user_id": 1, "user_name": 1, "team_name": 1, "team_leader_id": 1},
-    ).sort("created_at", 1))
-    user_ids = [registration["user_id"] for registration in registrations]
-    attended = {
-        row["user_id"]: row
-        for row in event_attendance.find(
-            {"event_id": event["_id"], "user_id": {"$in": user_ids}},
-            {"user_id": 1, "method": 1},
-        )
-    } if user_ids else {}
-
-    present = []
-    pending = []
-    for registration in registrations:
-        team_name = registration.get("team_name") or ""
-        if team_name:
-            is_team_leader = registration.get(
-                "team_leader_id", registration["user_id"]
-            ) == registration["user_id"]
-            role = "Team leader" if is_team_leader else "Team member"
-        else:
-            role = "Individual"
-        person = {
-            "name": registration.get("user_name", "Participant"),
-            "team": team_name or "Individual",
-            "role": role,
-        }
-        mark = attended.get(registration["user_id"])
-        if mark:
-            person["method"] = mark.get("method", "")
-            present.append(person)
-        else:
-            pending.append(person)
-    return {
-        "present": present,
-        "pending": pending,
-        "total": len(registrations),
-        "present_count": len(present),
-        "pending_count": len(pending),
-    }
-
-
-def _attendance_snapshot(event):
-    registrations = list(event_registrations.find({"event_id": event["_id"]}).sort("created_at", 1))
-    attended = {
-        row["user_id"]: row
-        for row in event_attendance.find({"event_id": event["_id"]})
-    }
-    participants = [_reg_view(registration, attended) for registration in registrations]
-    present = sum(1 for participant in participants if participant["attended"])
-    total = len(participants)
-    return {
-        "participants": participants,
-        "registrations": total,
-        "attended": present,
-        "pending": total - present,
-        "attendance_pct": round((present / total) * 100) if total else 0,
-    }
 
 
 def _volunteer_candidates(event, query_text):
@@ -918,6 +868,10 @@ def list_events():
             conditions.append({"_id": {"$in": volunteered_ids}})
         else:
             conditions.append({"end_at": {"$gt": now}})
+    elif status == "mine" and not is_student:
+        conditions.append({"organizer_id": user["_id"]})
+    elif status == "past" and not is_student:
+        conditions.append({"end_at": {"$lte": now}})
     elif status in STATUSES:
         conditions.append({"status": status})
     elif status not in student_statuses:
@@ -967,7 +921,7 @@ def list_events():
         events=views,
         departments=_departments() if can_create else [],
         buildings=BUILDINGS,
-        statuses=student_statuses if is_student else STATUSES,
+        statuses=student_statuses if is_student else STATUSES + ("mine", "past"),
         categories=EVENT_CATEGORIES,
         status_filter=status,
         category_filter=category,
@@ -1303,7 +1257,14 @@ def attendance_status(event_id):
     event = _load_event(event_id)
     if not _can_manage(user, event):
         abort(403)
-    snapshot = _attendance_snapshot(event)
+    _ensure_team_member_registrations(event)
+    registrations = list(event_registrations.find({"event_id": event["_id"]}).sort("created_at", 1))
+    attended = {
+        row["user_id"]: row
+        for row in event_attendance.find({"event_id": event["_id"]})
+    }
+    participants = [_reg_view(registration, attended) for registration in registrations]
+    present = sum(1 for participant in participants if participant["attended"])
     response = jsonify({
         "participants": [
             {
@@ -1311,12 +1272,12 @@ def attendance_status(event_id):
                 "attended": participant["attended"],
                 "method": participant["method"],
             }
-            for participant in snapshot["participants"]
+            for participant in participants
         ],
-        "registrations": snapshot["registrations"],
-        "attended": snapshot["attended"],
-        "pending": snapshot["pending"],
-        "attendance_pct": snapshot["attendance_pct"],
+        "registrations": len(participants),
+        "attended": present,
+        "pending": len(participants) - present,
+        "attendance_pct": round((present / len(participants)) * 100) if participants else 0,
     })
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1593,6 +1554,40 @@ def _private_scanner_context(token):
     return doc, event, volunteer
 
 
+def _scanner_roster(event):
+    registrations = list(event_registrations.find(
+        {"event_id": event["_id"]},
+        {"user_id": 1, "user_name": 1, "team_name": 1, "team_leader_id": 1},
+    ).sort("created_at", 1))
+    user_ids = [registration["user_id"] for registration in registrations]
+    attended = {
+        row["user_id"]: row
+        for row in event_attendance.find(
+            {"event_id": event["_id"], "user_id": {"$in": user_ids}},
+            {"user_id": 1, "method": 1},
+        )
+    } if user_ids else {}
+
+    present = []
+    pending = []
+    for registration in registrations:
+        team_name = registration.get("team_name") or ""
+        is_team_leader = registration.get("team_leader_id", registration["user_id"]) == registration["user_id"]
+        person = {
+            "name": registration.get("user_name", "Participant"),
+            "team": team_name or "Individual",
+            "role": "Team leader" if team_name and is_team_leader else "Team member" if team_name else "Individual",
+        }
+        (present if registration["user_id"] in attended else pending).append(person)
+    return {
+        "present": present,
+        "pending": pending,
+        "total": len(registrations),
+        "present_count": len(present),
+        "pending_count": len(pending),
+    }
+
+
 @events_bp.route("/scan/<token>/roster", methods=["GET"])
 def private_scanner_roster(token):
     context = _private_scanner_context(token)
@@ -1611,16 +1606,13 @@ def private_scanner(token):
     context = _private_scanner_context(token)
     if context is None:
         if request.method == "POST" and request.accept_mimetypes.best == "application/json":
-            response = jsonify({"state": "error", "message": invalid_message})
-            response.status_code = 404
-            response.headers["Cache-Control"] = "no-store"
-            return response
+            return jsonify({"state": "error", "message": invalid_message}), 404
         response = make_response(render_template("modules/scanner.html", invalid=True, message=invalid_message))
         response.headers["Cache-Control"] = "no-store"
         return response
+
     doc, event, volunteer = context
     _ensure_team_member_registrations(event)
-
     now = _utcnow()
     closed_reason = ""
     if event["status"] != "approved":
@@ -1640,11 +1632,7 @@ def private_scanner(token):
             code = normalize_attendance_code(request.form.get("code", ""))
             state, message = _record_scan(event, doc["user_id"], volunteer.get("name", ""), code)
         if request.accept_mimetypes.best == "application/json":
-            response = jsonify({
-                "state": state,
-                "message": message,
-                **_scanner_roster(event),
-            })
+            response = jsonify({"state": state, "message": message, **_scanner_roster(event)})
             response.headers["Cache-Control"] = "no-store"
             return response
 

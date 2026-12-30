@@ -441,13 +441,14 @@ function copyText(elementId, stateId) {
             return item.user_id === row.getAttribute("data-participant-id");
           });
           if (!participant) return;
-          var status = participant.attended ? "Present" : "Not scanned";
+          var status = participant.attended ? "Present" : "Not marked";
           if (participant.attended && participant.method) {
             status += " · " + participant.method.replace(/_/g, " ").replace(/\b\w/g, function (letter) {
               return letter.toUpperCase();
             });
           }
-          row.querySelector(".participant-attendance").textContent = status;
+          var statusNode = row.querySelector(".participant-attendance");
+          if (statusNode) statusNode.textContent = status;
         });
         summary.textContent = "Present " + data.attended + " · pending " + data.pending + " · " + data.registrations + " registered";
         if (metric) metric.textContent = data.attended + " (" + data.attendance_pct + "%)";
