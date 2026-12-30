@@ -1,5 +1,6 @@
 import os
 import re
+import secrets
 from datetime import datetime, timezone
 from bson import ObjectId
 from bcrypt import gensalt, hashpw
@@ -63,6 +64,30 @@ def backfill_attendance_codes():
     print(f"Attendance codes added: {filled}")
 
 
+def backfill_participant_scan_tokens():
+    filled = 0
+    reserved = set(
+        reg["participant_scan_token"]
+        for reg in event_registrations.find(
+            {"participant_scan_token": {"$exists": True, "$nin": [None, ""]}},
+            {"participant_scan_token": 1},
+        )
+        if isinstance(reg.get("participant_scan_token"), str)
+    )
+    for reg in event_registrations.find({"participant_scan_token": {"$in": [None, ""]}}, {"_id": 1}):
+        while True:
+            token = secrets.token_hex(16).upper()
+            if token not in reserved:
+                reserved.add(token)
+                break
+        event_registrations.update_one(
+            {"_id": reg["_id"]},
+            {"$set": {"participant_scan_token": token}},
+        )
+        filled += 1
+    print(f"Participant scan tokens added: {filled}")
+
+
 def create_indexes():
     _safe_index(users, "email", unique=True)
     _safe_index(departments, "code", unique=True)
@@ -81,6 +106,12 @@ def create_indexes():
         "attendance_code",
         unique=True,
         partialFilterExpression={"attendance_code": {"$exists": True}},
+    )
+    _safe_index(
+        event_registrations,
+        "participant_scan_token",
+        unique=True,
+        partialFilterExpression={"participant_scan_token": {"$exists": True}},
     )
     _safe_index(event_attendance, [("event_id", 1), ("user_id", 1)], unique=True)
     _safe_index(event_volunteers, [("event_id", 1), ("user_id", 1)], unique=True)
@@ -403,6 +434,7 @@ def seed_super_admin():
 
 if __name__ == "__main__":
     backfill_attendance_codes()
+    backfill_participant_scan_tokens()
     create_indexes()
     seed_departments()
     backfill_registration_identity_aliases()

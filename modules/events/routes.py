@@ -409,6 +409,34 @@ def _unique_attendance_code():
             return code
 
 
+def _unique_participant_scan_token():
+    while True:
+        token = secrets.token_hex(16).upper()
+        if event_registrations.find_one({"participant_scan_token": token}, {"_id": 1}) is None:
+            return token
+
+
+def _ensure_participant_scan_tokens(event):
+    repaired = 0
+    for reg in event_registrations.find({"event_id": event["_id"]}):
+        token = reg.get("participant_scan_token")
+        if not token:
+            token = _unique_participant_scan_token()
+            event_registrations.update_one(
+                {"_id": reg["_id"]},
+                {"$set": {"participant_scan_token": token}},
+            )
+            repaired += 1
+        elif not isinstance(token, str) or len(token.strip()) != 32:
+            token = _unique_participant_scan_token()
+            event_registrations.update_one(
+                {"_id": reg["_id"]},
+                {"$set": {"participant_scan_token": token}},
+            )
+            repaired += 1
+    return repaired
+
+
 def _ensure_team_member_registrations(event):
     """Split legacy team rows into one registration and QR code per person."""
     event_id = event["_id"]
@@ -496,6 +524,10 @@ def _ensure_team_member_registrations(event):
                 "team_members": other_members,
                 "seats": 1,
                 "legacy_team_backfill": True,
+                "participant_scan_token": (
+                    existing.get("participant_scan_token")
+                    or _unique_participant_scan_token()
+                ) if existing else _unique_participant_scan_token(),
             }
             if existing is None:
                 event_registrations.insert_one({
@@ -512,18 +544,36 @@ def _ensure_team_member_registrations(event):
             else:
                 if not existing.get("attendance_code"):
                     fields["attendance_code"] = _unique_attendance_code()
+                if not existing.get("participant_scan_token"):
+                    fields["participant_scan_token"] = _unique_participant_scan_token()
                 event_registrations.update_one(
                     {"_id": existing["_id"]},
                     {"$set": fields},
                 )
+    _ensure_participant_scan_tokens(event)
     return repaired
 
 
 def _record_scan(event, volunteer_id, volunteer_name, raw_code):
     code = normalize_attendance_code(raw_code)
     if len(code) != CODE_LENGTH:
-        return "error", "Enter the full attendance code."
-    reg = event_registrations.find_one({"attendance_code": code})
+        if len(code) == 32:
+            reg = event_registrations.find_one({
+                "event_id": event["_id"],
+                "participant_scan_token": code,
+            })
+        else:
+            return "error", "Enter the full attendance code or scan the personal QR again."
+    else:
+        reg = event_registrations.find_one({
+            "event_id": event["_id"],
+            "attendance_code": code,
+        })
+        if reg is None:
+            reg = event_registrations.find_one({
+                "event_id": event["_id"],
+                "participant_scan_token": code,
+            })
     if reg is None:
         return "error", "This attendance code is not valid."
     if reg["event_id"] != event["_id"]:
@@ -1840,6 +1890,7 @@ def register(event_id):
         while attendance_code in attendance_codes:
             attendance_code = _unique_attendance_code()
         attendance_codes.add(attendance_code)
+        participant_scan_token = _unique_participant_scan_token()
         registration_docs.append({
             "event_id": event["_id"],
             "eventId": event["_id"],
@@ -1855,6 +1906,7 @@ def register(event_id):
             "team_members": [member for member in roster if member["user_id"] != participant_id],
             "seats": 1,
             "attendance_code": attendance_code,
+            "participant_scan_token": participant_scan_token,
             "feedback": None,
             "created_at": registration_time,
         })
@@ -1997,11 +2049,18 @@ def mark_attendance(event_id):
 def my_code_qr(event_id):
     user = g.current_user
     event = _load_event(event_id)
-    reg = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"attendance_code": 1})
-    if reg is None or not reg.get("attendance_code"):
+    _ensure_team_member_registrations(event)
+    reg = event_registrations.find_one(
+        {"event_id": event["_id"], "user_id": user["_id"]},
+        {"attendance_code": 1, "participant_scan_token": 1},
+    )
+    if reg is None:
+        abort(404)
+    scan_value = reg.get("participant_scan_token") or reg.get("attendance_code")
+    if not scan_value:
         abort(404)
     buffer = io.BytesIO()
-    qrcode.make(reg["attendance_code"]).save(buffer, format="PNG")
+    qrcode.make(scan_value).save(buffer, format="PNG")
     buffer.seek(0)
     return send_file(buffer, mimetype="image/png")
 
