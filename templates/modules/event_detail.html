@@ -374,7 +374,17 @@
           <td style="white-space:normal">{{ r.members }}</td>
           <td>{{ r.seats }}</td>
           <td><strong>{{ r.code }}</strong></td>
-          <td class="participant-attendance">{% if r.attended %}Present{% if r.method %} · {{ r.method|replace('_', ' ')|title }}{% endif %}{% else %}Not scanned{% endif %}</td>
+          <td>
+            <span class="participant-attendance">
+              {% if r.attended %}Present{% if r.method %} · {{ r.method|replace('_', ' ')|title }}{% endif %}{% else %}Not marked{% endif %}
+            </span>
+            {% if not r.attended %}
+            <form method="post" action="{{ url_for('events.mark_attendance', event_id=ev.id) }}" style="margin-top:8px">
+              <input type="hidden" name="user_id" value="{{ r.user_id }}">
+              <button class="secondary-button" type="submit">Mark present</button>
+            </form>
+            {% endif %}
+          </td>
         </tr>
         {% else %}
         <tr><td colspan="7"><div class="empty-state">No registrations yet.</div></td></tr>

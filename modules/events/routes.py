@@ -409,6 +409,103 @@ def _unique_attendance_code():
             return code
 
 
+def _ensure_team_member_registrations(event):
+    """Repair legacy team registrations that have only one event row."""
+    event_id = event["_id"]
+    repaired = False
+    leader_rows = list(event_registrations.find({
+        "event_id": event_id,
+        "team_members": {"$type": "array", "$ne": []},
+    }))
+
+    for leader in leader_rows:
+        team_id = leader.get("team_id") or ObjectId()
+        team_name = leader.get("team_name", "")
+        leader_id = leader.get("team_leader_id", leader["user_id"])
+        leader_row = event_registrations.find_one({"event_id": event_id, "user_id": leader_id})
+        if leader_row is None:
+            continue
+
+        people = [{
+            "user_id": leader_row["user_id"],
+            "name": leader_row.get("user_name", ""),
+            "email": leader_row.get("user_email", ""),
+            "roll_no": "",
+            "department": "-",
+        }]
+        member_rows = leader_row.get("team_members") or []
+        used_ids = {leader_row["user_id"]}
+
+        for member in member_rows:
+            if not isinstance(member, dict):
+                continue
+            member_id = member.get("user_id")
+            if not member_id and member.get("roll_no"):
+                account = users.find_one({
+                    "role": STUDENT,
+                    "is_active": True,
+                    "roll_no": str(member["roll_no"]).strip().upper(),
+                }, {"name": 1, "email": 1, "roll_no": 1})
+                if account:
+                    member_id = account["_id"]
+            if not member_id or member_id in used_ids:
+                continue
+            account = users.find_one({"_id": member_id}, {"name": 1, "email": 1, "roll_no": 1})
+            if account:
+                people.append({
+                    "user_id": member_id,
+                    "name": account.get("name") or member.get("name") or account.get("email", ""),
+                    "email": account.get("email") or member.get("email", ""),
+                    "roll_no": account.get("roll_no") or member.get("roll_no", ""),
+                    "department": member.get("department", "-"),
+                })
+            used_ids.add(member_id)
+
+        for person in people:
+            person_id = person["user_id"]
+            existing = event_registrations.find_one({"event_id": event_id, "user_id": person_id})
+            other_members = [
+                {
+                    "user_id": p["user_id"],
+                    "name": p["name"],
+                    "email": p["email"],
+                    "roll_no": p["roll_no"],
+                    "department": p["department"],
+                }
+                for p in people
+                if p["user_id"] != person_id
+            ]
+            fields = {
+                "eventId": event_id,
+                "student_id": person_id,
+                "studentId": person_id,
+                "team_id": team_id,
+                "team_leader_id": leader_id,
+                "team_leader_name": leader_row.get("team_leader_name") or leader_row.get("user_name", ""),
+                "team_name": team_name,
+                "team_members": other_members,
+                "seats": 1,
+                "legacy_team_backfill": True,
+            }
+            if existing is None:
+                event_registrations.insert_one({
+                    "event_id": event_id,
+                    "user_id": person_id,
+                    "user_name": person["name"],
+                    "user_email": person["email"],
+                    "attendance_code": _unique_attendance_code(),
+                    "feedback": None,
+                    "created_at": leader_row.get("created_at", _utcnow()),
+                    **fields,
+                })
+                repaired = True
+            else:
+                if not existing.get("attendance_code"):
+                    fields["attendance_code"] = _unique_attendance_code()
+                event_registrations.update_one({"_id": existing["_id"]}, {"$set": fields})
+    return repaired
+
+
 def _record_scan(event, volunteer_id, volunteer_name, raw_code):
     code = normalize_attendance_code(raw_code)
     if len(code) != CODE_LENGTH:
@@ -829,7 +926,7 @@ def list_events():
     if category in EVENT_CATEGORIES:
         conditions.append({"category": category})
     query = {"$and": conditions} if len(conditions) > 1 else conditions[0]
-    sort_direction = -1 if is_student and status in ("registered", "volunteered") else 1
+    sort_direction = -1 if not is_student or status in ("registered", "volunteered") else 1
     rows = list(events.find(query).sort("start_at", sort_direction))
     names = _names_for([e.get("department_id") for e in rows])
     tags = _student_tags(user["_id"]) if is_student else {}
@@ -1073,6 +1170,8 @@ def event_detail(event_id):
     user = g.current_user
     event = _load_event(event_id)
     manage = _can_manage(user, event)
+    if manage:
+        _ensure_team_member_registrations(event)
     can_approve_here = _can_approve(user, event) and event["status"] == "pending"
     if event["status"] != "approved" and not (manage or can_approve_here):
         flash("This event is not available to you.")
@@ -1500,6 +1599,7 @@ def private_scanner_roster(token):
     if context is None:
         return jsonify({"error": "This scanner link is not valid or has been revoked."}), 404
     _, event, _ = context
+    _ensure_team_member_registrations(event)
     response = jsonify(_scanner_roster(event))
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1519,6 +1619,7 @@ def private_scanner(token):
         response.headers["Cache-Control"] = "no-store"
         return response
     doc, event, volunteer = context
+    _ensure_team_member_registrations(event)
 
     now = _utcnow()
     closed_reason = ""
@@ -1882,6 +1983,7 @@ def mark_attendance(event_id):
         return _deny_back(event, "You do not have permission to mark attendance for this event.")
     if event["status"] != "approved":
         return _deny_back(event, "Attendance can only be marked for approved events.")
+    _ensure_team_member_registrations(event)
     try:
         target = to_oid(request.form.get("user_id", ""))
     except ValueError:
@@ -1890,7 +1992,16 @@ def mark_attendance(event_id):
     reg = event_registrations.find_one({"event_id": event["_id"], "user_id": target})
     if reg is None:
         return _deny_back(event, "That person is not registered for this event.")
-    return _deny_back(event, "Attendance must be recorded by a volunteer scanning this participant's own QR code.")
+    name = reg.get("user_name") or "Participant"
+    if _mark(event, reg, "manual", {"_id": user["_id"], "name": user.get("name", "")}):
+        _safe(lambda: log_action(
+            user["_id"], "mark_attendance", "events", "events", event["_id"],
+            {"user": str(reg["user_id"]), "method": "manual"},
+        ))
+        flash(f"{name} marked present.")
+    else:
+        flash(f"{name} is already marked present.")
+    return redirect(url_for("events.event_detail", event_id=str(event["_id"])))
 
 
 @events_bp.route("/<event_id>/my-code.png", methods=["GET"])
