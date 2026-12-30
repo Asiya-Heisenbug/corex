@@ -88,6 +88,24 @@ def backfill_participant_scan_tokens():
     print(f"Participant scan tokens added: {filled}")
 
 
+def backfill_event_attendance_student_ids():
+    filled = 0
+    for attendance in event_attendance.find({
+        "$or": [
+            {"student_id": {"$exists": False}},
+            {"student_id": None},
+            {"student_id": ""},
+        ],
+        "user_id": {"$exists": True},
+    }, {"_id": 1, "user_id": 1}):
+        event_attendance.update_one(
+            {"_id": attendance["_id"]},
+            {"$set": {"student_id": attendance["user_id"]}},
+        )
+        filled += 1
+    print(f"Event attendance student IDs added: {filled}")
+
+
 def create_indexes():
     _safe_index(users, "email", unique=True)
     _safe_index(departments, "code", unique=True)
@@ -435,6 +453,7 @@ def seed_super_admin():
 if __name__ == "__main__":
     backfill_attendance_codes()
     backfill_participant_scan_tokens()
+    backfill_event_attendance_student_ids()
     create_indexes()
     seed_departments()
     backfill_registration_identity_aliases()

@@ -384,6 +384,7 @@ def _mark(event, reg, method, marked_by):
         event_attendance.insert_one({
             "event_id": event["_id"],
             "user_id": reg["user_id"],
+            "student_id": reg["user_id"],
             "registration_id": reg["_id"],
             "team_id": reg.get("team_id"),
             "team_name": reg.get("team_name", ""),
@@ -394,7 +395,13 @@ def _mark(event, reg, method, marked_by):
             "marked_at": _utcnow(),
         })
     except DuplicateKeyError:
-        return False
+        already_marked = event_attendance.find_one(
+            {"event_id": event["_id"], "user_id": reg["user_id"]},
+            {"_id": 1},
+        )
+        if already_marked is not None:
+            return False
+        raise
     return True
 
 
