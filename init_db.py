@@ -1,10 +1,11 @@
 import os
+import re
 from datetime import datetime, timezone
 from bcrypt import gensalt, hashpw
 from pymongo.errors import DuplicateKeyError, OperationFailure
 from database import (
     academic_calendar, attendance_assignments, attendance_corrections, attendance_records, attendance_sessions,
-    audit_logs, campuses, classrooms, complaints, connect_comments, connect_posts,
+    audit_logs, campuses, classrooms, complaints, connect_comments, connect_posts, db,
     departments, event_attendance, event_registrations, event_volunteers, event_waitlist,
     events, gate_passes, gate_scans, hall_bookings, latecomers, leave_requests,
     login_attempts, notifications, saved_posts, temp_passwords, users,
@@ -15,7 +16,7 @@ DEPARTMENTS = [
     ("PE", "Department of Physical Education"),
     ("CS-COG", "B.Sc Computer Science with Cognitive Systems"),
     ("BCOM-CA", "B.Com Computer Applications"),
-    ("CS-AI", "B.Sc Computer Science with Artificial Intelligence"),
+    ("CS-AI", "B.Sc Computer Science with AI"),
     ("CS-DS", "B.Sc Computer Science with Data Science"),
     ("TAM", "Tamil"),
     ("ENG", "B.A. English (SFS)"),
@@ -107,8 +108,57 @@ def create_indexes():
 def seed_departments():
     now = datetime.now(timezone.utc)
     for code, name in DEPARTMENTS:
-        if not departments.find_one({"code": code}):
+        existing = departments.find_one({"code": code}, {"_id": 1})
+        if existing is None:
             departments.insert_one({"code": code, "name": name, "created_at": now, "updated_at": now})
+        elif code == "CS-AI":
+            departments.update_one(
+                {"_id": existing["_id"]},
+                {"$set": {"name": "B.Sc Computer Science with AI", "updated_at": now}},
+            )
+    merge_ai_departments()
+
+
+def merge_ai_departments():
+    canonical = departments.find_one({"code": "CS-AI"})
+    if canonical is None:
+        raise RuntimeError("The CS-AI department must exist before department aliases can be merged.")
+
+    def is_ai_department(name):
+        normalized = re.sub(r"[^a-z0-9]", "", (name or "").lower())
+        return normalized in {
+            "bsccomputersciencewithai",
+            "bsccomputersciencewithartificialintelligence",
+        }
+
+    aliases = [
+        row for row in departments.find({"_id": {"$ne": canonical["_id"]}})
+        if is_ai_department(row.get("name"))
+    ]
+    for alias in aliases:
+        for assignment in attendance_assignments.find({"department_id": alias["_id"]}):
+            duplicate = attendance_assignments.find_one({
+                "faculty_id": assignment.get("faculty_id"),
+                "department_id": canonical["_id"],
+                "period": assignment.get("period"),
+                "subject_name": assignment.get("subject_name"),
+            }, {"_id": 1})
+            if duplicate:
+                attendance_assignments.delete_one({"_id": assignment["_id"]})
+        for collection_name in db.list_collection_names():
+            if collection_name == departments.name or collection_name.startswith("system."):
+                continue
+            collection = db[collection_name]
+            for field in ("department_id", "departmentId"):
+                collection.update_many(
+                    {field: alias["_id"]},
+                    {"$set": {field: canonical["_id"]}},
+                )
+                collection.update_many(
+                    {field: str(alias["_id"])},
+                    {"$set": {field: str(canonical["_id"])}},
+                )
+        departments.delete_one({"_id": alias["_id"]})
 
 
 def _admin_department_id():

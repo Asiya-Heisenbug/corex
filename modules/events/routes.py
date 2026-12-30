@@ -285,12 +285,14 @@ def _view(event, dept_names):
 
 def _reg_view(reg, attended):
     mark = attended.get(reg["user_id"])
+    team_members = reg.get("team_members") or []
     return {
         "user_id": str(reg["user_id"]),
         "name": reg.get("user_name", ""),
         "email": reg.get("user_email", ""),
         "team": reg.get("team_name") or "-",
-        "members": _members_text(reg.get("team_members")) or "-",
+        "members": _members_text(team_members) or "-",
+        "team_size": len(team_members) + 1,
         "seats": reg.get("seats", 1),
         "code": reg.get("attendance_code", ""),
         "attended": mark is not None,
@@ -343,23 +345,26 @@ def _members_from_form(form, team_max):
     members = []
     seen = set()
     for i in range(min(max(team_max - 1, 0), MAX_TEAM_EXTRA)):
-        name = form.get(f"member_name_{i}", "").strip()[:80]
         roll = form.get(f"member_roll_{i}", "").strip().upper()[:30]
-        dept_raw = form.get(f"member_dept_{i}", "").strip()
-        if not (name or roll or dept_raw):
+        if not roll:
             continue
-        if not (name and roll and dept_raw):
-            raise ValueError(f"Member {i + 1}: enter the name, roll number and department.")
-        try:
-            dept = departments.find_one({"_id": to_oid(dept_raw)}, {"name": 1})
-        except ValueError:
-            dept = None
-        if dept is None:
-            raise ValueError(f"Member {i + 1}: choose a valid department.")
         if roll in seen:
             raise ValueError(f"Roll number {roll} is entered more than once.")
         seen.add(roll)
-        members.append({"name": name, "roll_no": roll, "department": dept["name"]})
+        account = users.find_one({
+            "role": STUDENT,
+            "is_active": True,
+            "roll_no": roll,
+        }, {"name": 1, "email": 1, "roll_no": 1, "department_id": 1})
+        if account is None:
+            raise ValueError(f"Member {i + 1}: no active student account was found for roll number {roll}.")
+        members.append({
+            "user_id": account["_id"],
+            "name": account.get("name") or account.get("email", ""),
+            "email": account.get("email", ""),
+            "roll_no": account.get("roll_no", roll),
+            "department_id": account.get("department_id"),
+        })
     return members
 
 
@@ -553,23 +558,80 @@ def _expire_pending_events():
             e,
         ))
         count += 1
-    return count
+    certificates_issued = _issue_completed_event_certificates()
+    return count, certificates_issued
 
 
 def _issue_certificate_id(attendance, event):
     existing = attendance.get("certificate_id")
     if existing:
-        return existing
+        return existing, False
     year = _end(event).astimezone(IST).year
     candidate = new_certificate_id(year)
     result = event_attendance.update_one(
-        {"_id": attendance["_id"], "certificate_id": {"$exists": False}},
+        {
+            "_id": attendance["_id"],
+            "$or": [
+                {"certificate_id": {"$exists": False}},
+                {"certificate_id": None},
+                {"certificate_id": ""},
+            ],
+        },
         {"$set": {"certificate_id": candidate, "certificate_issued_at": _utcnow()}},
     )
     if result.modified_count == 1:
-        return candidate
+        return candidate, True
     refreshed = event_attendance.find_one({"_id": attendance["_id"]}, {"certificate_id": 1})
-    return refreshed.get("certificate_id", candidate)
+    certificate_id = refreshed.get("certificate_id") if refreshed else None
+    if not certificate_id:
+        raise RuntimeError("Unable to persist the event certificate ID.")
+    return certificate_id, False
+
+
+def _issue_completed_event_certificates(event_id=None, user_id=None):
+    now = _utcnow()
+    issued = 0
+    pending_event_ids = event_attendance.distinct("event_id", {
+        "$or": [
+            {"certificate_id": {"$exists": False}},
+            {"certificate_id": None},
+            {"certificate_id": ""},
+        ],
+    })
+    if not pending_event_ids:
+        return 0
+    query = {
+        "status": "approved",
+        "certificates_enabled": True,
+        "end_at": {"$lte": now},
+        "_id": {"$in": pending_event_ids},
+    }
+    if event_id is not None:
+        if event_id not in pending_event_ids:
+            return 0
+        query["_id"] = event_id
+    attendance_query = {}
+    if user_id is not None:
+        event_ids = event_attendance.distinct("event_id", {"user_id": user_id})
+        if not event_ids:
+            return 0
+        query["_id"] = {"$in": [oid for oid in event_ids if oid in pending_event_ids]}
+        if not query["_id"]["$in"]:
+            return 0
+        attendance_query["user_id"] = user_id
+    for event in events.find(query):
+        attendance_query["event_id"] = event["_id"]
+        for attendance in event_attendance.find(attendance_query):
+            certificate_id, created = _issue_certificate_id(attendance, event)
+            if created:
+                issued += 1
+                _safe(lambda a=attendance, cid=certificate_id, e=event: _notify(
+                    a["user_id"],
+                    "Event certificate ready",
+                    f"Your individual certificate for {e['title']} has been generated. Certificate ID: {cid}.",
+                    e,
+                ))
+    return issued
 
 
 def _fb_score(fb, key):
@@ -656,7 +718,8 @@ def expire_pending_task():
     supplied = request.args.get("key", "")
     if not expected or not secrets.compare_digest(supplied, expected):
         abort(404)
-    return {"ok": True, "expired": _expire_pending_events()}
+    expired, certificates_issued = _expire_pending_events()
+    return {"ok": True, "expired": expired, "certificates_issued": certificates_issued}
 
 
 @events_bp.route("/", methods=["GET"])
@@ -713,6 +776,7 @@ def list_events():
         category_filter=category,
         can_create=can_create,
         is_hod=user["role"] == HOD,
+        is_event_coordinator=user["role"] == EVENT_COORDINATOR,
         is_student=is_student,
     )
 
@@ -730,19 +794,20 @@ def create_event():
     now = _utcnow()
     event_id = ObjectId()
     booking_id = ObjectId()
+    coordinator_created = user["role"] == EVENT_COORDINATOR
     event_document = {
         "_id": event_id,
         **data,
         "organizer_id": user["_id"],
         "organizer_name": user.get("name", ""),
         "organizer_role": user.get("role", ""),
-        "status": "pending",
+        "status": "approved" if coordinator_created else "pending",
         "venue_id": room["_id"],
         "venue_code": room["room_code"],
         "qr_token": secrets.token_urlsafe(16),
-        "approved_by": None,
-        "approved_by_name": "",
-        "approved_at": None,
+        "approved_by": user["_id"] if coordinator_created else None,
+        "approved_by_name": user.get("name", "") if coordinator_created else "",
+        "approved_at": now if coordinator_created else None,
         "rejected_by": None,
         "rejected_by_name": "",
         "rejected_at": None,
@@ -766,7 +831,7 @@ def create_event():
         "booked_by_name": user.get("name", ""),
         "department_id": data["department_id"],
         "purpose": f"Event: {data['title']}",
-        "status": "pending",
+        "status": "approved" if coordinator_created else "pending",
         "created_at": now,
     }
     if not create_venue_booking(
@@ -780,19 +845,20 @@ def create_event():
         return redirect(url_for("events.list_events"))
 
     event = events.find_one({"_id": event_id})
-    role_label = user.get("role", "").replace("_", " ").title()
-    for approver in _approvers_for(data["department_id"]):
-        if approver["_id"] == user["_id"]:
-            continue
-        _safe(lambda a=approver: _notify(
-            a["_id"],
-            "Event awaiting approval",
-            f"{data['title']} by {user.get('name', '')} ({role_label}). "
-            f"Event date: {_fmt(data['start_at'])}. Submitted: {_fmt(now)}. Action required: approve or reject.",
-            event,
-        ))
-    _safe(lambda: log_action(user["_id"], "create_event", "events", "events", result.inserted_id))
-    flash("Event submitted for approval.")
+    if not coordinator_created:
+        role_label = user.get("role", "").replace("_", " ").title()
+        for approver in _approvers_for(data["department_id"]):
+            if approver["_id"] == user["_id"]:
+                continue
+            _safe(lambda a=approver: _notify(
+                a["_id"],
+                "Event awaiting approval",
+                f"{data['title']} by {user.get('name', '')} ({role_label}). "
+                f"Event date: {_fmt(data['start_at'])}. Submitted: {_fmt(now)}. Action required: approve or reject.",
+                event,
+            ))
+    _safe(lambda: log_action(user["_id"], "create_event", "events", "events", event_id))
+    flash("Event created and published." if coordinator_created else "Event submitted for approval.")
     return _back(event)
 
 
@@ -800,6 +866,7 @@ def create_event():
 @roles_required(STUDENT)
 def my_certificates():
     user = g.current_user
+    _issue_completed_event_certificates(user_id=user["_id"])
     attended_ids = [a["event_id"] for a in event_attendance.find({"user_id": user["_id"]}, {"event_id": 1})]
     rows = []
     if attended_ids:
@@ -1000,7 +1067,12 @@ def event_detail(event_id):
         team_mode=team_max > 1,
         mine=_reg_view(mine_raw, attended) if mine_raw else None,
         mine_code=mine_code,
-        can_withdraw=mine_raw is not None and not started and not attended_me,
+        can_withdraw=(
+            mine_raw is not None
+            and mine_raw.get("team_leader_id", user["_id"]) == user["_id"]
+            and not started
+            and not attended_me
+        ),
         checkin_open=_checkin_open(event, now),
         attended_me=attended_me,
         certificates_enabled=certificates_enabled,
@@ -1474,6 +1546,13 @@ def register(event_id):
         if team_max > 1:
             team_name = request.form.get("team_name", "").strip()[:80]
             members = _members_from_form(request.form, team_max)
+        if any(member["user_id"] == user["_id"] for member in members):
+            raise ValueError("You cannot add yourself as a team member.")
+        for member in members:
+            if event_registrations.find_one({"event_id": event["_id"], "user_id": member["user_id"]}, {"_id": 1}):
+                raise ValueError(f"{member['name']} is already registered for this event.")
+            if _holds_volunteer_role(event, member["user_id"]):
+                raise ValueError(f"{member['name']} is a volunteer for this event and cannot also register.")
         seats = 1 + len(members)
         if seats < team_min or seats > team_max:
             raise ValueError(
@@ -1488,24 +1567,58 @@ def register(event_id):
         flash(str(exc))
         return _back(event)
 
-    try:
-        event_registrations.insert_one({
+    team_id = ObjectId()
+    registered_people = [{"user_id": user["_id"], **user}] + members
+    department_names = _names_for([person.get("department_id") for person in registered_people])
+    roster = [
+        {
+            "user_id": person["user_id"],
+            "name": person.get("name") or person.get("email", ""),
+            "email": person.get("email", ""),
+            "roll_no": person.get("roll_no", ""),
+            "department": department_names.get(person.get("department_id"), "-"),
+        }
+        for person in registered_people
+    ]
+    registration_time = _utcnow()
+    registration_docs = []
+    attendance_codes = set()
+    for person in registered_people:
+        participant_id = person["user_id"]
+        attendance_code = _unique_attendance_code()
+        while attendance_code in attendance_codes:
+            attendance_code = _unique_attendance_code()
+        attendance_codes.add(attendance_code)
+        registration_docs.append({
             "event_id": event["_id"],
-            "user_id": user["_id"],
-            "user_name": user.get("name", ""),
-            "user_email": user.get("email", ""),
+            "user_id": participant_id,
+            "user_name": person.get("name") or person.get("email", ""),
+            "user_email": person.get("email", ""),
+            "team_id": team_id,
+            "team_leader_id": user["_id"],
             "team_name": team_name,
-            "team_members": members,
-            "seats": seats,
-            "attendance_code": _unique_attendance_code(),
+            "team_members": [member for member in roster if member["user_id"] != participant_id],
+            "seats": 1,
+            "attendance_code": attendance_code,
             "feedback": None,
-            "created_at": _utcnow(),
+            "created_at": registration_time,
         })
+    try:
+        for registration in registration_docs:
+            event_registrations.insert_one(registration)
     except DuplicateKeyError:
+        event_registrations.delete_many({"event_id": event["_id"], "team_id": team_id})
         flash("You are already registered for this event.")
         return _back(event)
 
-    _safe(lambda: _notify(user["_id"], "Registration confirmed", f"You are registered for {event['title']}.", event))
+    for participant in registered_people:
+        participant_id = participant["user_id"]
+        message = (
+            f"You are registered for {event['title']}."
+            if participant_id == user["_id"]
+            else f"You are registered for {event['title']} as a member of team {team_name}."
+        )
+        _safe(lambda pid=participant_id, msg=message: _notify(pid, "Registration confirmed", msg, event))
     organizer_id = event.get("organizer_id")
     if organizer_id and organizer_id != user["_id"]:
         _safe(lambda: _notify(
@@ -1526,9 +1639,26 @@ def unregister(event_id):
     event = _load_event(event_id)
     if _utcnow() >= _start(event):
         return _deny_back(event, "You cannot withdraw after the event has started.")
-    if event_attendance.find_one({"event_id": event["_id"], "user_id": user["_id"]}, {"_id": 1}):
-        return _deny_back(event, "Attendance is already marked, so you cannot withdraw.")
-    event_registrations.delete_one({"event_id": event["_id"], "user_id": user["_id"]})
+    reg = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]})
+    if reg is None:
+        return _deny_back(event, "You are not registered for this event.")
+    if reg.get("team_leader_id", user["_id"]) != user["_id"]:
+        return _deny_back(event, "Ask your team leader to withdraw the team registration.")
+    team_query = {"event_id": event["_id"], "team_id": reg.get("team_id")} if reg.get("team_id") else {
+        "event_id": event["_id"], "user_id": user["_id"],
+    }
+    participant_ids = [r["user_id"] for r in event_registrations.find(team_query, {"user_id": 1})]
+    if event_attendance.find_one({"event_id": event["_id"], "user_id": {"$in": participant_ids}}, {"_id": 1}):
+        return _deny_back(event, "Attendance is already marked for a team member, so the team cannot withdraw.")
+    event_registrations.delete_many(team_query)
+    for participant_id in participant_ids:
+        if participant_id != user["_id"]:
+            _safe(lambda pid=participant_id: _notify(
+                pid,
+                "Team registration withdrawn",
+                f"The team registration for {event['title']} was withdrawn by its leader.",
+                event,
+            ))
     _safe(lambda: log_action(user["_id"], "unregister_event", "events", "events", event["_id"]))
     # Auto-notify next person on waitlist if a seat opened up
     next_waiter = event_waitlist.find_one({"event_id": event["_id"]}, sort=[("created_at", 1)])
@@ -1670,7 +1800,14 @@ def certificate(event_id):
     if attendance is None:
         return _deny_back(event, "Certificates are issued only to students whose attendance was verified.")
 
-    certificate_id = _issue_certificate_id(attendance, event)
+    certificate_id, created = _issue_certificate_id(attendance, event)
+    if created:
+        _safe(lambda: _notify(
+            user["_id"],
+            "Event certificate ready",
+            f"Your individual certificate for {event['title']} has been generated. Certificate ID: {certificate_id}.",
+            event,
+        ))
     student = users.find_one({"_id": user["_id"]}, {"name": 1, "roll_no": 1}) or {}
     department_name = _names_for([event.get("department_id")]).get(event.get("department_id"), "-")
     verify_url = _public_url(url_for("events.verify_certificate", cert_id=certificate_id))

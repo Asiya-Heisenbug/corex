@@ -1098,9 +1098,10 @@ h1, h2, h3, h4, .brand-wordmark, .metric-value {
 }
 
 .auth-theme-bar {
-    position: absolute;
-    top: -56px;
-    right: 0;
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    z-index: 20;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -4946,20 +4947,13 @@ input[type="radio"] {
     }
 }
 
-@media (max-width: 1040px) {
-    .auth-theme-bar {
-        position: static;
-        align-self: flex-end;
-        margin: 0 0 16px;
-    }
-}
-
 @media (max-width: 600px) {
     .auth-theme-bar {
-        align-self: stretch;
         justify-content: flex-end;
-        margin-bottom: 12px;
-        width: 100%;
+        top: 12px;
+        right: 12px;
+        width: auto;
+        margin: 0;
     }
 
     .auth-theme-bar .theme-toggle {

@@ -180,23 +180,12 @@
         <input name="team_name" maxlength="80">
       </div>
     </div>
-    <p class="hint" style="margin:18px 0 10px">Add each team member with their name, roll number and department. Leave a row empty if you don't need it.</p>
+    <p class="hint" style="margin:18px 0 10px">Enter each member's roll number for an active student account. COREX will use their account details and give them their own registration, QR code, attendance, feedback and certificate. Leave unused rows empty.</p>
     {% for i in member_slots %}
     <div class="form-grid" style="margin-bottom:12px">
       <div class="form-group">
-        <label>Member {{ i + 1 }} name</label>
-        <input name="member_name_{{ i }}" maxlength="80">
-      </div>
-      <div class="form-group">
-        <label>Roll number</label>
+        <label>Member {{ i + 1 }} roll number</label>
         <input name="member_roll_{{ i }}" maxlength="30">
-      </div>
-      <div class="form-group">
-        <label>Department</label>
-        <select name="member_dept_{{ i }}">
-          <option value="">Select department</option>
-          {% for d in departments %}<option value="{{ d._id }}">{{ d.name }}</option>{% endfor %}
-        </select>
       </div>
     </div>
     {% endfor %}
@@ -212,7 +201,7 @@
 <section class="management-card">
   <div class="section-heading"><h2>You are registered for this event</h2></div>
   <p>
-    {% if mine.seats > 1 %}Team <strong>{{ mine.team }}</strong> ({{ mine.seats }} people): {{ mine.members }}{% else %}Registered individually{% endif %}
+    {% if mine.team != '-' %}Team <strong>{{ mine.team }}</strong> ({{ mine.team_size }} people). Other members: {{ mine.members }}{% else %}Registered individually{% endif %}
   </p>
 
   {% if mine_code %}

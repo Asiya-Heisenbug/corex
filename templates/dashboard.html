@@ -281,9 +281,9 @@
             <a class="event-item" href="{{ h.url }}">
                 <div class="event-details">
                     <strong>{{ h.title }}</strong>
-                    <span>Attended {{ h.when }}</span>
+                    <span>{% if h.status == 'Registered' %}Registered{% else %}Attended{% endif %} {{ h.when }}</span>
                 </div>
-                <span class="status-badge {% if h.cert_ready %}status-approved{% endif %}">{% if h.cert_ready %}Certificate{% else %}Attended{% endif %}</span>
+                <span class="status-badge {% if h.cert_ready %}status-approved{% endif %}">{{ h.status }}</span>
             </a>
             {% else %}
             <div class="empty-state">No past event attendance recorded yet.</div>

@@ -15,7 +15,7 @@
 {% if can_create %}
 <section class="management-card">
   <details>
-    <summary>Request a new event</summary>
+    <summary>{% if is_event_coordinator %}Create a new event{% else %}Request a new event{% endif %}</summary>
     <form method="post" action="{{ url_for('events.create_event') }}" style="margin-top:16px">
       <div class="form-grid">
         <div class="form-group">
@@ -101,7 +101,7 @@
         </div>
       </div>
       <div class="form-actions">
-        <button class="primary-button" type="submit">Submit for approval</button>
+        <button class="primary-button" type="submit">{% if is_event_coordinator %}Create and publish event{% else %}Submit for approval{% endif %}</button>
       </div>
     </form>
   </details>
