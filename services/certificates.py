@@ -139,8 +139,12 @@ def build_certificate_pdf(
     if team_name:
         y -= 2
         pdf.setFillColor(NAVY)
-        pdf.setFont("Helvetica-Bold", 10)
+        _fit_font(pdf, f"Team: {team_name}", "Helvetica-Bold", 10, 8, width - 160)
         pdf.drawCentredString(width / 2, y, f"Team: {team_name}")
+        y -= 13
+        pdf.setFillColor(GREY)
+        pdf.setFont("Helvetica-Bold", 9)
+        pdf.drawCentredString(width / 2, y, "Participation: Team Participant")
         y -= 13
         participants = verified_team_participants or []
         if participants:

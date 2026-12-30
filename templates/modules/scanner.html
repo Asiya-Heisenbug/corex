@@ -6,6 +6,7 @@
     <title>COREX | Attendance scanner</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        * { box-sizing: border-box; }
         body {
             margin: 0;
             min-height: 100vh;
@@ -15,29 +16,32 @@
             font-family: "Inter", system-ui, sans-serif;
             background: #F5F5F3;
             color: #0A0A0A;
-            padding: 28px 16px;
-            box-sizing: border-box;
+            padding: 20px 12px;
         }
         .card {
             width: 100%;
-            max-width: 440px;
+            max-width: 560px;
             background: #FFFFFF;
             border: 1px solid #E4E4E7;
-            border-radius: 24px;
-            padding: 28px 24px;
+            border-radius: 20px;
+            padding: 22px;
             box-shadow: 0 1px 2px rgba(10,10,10,.03), 0 12px 32px rgba(10,10,10,.05);
         }
         h1 { font-family: "Inter Tight", sans-serif; font-size: 22px; letter-spacing: -0.025em; margin: 0 0 6px; }
-        .muted { color: #71717A; font-size: 14px; margin: 4px 0; }
-        .notice { padding: 14px; border-radius: 12px; font-weight: 600; margin: 16px 0; border: 1px solid transparent; }
+        h2 { font-size: 16px; margin: 0; }
+        .muted { color: #71717A; font-size: 13px; line-height: 1.5; margin: 5px 0; }
+        .notice { padding: 12px; border-radius: 12px; font-weight: 600; margin: 14px 0; border: 1px solid transparent; }
         .notice.ok { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
         .notice.already { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
         .notice.error { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+        .scan-panel { margin-top: 16px; }
+        .counts { margin: 0 0 8px; color: #3F3F46; font-size: 13px; font-weight: 600; }
         #reader { width: 100%; margin-top: 12px; border-radius: 14px; overflow: hidden; border: 1px solid #E4E4E7; }
         button {
             width: 100%;
-            margin-top: 12px;
-            padding: 14px;
+            min-height: 46px;
+            margin-top: 10px;
+            padding: 12px;
             border: 0;
             border-radius: 999px;
             background: #0A0A0A;
@@ -47,12 +51,13 @@
             cursor: pointer;
         }
         button:hover { background: #27272A; }
-        label { display: block; font-weight: 600; font-size: 13px; margin-top: 22px; }
+        button:disabled { opacity: .6; cursor: wait; }
+        label { display: block; font-weight: 600; font-size: 13px; margin-top: 16px; }
         input[name="code"] {
             width: 100%;
-            box-sizing: border-box;
-            margin-top: 8px;
-            padding: 14px;
+            min-height: 46px;
+            margin-top: 7px;
+            padding: 12px;
             font-size: 18px;
             letter-spacing: 2px;
             text-transform: uppercase;
@@ -62,7 +67,21 @@
             outline: none;
         }
         input[name="code"]:focus { border-color: #0A0A0A; background: #FFFFFF; }
+        .roster-section { margin-top: 22px; }
+        .roster-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .roster-heading span { color: #71717A; font-size: 13px; font-weight: 600; }
+        .roster-list { list-style: none; padding: 0; margin: 10px 0 0; }
+        .roster-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #E4E4E7; }
+        .person-name { display: block; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+        .person-detail { display: block; margin-top: 3px; color: #71717A; font-size: 12px; }
+        .person-state { flex: 0 0 auto; color: #71717A; font-size: 12px; font-weight: 600; }
+        .present .person-state { color: #047857; }
         .invalid { color: #B91C1C; font-weight: 600; }
+        @media (max-width: 420px) {
+            body { padding: 10px; }
+            .card { padding: 18px 14px; border-radius: 16px; }
+            .roster-list li { gap: 8px; }
+        }
     </style>
 </head>
 <body>
@@ -72,65 +91,235 @@
             <p class="invalid">{{ message }}</p>
         {% else %}
             <h1>{{ ev.title }}</h1>
-            <p class="muted">{{ ev.start }} to {{ ev.end }}</p>
+            <p class="muted">{{ ev.start }} to {{ ev.end }} · {{ ev.venue }}</p>
+            <p class="muted">Each participant must present their own QR code. Team membership never marks attendance for another person.</p>
 
             {% if message %}
-                <div class="notice {{ state }}">{{ message }}</div>
+                <div id="scanNotice" class="notice {{ state }}" role="status" aria-live="polite">{{ message }}</div>
+            {% else %}
+                <div id="scanNotice" class="notice" role="status" aria-live="polite" hidden></div>
             {% endif %}
 
             {% if can_scan %}
-                <button id="startBtn" type="button">Start camera</button>
-                <div id="reader"></div>
-                <p class="muted" id="camState">Scan each participant's own QR code separately. A team leader's scan does not check in teammates. You can also type the participant's personal code below.</p>
-
-                <form method="post" action="{{ action_url }}">
-                    <label for="code">Attendance code</label>
-                    <input id="code" name="code" value="{{ code }}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-                    <button type="submit">Mark attendance</button>
-                </form>
+                <section class="scan-panel" aria-label="Scan participant QR code">
+                    <p class="counts" id="attendanceCounts" aria-live="polite">{{ roster.present_count }} present · {{ roster.pending_count }} pending · {{ roster.total }} registered</p>
+                    <button id="startBtn" type="button">Start camera</button>
+                    <div id="reader"></div>
+                    <p class="muted" id="camState" aria-live="polite">Scan one participant at a time. The scan will update the lists below automatically.</p>
+                    <p class="muted" id="rosterConnection" role="status" aria-live="polite"></p>
+                    <form id="scanForm" method="post" action="{{ action_url }}">
+                        <label for="code">Attendance code</label>
+                        <input id="code" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                        <button id="submitCode" type="submit">Mark attendance</button>
+                    </form>
+                </section>
             {% else %}
                 <p class="invalid">{{ closed_message }}</p>
             {% endif %}
+
+            <section class="roster-section present" aria-labelledby="presentHeading">
+                <div class="roster-heading">
+                    <h2 id="presentHeading">Successfully Scanned</h2>
+                    <span id="presentCount">{{ roster.present_count }}</span>
+                </div>
+                <ul class="roster-list" id="presentList">
+                    {% for person in roster.present %}
+                    <li>
+                        <div>
+                            <span class="person-name">{{ person.name }}</span>
+                            <span class="person-detail">{{ person.team }} · {{ person.role }}</span>
+                        </div>
+                        <span class="person-state">Present</span>
+                    </li>
+                    {% else %}
+                    <li class="empty-roster"><span class="person-detail">No participants scanned yet.</span></li>
+                    {% endfor %}
+                </ul>
+            </section>
+
+            <section class="roster-section" aria-labelledby="pendingHeading">
+                <div class="roster-heading">
+                    <h2 id="pendingHeading">Yet to Be Scanned</h2>
+                    <span id="pendingCount">{{ roster.pending_count }}</span>
+                </div>
+                <ul class="roster-list" id="pendingList">
+                    {% for person in roster.pending %}
+                    <li>
+                        <div>
+                            <span class="person-name">{{ person.name }}</span>
+                            <span class="person-detail">{{ person.team }} · {{ person.role }}</span>
+                        </div>
+                        <span class="person-state">Pending</span>
+                    </li>
+                    {% else %}
+                    <li class="empty-roster"><span class="person-detail">Everyone is marked present.</span></li>
+                    {% endfor %}
+                </ul>
+            </section>
         {% endif %}
     </main>
 
+    {% if not invalid %}
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
     <script>
     (function () {
-        var btn = document.getElementById("startBtn");
-        var state = document.getElementById("camState");
-        if (!btn || !window.Html5Qrcode) return;
+        var form = document.getElementById("scanForm");
+        var input = document.getElementById("code");
+        var submitButton = document.getElementById("submitCode");
+        var notice = document.getElementById("scanNotice");
+        var counts = document.getElementById("attendanceCounts");
+        var presentCount = document.getElementById("presentCount");
+        var pendingCount = document.getElementById("pendingCount");
+        var presentList = document.getElementById("presentList");
+        var pendingList = document.getElementById("pendingList");
+        var cameraButton = document.getElementById("startBtn");
+        var cameraState = document.getElementById("camState");
+        var rosterConnection = document.getElementById("rosterConnection");
         var scanner = null;
         var handled = false;
-        btn.addEventListener("click", function () {
-            if (scanner) return;
-            scanner = new Html5Qrcode("reader");
-            scanner.start(
-                { facingMode: "environment" },
-                { fps: 10, qrbox: 240 },
-                function (text) {
-                    if (handled) return;
-                    handled = true;
-                    var code = (text || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-                    scanner.stop().catch(function () {});
-                    var f = document.createElement("form");
-                    f.method = "post";
-                    f.action = "{{ action_url }}";
-                    var i = document.createElement("input");
-                    i.type = "hidden";
-                    i.name = "code";
-                    i.value = code;
-                    f.appendChild(i);
-                    document.body.appendChild(f);
-                    f.submit();
-                },
-                function () {}
-            ).catch(function () {
-                state.textContent = "Camera not available. Type the code below instead.";
-                scanner = null;
+        var submitting = false;
+        var rosterRevision = 0;
+        var rosterUrl = {{ roster_url|tojson }};
+
+        function renderList(target, people, isPresent) {
+            target.replaceChildren();
+            if (!people.length) {
+                var empty = document.createElement("li");
+                empty.className = "empty-roster";
+                var emptyText = document.createElement("span");
+                emptyText.className = "person-detail";
+                emptyText.textContent = isPresent ? "No participants scanned yet." : "Everyone is marked present.";
+                empty.appendChild(emptyText);
+                target.appendChild(empty);
+                return;
+            }
+            people.forEach(function (person) {
+                var row = document.createElement("li");
+                var details = document.createElement("div");
+                var name = document.createElement("span");
+                name.className = "person-name";
+                name.textContent = person.name;
+                var team = document.createElement("span");
+                team.className = "person-detail";
+                team.textContent = person.team + " · " + person.role;
+                var state = document.createElement("span");
+                state.className = "person-state";
+                state.textContent = isPresent ? "Present" : "Pending";
+                details.appendChild(name);
+                details.appendChild(team);
+                row.appendChild(details);
+                row.appendChild(state);
+                target.appendChild(row);
             });
-        });
+        }
+
+        function renderRoster(data) {
+            if (presentCount) presentCount.textContent = data.present_count;
+            if (pendingCount) pendingCount.textContent = data.pending_count;
+            if (counts) counts.textContent = data.present_count + " present · " + data.pending_count + " pending · " + data.total + " registered";
+            renderList(presentList, data.present || [], true);
+            renderList(pendingList, data.pending || [], false);
+        }
+
+        function showNotice(state, message) {
+            notice.className = "notice " + state;
+            notice.textContent = message;
+            notice.hidden = !message;
+        }
+
+        function submitCode(code) {
+            if (submitting) return;
+            submitting = true;
+            rosterRevision += 1;
+            submitButton.disabled = true;
+            cameraState.textContent = "Checking attendance...";
+            fetch(form.action, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Accept": "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: new URLSearchParams({ code: code })
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    if (!response.ok) throw new Error(data.error || "Attendance could not be updated.");
+                    return data;
+                });
+            }).then(function (data) {
+                renderRoster(data);
+                showNotice(data.state, data.message);
+                cameraState.textContent = "Ready for the next participant. Scan each QR separately.";
+            }).catch(function (error) {
+                showNotice("error", error.message || "Attendance could not be updated. Check the connection and try again.");
+                cameraState.textContent = "The scan was not confirmed. You can try again.";
+            }).then(function () {
+                submitting = false;
+                rosterRevision += 1;
+                submitButton.disabled = false;
+                input.value = "";
+            });
+        }
+
+        function refreshRoster() {
+            if (submitting) return;
+            var revision = rosterRevision;
+            fetch(rosterUrl, {
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
+            }).then(function (response) {
+                if (!response.ok) throw new Error("Roster refresh failed.");
+                return response.json();
+            }).then(function (data) {
+                if (rosterConnection) rosterConnection.textContent = "";
+                if (!submitting && revision === rosterRevision) renderRoster(data);
+            }).catch(function () {
+                if (rosterConnection) rosterConnection.textContent = "Live roster sync is unavailable. Reconnecting...";
+            });
+        }
+
+        if (form) {
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                submitCode(input.value);
+            });
+        }
+
+        if (cameraButton) {
+            cameraButton.addEventListener("click", function () {
+                if (scanner || !window.Html5Qrcode) {
+                    if (!window.Html5Qrcode) cameraState.textContent = "Camera unavailable. Type the attendance code below.";
+                    return;
+                }
+                scanner = new Html5Qrcode("reader");
+                scanner.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: 240 },
+                    function (text) {
+                        if (handled) return;
+                        handled = true;
+                        var code = (text || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+                        var activeScanner = scanner;
+                        activeScanner.stop().catch(function () {}).then(function () {
+                            scanner = null;
+                            handled = false;
+                            submitCode(code);
+                        });
+                    },
+                    function () {}
+                ).catch(function () {
+                    cameraState.textContent = "Camera not available. Type the code below instead.";
+                    scanner = null;
+                });
+            });
+        }
+
+        refreshRoster();
+        window.setInterval(function () {
+            if (!document.hidden) refreshRoster();
+        }, 4000);
     })();
     </script>
+    {% endif %}
 </body>
 </html>

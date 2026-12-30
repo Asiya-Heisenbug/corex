@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import qrcode
 from bson import ObjectId
-from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, send_file, url_for
 from pymongo.errors import DuplicateKeyError
 
 from config import Config
@@ -384,6 +384,9 @@ def _mark(event, reg, method, marked_by):
         event_attendance.insert_one({
             "event_id": event["_id"],
             "user_id": reg["user_id"],
+            "registration_id": reg["_id"],
+            "team_id": reg.get("team_id"),
+            "team_name": reg.get("team_name", ""),
             "user_name": reg.get("user_name", ""),
             "method": method,
             "marked_by": marked_by["_id"],
@@ -422,6 +425,69 @@ def _record_scan(event, volunteer_id, volunteer_name, raw_code):
         _safe(lambda: log_action(volunteer_id, "scan_attendance", "events", "events", event["_id"], {"user": str(reg["user_id"])}))
         return "ok", f"{name} marked present."
     return "already", f"{name} is already marked present."
+
+
+def _scanner_roster(event):
+    registrations = list(event_registrations.find(
+        {"event_id": event["_id"]},
+        {"user_id": 1, "user_name": 1, "team_name": 1, "team_leader_id": 1},
+    ).sort("created_at", 1))
+    user_ids = [registration["user_id"] for registration in registrations]
+    attended = {
+        row["user_id"]: row
+        for row in event_attendance.find(
+            {"event_id": event["_id"], "user_id": {"$in": user_ids}},
+            {"user_id": 1, "method": 1},
+        )
+    } if user_ids else {}
+
+    present = []
+    pending = []
+    for registration in registrations:
+        team_name = registration.get("team_name") or ""
+        if team_name:
+            is_team_leader = registration.get(
+                "team_leader_id", registration["user_id"]
+            ) == registration["user_id"]
+            role = "Team leader" if is_team_leader else "Team member"
+        else:
+            role = "Individual"
+        person = {
+            "name": registration.get("user_name", "Participant"),
+            "team": team_name or "Individual",
+            "role": role,
+        }
+        mark = attended.get(registration["user_id"])
+        if mark:
+            person["method"] = mark.get("method", "")
+            present.append(person)
+        else:
+            pending.append(person)
+    return {
+        "present": present,
+        "pending": pending,
+        "total": len(registrations),
+        "present_count": len(present),
+        "pending_count": len(pending),
+    }
+
+
+def _attendance_snapshot(event):
+    registrations = list(event_registrations.find({"event_id": event["_id"]}).sort("created_at", 1))
+    attended = {
+        row["user_id"]: row
+        for row in event_attendance.find({"event_id": event["_id"]})
+    }
+    participants = [_reg_view(registration, attended) for registration in registrations]
+    present = sum(1 for participant in participants if participant["attended"])
+    total = len(participants)
+    return {
+        "participants": participants,
+        "registrations": total,
+        "attended": present,
+        "pending": total - present,
+        "attendance_pct": round((present / total) * 100) if total else 0,
+    }
 
 
 def _volunteer_candidates(event, query_text):
@@ -1131,6 +1197,32 @@ def event_detail(event_id):
     )
 
 
+@events_bp.route("/<event_id>/attendance-status", methods=["GET"])
+@login_required
+def attendance_status(event_id):
+    user = g.current_user
+    event = _load_event(event_id)
+    if not _can_manage(user, event):
+        abort(403)
+    snapshot = _attendance_snapshot(event)
+    response = jsonify({
+        "participants": [
+            {
+                "user_id": participant["user_id"],
+                "attended": participant["attended"],
+                "method": participant["method"],
+            }
+            for participant in snapshot["participants"]
+        ],
+        "registrations": snapshot["registrations"],
+        "attended": snapshot["attended"],
+        "pending": snapshot["pending"],
+        "attendance_pct": snapshot["attendance_pct"],
+    })
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @events_bp.route("/<event_id>/feedback", methods=["POST"])
 @login_required
 def submit_feedback(event_id):
@@ -1389,18 +1481,44 @@ def volunteer_response(event_id):
     return _back(event)
 
 
-@events_bp.route("/scan/<token>", methods=["GET", "POST"])
-def private_scanner(token):
-    invalid_message = "This scanner link is not valid or has been revoked. Ask the organiser for a new link."
+def _private_scanner_context(token):
     if not token or len(token) < 20:
-        return render_template("modules/scanner.html", invalid=True, message=invalid_message)
+        return None
     doc = event_volunteers.find_one({"scan_token": token, "status": "accepted"})
     if doc is None:
-        return render_template("modules/scanner.html", invalid=True, message=invalid_message)
+        return None
     event = events.find_one({"_id": doc["event_id"]})
     volunteer = users.find_one({"_id": doc["user_id"], "is_active": True}, {"name": 1})
     if event is None or volunteer is None:
-        return render_template("modules/scanner.html", invalid=True, message=invalid_message)
+        return None
+    return doc, event, volunteer
+
+
+@events_bp.route("/scan/<token>/roster", methods=["GET"])
+def private_scanner_roster(token):
+    context = _private_scanner_context(token)
+    if context is None:
+        return jsonify({"error": "This scanner link is not valid or has been revoked."}), 404
+    _, event, _ = context
+    response = jsonify(_scanner_roster(event))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@events_bp.route("/scan/<token>", methods=["GET", "POST"])
+def private_scanner(token):
+    invalid_message = "This scanner link is not valid or has been revoked. Ask the organiser for a new link."
+    context = _private_scanner_context(token)
+    if context is None:
+        if request.method == "POST" and request.accept_mimetypes.best == "application/json":
+            response = jsonify({"state": "error", "message": invalid_message})
+            response.status_code = 404
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        response = make_response(render_template("modules/scanner.html", invalid=True, message=invalid_message))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    doc, event, volunteer = context
 
     now = _utcnow()
     closed_reason = ""
@@ -1420,18 +1538,30 @@ def private_scanner(token):
         else:
             code = normalize_attendance_code(request.form.get("code", ""))
             state, message = _record_scan(event, doc["user_id"], volunteer.get("name", ""), code)
+        if request.accept_mimetypes.best == "application/json":
+            response = jsonify({
+                "state": state,
+                "message": message,
+                **_scanner_roster(event),
+            })
+            response.headers["Cache-Control"] = "no-store"
+            return response
 
-    return render_template(
+    response = make_response(render_template(
         "modules/scanner.html",
         invalid=False,
         ev=_view(event, _names_for([event.get("department_id")])),
         can_scan=not closed_reason,
         closed_message=closed_reason,
         action_url=url_for("events.private_scanner", token=token),
+        roster_url=url_for("events.private_scanner_roster", token=token),
+        roster=_scanner_roster(event),
         code=code,
         state=state,
         message=message,
-    )
+    ))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @events_bp.route("/<event_id>/approve", methods=["POST"])

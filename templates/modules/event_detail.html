@@ -141,7 +141,7 @@
 <div class="stats-grid">
   <div class="stat-card"><p class="stat-label">Registrations</p><h2>{{ analytics.registrations }}</h2></div>
   <div class="stat-card"><p class="stat-label">Seats filled</p><h2>{{ analytics.fill_pct }}%</h2></div>
-  <div class="stat-card"><p class="stat-label">Attended</p><h2>{{ analytics.attended }} ({{ analytics.attendance_pct }}%)</h2></div>
+  <div class="stat-card"><p class="stat-label">Attended</p><h2 id="eventAttendanceMetric">{{ analytics.attended }} ({{ analytics.attendance_pct }}%)</h2></div>
   <div class="stat-card"><p class="stat-label">Waitlist</p><h2>{{ analytics.waitlist }}</h2></div>
 </div>
 {% endif %}
@@ -345,6 +345,9 @@
     <h2>Registered teams and participants ({{ regs|length }})</h2>
   </div>
   <p class="hint" style="margin-bottom:14px">Each row is one participant. Scan each participant's own QR code separately; scanning a team leader never marks their teammates present.</p>
+  <p class="hint" id="attendanceLiveSummary" data-url="{{ url_for('events.attendance_status', event_id=ev.id) }}" aria-live="polite">
+    Present {{ analytics.attended }} · pending {{ analytics.registrations - analytics.attended }} · {{ analytics.registrations }} registered
+  </p>
 
   <div class="form-actions" style="justify-content:flex-start;margin-top:0;margin-bottom:14px">
     {% if can_export %}
@@ -362,16 +365,16 @@
       <thead>
         <tr><th>Participant</th><th>Email</th><th>Team</th><th>Other members (name, roll no, department)</th><th>Seats</th><th>Personal QR/code</th><th>Individual attendance</th></tr>
       </thead>
-      <tbody>
+      <tbody id="participantAttendanceRows">
         {% for r in regs %}
-        <tr>
+        <tr data-participant-id="{{ r.user_id }}">
           <td>{{ r.name }}{% if r.team != '-' %}<br><small class="muted">{{ r.participant_role }}</small>{% endif %}</td>
           <td>{{ r.email }}</td>
           <td>{{ r.team }}</td>
           <td style="white-space:normal">{{ r.members }}</td>
           <td>{{ r.seats }}</td>
           <td><strong>{{ r.code }}</strong></td>
-          <td>{% if r.attended %}Present{% if r.method %} · {{ r.method|replace('_', ' ')|title }}{% endif %}{% else %}Not scanned{% endif %}</td>
+          <td class="participant-attendance">{% if r.attended %}Present{% if r.method %} · {{ r.method|replace('_', ' ')|title }}{% endif %}{% else %}Not scanned{% endif %}</td>
         </tr>
         {% else %}
         <tr><td colspan="7"><div class="empty-state">No registrations yet.</div></td></tr>
@@ -408,5 +411,46 @@ function copyText(elementId, stateId) {
     state.textContent = "Copy failed";
   }
 }
+
+(function () {
+  var summary = document.getElementById("attendanceLiveSummary");
+  if (!summary) return;
+  var metric = document.getElementById("eventAttendanceMetric");
+  var url = summary.getAttribute("data-url");
+
+  function refreshAttendance() {
+    fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+      .then(function (response) {
+        if (!response.ok) throw new Error("Attendance status could not be refreshed.");
+        return response.json();
+      })
+      .then(function (data) {
+        var rows = document.querySelectorAll("#participantAttendanceRows [data-participant-id]");
+        rows.forEach(function (row) {
+          var participant = data.participants.find(function (item) {
+            return item.user_id === row.getAttribute("data-participant-id");
+          });
+          if (!participant) return;
+          var status = participant.attended ? "Present" : "Not scanned";
+          if (participant.attended && participant.method) {
+            status += " · " + participant.method.replace(/_/g, " ").replace(/\b\w/g, function (letter) {
+              return letter.toUpperCase();
+            });
+          }
+          row.querySelector(".participant-attendance").textContent = status;
+        });
+        summary.textContent = "Present " + data.attended + " · pending " + data.pending + " · " + data.registrations + " registered";
+        if (metric) metric.textContent = data.attended + " (" + data.attendance_pct + "%)";
+      })
+      .catch(function () {
+        summary.textContent = "Attendance updates could not be refreshed. Reload the event to retry.";
+      });
+  }
+
+  refreshAttendance();
+  window.setInterval(function () {
+    if (!document.hidden) refreshAttendance();
+  }, 4000);
+})();
 </script>
 {% endblock %}

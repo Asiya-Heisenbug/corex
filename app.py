@@ -309,22 +309,12 @@ def _dashboard_context(user, endpoints):
                 for post in visible_campus_posts[:4]
             ]
 
-        reg_docs = list(event_registrations.find({"user_id": user["_id"]}).sort("created_at", -1).limit(8))
-        reg_event_ids = [r["event_id"] for r in reg_docs]
-        reg_events_map = {
-            e["_id"]: e
-            for e in events.find({"_id": {"$in": reg_event_ids}, "status": "approved"})
-        } if reg_event_ids else {}
-        att_docs = list(event_attendance.find({"user_id": user["_id"]}).sort("marked_at", -1).limit(8))
-        att_event_ids = [a["event_id"] for a in att_docs]
-        att_events_map = {e["_id"]: e for e in events.find({"_id": {"$in": att_event_ids}})} if att_event_ids else {}
+        registrations = list(event_registrations.find({"user_id": user["_id"]}).sort("created_at", -1))
+        registration_by_event = {registration["event_id"]: registration for registration in registrations}
+        registered_ids = set(registration_by_event)
         attended_event_ids = {
             record["event_id"]
             for record in event_attendance.find({"user_id": user["_id"]}, {"event_id": 1})
-        }
-        registered_ids = {
-            record["event_id"]
-            for record in event_registrations.find({"user_id": user["_id"]}, {"event_id": 1})
         }
         volunteered_ids = {
             record["event_id"]
@@ -334,60 +324,39 @@ def _dashboard_context(user, endpoints):
             )
         }
 
-        registered_list = []
-        for r in reg_docs:
-            ev = reg_events_map.get(r["event_id"])
-            if not ev:
-                continue
-            registered_list.append({
-                "title": ev["title"],
-                "when": _to_campus(ev["start_at"]).strftime("%d-%m-%Y · %I:%M %p"),
-                "venue": ev.get("venue_code", "-"),
-                "status": "Volunteered" if ev["_id"] in volunteered_ids else "Registered",
-                "url": url_for("events.event_detail", event_id=str(ev["_id"])),
-            })
-
+        status_event_ids = registered_ids | attended_event_ids
         history_list = []
-        history_event_ids = set()
-        for a in att_docs:
-            ev = att_events_map.get(a["event_id"])
-            if not ev:
-                continue
-            event_ended = _to_campus(ev["end_at"]) <= _to_campus(now)
-            history_list.append({
-                "title": ev["title"],
-                "when": _to_campus(ev["start_at"]).strftime("%d-%m-%Y"),
-                "cert_ready": bool(ev.get("certificates_enabled") and event_ended),
-                "status": (
-                    "Certificate"
-                    if ev.get("certificates_enabled") and event_ended
-                    else "Attended"
-                ),
-                "url": url_for("events.event_detail", event_id=str(ev["_id"])),
-            })
-            history_event_ids.add(ev["_id"])
-
-        finished_registered_events = events.find({
-            "_id": {"$in": list(registered_ids)},
-            "status": "approved",
-            "end_at": {"$lte": now},
-        }).sort("end_at", -1).limit(8)
-        for ev in finished_registered_events:
-            if ev["_id"] in history_event_ids:
-                continue
-            attended = ev["_id"] in attended_event_ids
-            history_list.append({
-                "title": ev["title"],
-                "when": _to_campus(ev["start_at"]).strftime("%d-%m-%Y"),
-                "cert_ready": bool(attended and ev.get("certificates_enabled")),
-                "status": (
-                    "Certificate" if attended and ev.get("certificates_enabled")
-                    else "Attended" if attended
-                    else "Registered"
-                ),
-                "url": url_for("events.event_detail", event_id=str(ev["_id"])),
-            })
-            history_event_ids.add(ev["_id"])
+        if status_event_ids:
+            for ev in events.find({"_id": {"$in": list(status_event_ids)}}).sort("start_at", -1):
+                registration = registration_by_event.get(ev["_id"])
+                event_start = _to_campus(ev["start_at"])
+                event_end = _to_campus(ev["end_at"])
+                event_ended = event_end <= _to_campus(now)
+                event_started = event_start <= _to_campus(now)
+                attended = ev["_id"] in attended_event_ids
+                if ev.get("status") != "approved":
+                    event_status = ev.get("status", "Unavailable").replace("_", " ").title()
+                elif event_ended:
+                    event_status = "Completed"
+                elif event_started:
+                    event_status = "Ongoing"
+                else:
+                    event_status = "Upcoming"
+                team_name = registration.get("team_name", "") if registration else ""
+                history_list.append({
+                    "title": ev["title"],
+                    "when": event_start.strftime("%d-%m-%Y · %I:%M %p"),
+                    "registration": "Registered" if registration else "Attendance recorded",
+                    "event_status": event_status,
+                    "attendance": "Present" if attended else "Absent" if event_ended else "Pending",
+                    "team": team_name or "Individual",
+                    "participation": "Team participant" if team_name else "Individual participant",
+                    "cert_ready": bool(
+                        attended and event_ended and ev.get("certificates_enabled")
+                        and ev.get("status") == "approved"
+                    ),
+                    "url": url_for("events.event_detail", event_id=str(ev["_id"])),
+                })
 
         available_events = [
             {
@@ -418,7 +387,6 @@ def _dashboard_context(user, endpoints):
         ]
 
         student_panel = {
-            "registered": registered_list,
             "history": history_list,
             "available_events": available_events,
             "deadlines": deadlines,
