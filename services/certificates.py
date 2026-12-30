@@ -65,6 +65,8 @@ def build_certificate_pdf(
     verify_url,
     signatory_name,
     signatory_designation,
+    team_name="",
+    verified_team_participants=None,
 ):
     buffer = io.BytesIO()
     width, height = landscape(A4)
@@ -125,12 +127,36 @@ def build_certificate_pdf(
         f"in the department of {department}, held at {venue} on {event_date}. "
         "Attendance for this programme has been verified by the organising team."
     )
-    pdf.setFont("Times-Roman", 15)
-    lines = simpleSplit(body, "Times-Roman", 15, width - 260)
+    body_font_size = 12 if team_name else 15
+    body_width = width - 200 if team_name else width - 260
+    pdf.setFont("Times-Roman", body_font_size)
+    lines = simpleSplit(body, "Times-Roman", body_font_size, body_width)
     y = height - 305
     for line in lines:
         pdf.drawCentredString(width / 2, y, line)
-        y -= 21
+        y -= body_font_size + 6
+
+    if team_name:
+        y -= 2
+        pdf.setFillColor(NAVY)
+        pdf.setFont("Helvetica-Bold", 10)
+        pdf.drawCentredString(width / 2, y, f"Team: {team_name}")
+        y -= 13
+        participants = verified_team_participants or []
+        if participants:
+            pdf.setFillColor(GREY)
+            pdf.setFont("Helvetica-Bold", 8)
+            pdf.drawCentredString(width / 2, y, "Individually verified team participants")
+            y -= 12
+            pdf.setFont("Helvetica", 8)
+            column_width = (width - 150) / 3
+            for index, name in enumerate(participants):
+                column = index % 3
+                row = index // 3
+                x = 75 + column * column_width
+                _fit_font(pdf, name, "Helvetica", 7, 5, column_width - 12)
+                pdf.drawString(x, y - row * 8, name)
+            y -= ((len(participants) + 2) // 3) * 8
 
     sig_x = width - 250
     sig_y = 118

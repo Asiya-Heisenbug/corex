@@ -118,7 +118,7 @@
     <select id="eventStatusFilter" name="status">
       <option value="">{% if is_student %}All available events{% else %}All statuses{% endif %}</option>
       {% for s in statuses %}
-        <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s|capitalize }}</option>
+        <option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{% if is_student and s == 'registered' %}Registered (including past events){% else %}{{ s|capitalize }}{% endif %}</option>
       {% endfor %}
     </select>
     <select name="category">
@@ -151,7 +151,7 @@
           <td><a class="secondary-button" href="{{ url_for('events.event_detail', event_id=e.id) }}">Open</a></td>
         </tr>
         {% else %}
-        <tr><td colspan="8"><div class="empty-state">{% if is_student %}No events are open yet.{% else %}No events found.{% endif %}</div></td></tr>
+        <tr><td colspan="8"><div class="empty-state">{% if is_student and status_filter == 'registered' %}You have no registered events.{% elif is_student %}No events are open yet.{% else %}No events found.{% endif %}</div></td></tr>
         {% endfor %}
       </tbody>
     </table>

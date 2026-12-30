@@ -81,7 +81,7 @@
             {% if can_scan %}
                 <button id="startBtn" type="button">Start camera</button>
                 <div id="reader"></div>
-                <p class="muted" id="camState">Tap Start camera and point it at the participant's QR code. You can also type the code below.</p>
+                <p class="muted" id="camState">Scan each participant's own QR code separately. A team leader's scan does not check in teammates. You can also type the participant's personal code below.</p>
 
                 <form method="post" action="{{ action_url }}">
                     <label for="code">Attendance code</label>

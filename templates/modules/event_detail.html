@@ -180,7 +180,7 @@
         <input name="team_name" maxlength="80">
       </div>
     </div>
-    <p class="hint" style="margin:18px 0 10px">Enter each member's roll number for an active student account. COREX will use their account details and give them their own registration, QR code, attendance, feedback and certificate. Leave unused rows empty.</p>
+    <p class="hint" style="margin:18px 0 10px">Enter each member's roll number for an active student account. COREX will give each person an individual registration, QR code, attendance, feedback and certificate. Every teammate must show their own QR code to a volunteer; a team leader's scan does not check in other members. Leave unused rows empty.</p>
     {% for i in member_slots %}
     <div class="form-grid" style="margin-bottom:12px">
       <div class="form-group">
@@ -217,7 +217,7 @@
   {% endif %}
 
   {% if checkin_open and not attended_me %}
-    <p style="margin-top:12px">Check-in is open. Show your QR code or code to a volunteer.</p>
+    <p style="margin-top:12px">Check-in is open. Show your personal QR code or code to a volunteer. Each teammate must be checked in separately.</p>
   {% endif %}
   {% if attended_me %}
     <p style="margin-top:12px"><span class="status-badge status-approved">Attendance marked</span></p>
@@ -344,13 +344,7 @@
   <div class="section-heading">
     <h2>Registered teams and participants ({{ regs|length }})</h2>
   </div>
-
-  {% if can_qr %}
-  <div style="margin-bottom:18px">
-    <p class="hint" style="margin-bottom:10px">Participants show their own QR code. This event QR is optional and works only while logged in.</p>
-    <img src="{{ url_for('events.qr_image', event_id=ev.id) }}" alt="Event check-in QR" width="200" height="200" style="border-radius:12px;border:1px solid var(--border)">
-  </div>
-  {% endif %}
+  <p class="hint" style="margin-bottom:14px">Each row is one participant. Scan each participant's own QR code separately; scanning a team leader never marks their teammates present.</p>
 
   <div class="form-actions" style="justify-content:flex-start;margin-top:0;margin-bottom:14px">
     {% if can_export %}
@@ -366,29 +360,21 @@
   <div class="table-container">
     <table>
       <thead>
-        <tr><th>Name</th><th>Email</th><th>Team</th><th>Members (name, roll no, department)</th><th>Seats</th><th>Attendance code</th><th>Attended</th><th></th></tr>
+        <tr><th>Participant</th><th>Email</th><th>Team</th><th>Other members (name, roll no, department)</th><th>Seats</th><th>Personal QR/code</th><th>Individual attendance</th></tr>
       </thead>
       <tbody>
         {% for r in regs %}
         <tr>
-          <td>{{ r.name }}</td>
+          <td>{{ r.name }}{% if r.team != '-' %}<br><small class="muted">{{ r.participant_role }}</small>{% endif %}</td>
           <td>{{ r.email }}</td>
           <td>{{ r.team }}</td>
           <td style="white-space:normal">{{ r.members }}</td>
           <td>{{ r.seats }}</td>
           <td><strong>{{ r.code }}</strong></td>
-          <td>{% if r.attended %}Yes ({{ r.method }}){% else %}No{% endif %}</td>
-          <td>
-            {% if can_manual and not r.attended %}
-            <form method="post" action="{{ url_for('events.mark_attendance', event_id=ev.id) }}">
-              <input type="hidden" name="user_id" value="{{ r.user_id }}">
-              <button class="secondary-button" type="submit">Mark present</button>
-            </form>
-            {% endif %}
-          </td>
+          <td>{% if r.attended %}Present{% if r.method %} · {{ r.method|replace('_', ' ')|title }}{% endif %}{% else %}Not scanned{% endif %}</td>
         </tr>
         {% else %}
-        <tr><td colspan="8"><div class="empty-state">No registrations yet.</div></td></tr>
+        <tr><td colspan="7"><div class="empty-state">No registrations yet.</div></td></tr>
         {% endfor %}
       </tbody>
     </table>

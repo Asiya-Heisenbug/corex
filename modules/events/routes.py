@@ -300,6 +300,7 @@ def _reg_view(reg, attended):
         "members": _members_text(other_members) or "-",
         "team_leader": reg.get("team_leader_name") or reg.get("user_name", ""),
         "is_team_leader": is_team_leader,
+        "participant_role": "Team leader" if is_team_leader else "Team member",
         "team_size": len(team_members) + 1,
         "seats": reg.get("seats", 1),
         "code": reg.get("attendance_code", ""),
@@ -738,14 +739,22 @@ def list_events():
     conditions = [_visible_query(user)]
     status = request.args.get("status", "")
     is_student = user["role"] == STUDENT
+    now = _utcnow()
     student_statuses = ("approved", "registered", "volunteered")
     if is_student:
         if status not in student_statuses:
             status = ""
-        conditions.extend([
-            {"status": "approved"},
-            {"end_at": {"$gt": _utcnow()}},
-        ])
+        conditions.append({"status": "approved"})
+        if status == "registered":
+            registered_ids = event_registrations.distinct("event_id", {"user_id": user["_id"]})
+            conditions.append({"_id": {"$in": registered_ids}})
+        elif status == "volunteered":
+            volunteered_ids = event_volunteers.distinct(
+                "event_id", {"user_id": user["_id"], "status": "accepted"}
+            )
+            conditions.append({"_id": {"$in": volunteered_ids}})
+        else:
+            conditions.append({"end_at": {"$gt": now}})
     elif status in STATUSES:
         conditions.append({"status": status})
     elif status not in student_statuses:
@@ -754,22 +763,39 @@ def list_events():
     if category in EVENT_CATEGORIES:
         conditions.append({"category": category})
     query = {"$and": conditions} if len(conditions) > 1 else conditions[0]
-    rows = list(events.find(query).sort("start_at", 1))
+    sort_direction = -1 if is_student and status in ("registered", "volunteered") else 1
+    rows = list(events.find(query).sort("start_at", sort_direction))
     names = _names_for([e.get("department_id") for e in rows])
     tags = _student_tags(user["_id"]) if is_student else {}
+    attended_ids = set()
+    if is_student and rows:
+        attended_ids = {
+            record["event_id"]
+            for record in event_attendance.find(
+                {"user_id": user["_id"], "event_id": {"$in": [event["_id"] for event in rows]}},
+                {"event_id": 1},
+            )
+        }
     views = []
     for e in rows:
         view = _view(e, names)
         view["tag"] = tags.get(e["_id"], "")
         tag = view["tag"]
-        view["student_status"] = (
-            "Volunteered"
-            if tag == "You are a volunteer in this event"
-            else "Registered"
-            if tag == "Registered"
-            else "Approved"
-        )
-        if is_student and status and status != view["student_status"].lower():
+        if tag == "You are a volunteer in this event":
+            view["student_status"] = "Volunteered"
+            status_key = "volunteered"
+        elif tag == "Registered":
+            if e["_id"] in attended_ids:
+                view["student_status"] = "Registered · Attended"
+            elif _end(e) <= now:
+                view["student_status"] = "Registered · Not scanned"
+            else:
+                view["student_status"] = "Registered"
+            status_key = "registered"
+        else:
+            view["student_status"] = "Approved"
+            status_key = "approved"
+        if is_student and status and status != status_key:
             continue
         views.append(view)
     can_create = user["role"] in CREATORS
@@ -1058,8 +1084,6 @@ def event_detail(event_id):
         ended=ended,
         can_approve=can_approve_here,
         can_cancel=manage and event["status"] in ("pending", "approved"),
-        can_manual=manage and approved,
-        can_qr=manage and approved,
         can_export=manage,
         can_view_regs=manage,
         can_register=registering,
@@ -1629,11 +1653,12 @@ def register(event_id):
             m["user_id"],
             "Team registration confirmed",
             f"{leader_name} registered you as a member of team {team_name} for {event['title']}. "
-            "Your event registration is confirmed.",
+            "Your event registration is confirmed. Show your own QR code to a volunteer at check-in; "
+            "a teammate's scan does not mark your attendance.",
             event,
         ))
     _safe(lambda: log_action(user["_id"], "register_event", "events", "events", event["_id"], {"seats": seats}))
-    flash("You are registered. Your attendance QR and code are shown below.")
+    flash("You are registered. Your personal attendance QR and code are below. Each team member must show their own QR to a volunteer.")
     return _back(event)
 
 
@@ -1735,12 +1760,7 @@ def mark_attendance(event_id):
     reg = event_registrations.find_one({"event_id": event["_id"], "user_id": target})
     if reg is None:
         return _deny_back(event, "That person is not registered for this event.")
-    if _mark(event, reg, "manual", user):
-        _safe(lambda: log_action(user["_id"], "mark_attendance", "events", "events", event["_id"], {"user": str(target)}))
-        flash(f"{reg.get('user_name', 'Participant')} marked present.")
-    else:
-        flash("Attendance is already marked.")
-    return _back(event)
+    return _deny_back(event, "Attendance must be recorded by a volunteer scanning this participant's own QR code.")
 
 
 @events_bp.route("/<event_id>/my-code.png", methods=["GET"])
@@ -1786,9 +1806,11 @@ def qr_checkin(event_id, token):
     reg = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]})
     if reg is None:
         return _checkin_page(event, "error", "Register for this event before checking in.")
-    if _mark(event, reg, "qr", user):
-        return _checkin_page(event, "ok", "Attendance marked. Thank you!")
-    return _checkin_page(event, "already", "Your attendance is already marked.")
+    return _checkin_page(
+        event,
+        "error",
+        "Attendance is recorded by a volunteer scanning your personal participant QR code.",
+    )
 
 
 @events_bp.route("/<event_id>/certificate", methods=["GET"])
@@ -1804,6 +1826,29 @@ def certificate(event_id):
     attendance = event_attendance.find_one({"event_id": event["_id"], "user_id": user["_id"]})
     if attendance is None:
         return _deny_back(event, "Certificates are issued only to students whose attendance was verified.")
+
+    registration = event_registrations.find_one({"event_id": event["_id"], "user_id": user["_id"]})
+    team_name = ""
+    verified_team_participants = []
+    if registration and registration.get("team_id"):
+        team_registrations = list(event_registrations.find({
+            "event_id": event["_id"],
+            "team_id": registration["team_id"],
+        }, {"user_id": 1, "user_name": 1}).sort("created_at", 1))
+        team_user_ids = [team_reg["user_id"] for team_reg in team_registrations]
+        verified_ids = {
+            row["user_id"]
+            for row in event_attendance.find(
+                {"event_id": event["_id"], "user_id": {"$in": team_user_ids}},
+                {"user_id": 1},
+            )
+        }
+        team_name = registration.get("team_name", "")
+        verified_team_participants = [
+            team_reg.get("user_name", "")
+            for team_reg in team_registrations
+            if team_reg["user_id"] in verified_ids and team_reg.get("user_name")
+        ]
 
     certificate_id, created = _issue_certificate_id(attendance, event)
     if created:
@@ -1829,6 +1874,8 @@ def certificate(event_id):
         verify_url=verify_url,
         signatory_name=os.getenv("SIGNATORY_NAME", ""),
         signatory_designation=os.getenv("SIGNATORY_DESIGNATION", ""),
+        team_name=team_name,
+        verified_team_participants=verified_team_participants,
     )
     _safe(lambda: log_action(user["_id"], "download_certificate", "events", "events", event["_id"], {"certificate_id": certificate_id}))
     return send_file(
@@ -1868,8 +1915,8 @@ def export_participants(event_id):
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([
-        "Name", "Email", "Team", "Members (name, roll no, department)",
-        "Seats", "Attendance code", "Attended", "Method",
+        "Participant", "Email", "Team", "Other members (name, roll no, department)",
+        "Seats", "Personal attendance code", "Individual attendance", "Scan method",
     ])
     for reg in event_registrations.find({"event_id": event["_id"]}).sort("created_at", 1):
         mark = attended.get(reg["user_id"])
